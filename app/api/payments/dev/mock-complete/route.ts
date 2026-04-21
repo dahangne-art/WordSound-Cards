@@ -1,0 +1,25 @@
+import { z } from "zod"
+
+import { requireUser } from "@/src/server/auth/session"
+import { mockCompleteOrderForUser } from "@/src/server/services/payment-service"
+import { errorToResponse } from "@/src/server/utils/error-response"
+import { ok } from "@/src/server/utils/http"
+
+const schema = z.object({
+  orderNo: z.string().trim().min(1),
+})
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireUser()
+    const body = schema.parse(await request.json())
+    const result = await mockCompleteOrderForUser({
+      userId: user.id,
+      orderNo: body.orderNo,
+    })
+
+    return ok(result)
+  } catch (error) {
+    return errorToResponse(error)
+  }
+}

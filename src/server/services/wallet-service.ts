@@ -1,0 +1,174 @@
+import "server-only"
+
+import { and, desc, eq } from "drizzle-orm"
+
+import { db } from "@/src/server/db"
+import { creditLedger, users, wallets } from "@/src/server/db/schema"
+import { createLedgerNo } from "@/src/server/utils/id"
+import { nowIso } from "@/src/server/utils/time"
+
+type Executor = any
+
+export async function ensureWallet(userId: number, executor: Executor = db) {
+  const [wallet] = await executor
+    .select()
+    .from(wallets)
+    .where(eq(wallets.userId, userId))
+    .limit(1)
+
+  if (wallet) return wallet
+
+  const now = nowIso()
+  await executor.insert(wallets).values({
+    userId,
+    availableCredits: 0,
+    totalRechargedCredits: 0,
+    totalConsumedCredits: 0,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  const [created] = await executor
+    .select()
+    .from(wallets)
+    .where(eq(wallets.userId, userId))
+    .limit(1)
+
+  if (!created) {
+    throw new Error("钱包初始化失败")
+  }
+
+  return created
+}
+
+export async function getWalletByUserId(userId: number) {
+  return ensureWallet(userId)
+}
+
+export async function applyWalletChange(
+  executor: Executor,
+  input: {
+    userId: number
+    changeType: string
+    direction: "in" | "out"
+    credits: number
+    relatedOrderId?: number | null
+    relatedGenerationId?: number | null
+    remark?: string | null
+    operatorUserId?: number | null
+  },
+) {
+  const wallet = await ensureWallet(input.userId, executor)
+  const balanceBefore = wallet.availableCredits
+  const nextBalance =
+    input.direction === "in"
+      ? balanceBefore + input.credits
+      : balanceBefore - input.credits
+
+  if (nextBalance < 0) {
+    throw new Error("余额不足")
+  }
+
+  const totalRechargedCredits =
+    input.changeType === "recharge"
+      ? wallet.totalRechargedCredits + input.credits
+      : wallet.totalRechargedCredits
+
+  const totalConsumedCredits =
+    input.changeType === "generation_consume"
+      ? wallet.totalConsumedCredits + input.credits
+      : wallet.totalConsumedCredits
+
+  await executor
+    .update(wallets)
+    .set({
+      availableCredits: nextBalance,
+      totalRechargedCredits,
+      totalConsumedCredits,
+      updatedAt: nowIso(),
+    })
+    .where(eq(wallets.userId, input.userId))
+
+  await executor.insert(creditLedger).values({
+    ledgerNo: createLedgerNo(),
+    userId: input.userId,
+    changeType: input.changeType,
+    direction: input.direction,
+    credits: input.credits,
+    balanceBefore,
+    balanceAfter: nextBalance,
+    relatedOrderId: input.relatedOrderId ?? null,
+    relatedGenerationId: input.relatedGenerationId ?? null,
+    remark: input.remark ?? null,
+    operatorUserId: input.operatorUserId ?? null,
+    createdAt: nowIso(),
+  })
+
+  return {
+    balanceBefore,
+    balanceAfter: nextBalance,
+  }
+}
+
+export async function listWalletLedgerByUserId(userId: number, page = 1, pageSize = 20) {
+  const offset = Math.max(page - 1, 0) * pageSize
+  return db
+    .select()
+    .from(creditLedger)
+    .where(eq(creditLedger.userId, userId))
+    .orderBy(desc(creditLedger.createdAt))
+    .limit(pageSize)
+    .offset(offset)
+}
+
+export async function getWalletSummary(userId: number) {
+  const wallet = await getWalletByUserId(userId)
+  return {
+    availableCredits: wallet.availableCredits,
+    totalRechargedCredits: wallet.totalRechargedCredits,
+    totalConsumedCredits: wallet.totalConsumedCredits,
+  }
+}
+
+export async function listAdminWalletLedger(filters?: {
+  userEmail?: string
+  changeType?: string
+  page?: number
+  pageSize?: number
+}) {
+  const page = filters?.page ?? 1
+  const pageSize = filters?.pageSize ?? 20
+  const offset = (page - 1) * pageSize
+
+  const conditions = []
+  if (filters?.changeType) {
+    conditions.push(eq(creditLedger.changeType, filters.changeType))
+  }
+  if (filters?.userEmail) {
+    conditions.push(eq(users.email, filters.userEmail.trim().toLowerCase()))
+  }
+
+  return db
+    .select({
+      id: creditLedger.id,
+      ledgerNo: creditLedger.ledgerNo,
+      userId: creditLedger.userId,
+      email: users.email,
+      changeType: creditLedger.changeType,
+      direction: creditLedger.direction,
+      credits: creditLedger.credits,
+      balanceBefore: creditLedger.balanceBefore,
+      balanceAfter: creditLedger.balanceAfter,
+      remark: creditLedger.remark,
+      relatedOrderId: creditLedger.relatedOrderId,
+      relatedGenerationId: creditLedger.relatedGenerationId,
+      operatorUserId: creditLedger.operatorUserId,
+      createdAt: creditLedger.createdAt,
+    })
+    .from(creditLedger)
+    .innerJoin(users, eq(users.id, creditLedger.userId))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(creditLedger.createdAt))
+    .limit(pageSize)
+    .offset(offset)
+}

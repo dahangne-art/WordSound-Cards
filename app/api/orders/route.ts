@@ -1,0 +1,53 @@
+import { z } from "zod"
+
+import { requireUser } from "@/src/server/auth/session"
+import { getRequestIp } from "@/src/server/auth/request"
+import {
+  createRechargeOrder,
+  listOrdersByUser,
+  serializeOrder,
+} from "@/src/server/services/order-service"
+import { errorToResponse } from "@/src/server/utils/error-response"
+import { ok } from "@/src/server/utils/http"
+
+const createOrderSchema = z.object({
+  packageId: z.coerce.number().int().positive(),
+})
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireUser()
+    const body = createOrderSchema.parse(await request.json())
+    const order = await createRechargeOrder({
+      userId: user.id,
+      packageId: body.packageId,
+      clientIp: request.headers.get("x-forwarded-for") ?? null,
+    })
+
+    if (!order) {
+      throw new Error("订单创建失败")
+    }
+
+    return ok({
+      order: serializeOrder(order),
+    })
+  } catch (error) {
+    return errorToResponse(error)
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireUser()
+    const { searchParams } = new URL(request.url)
+    const page = Number(searchParams.get("page") || "1")
+    const pageSize = Number(searchParams.get("pageSize") || "20")
+    const orders = await listOrdersByUser(user.id, page, pageSize)
+
+    return ok({
+      orders: orders.map((order) => serializeOrder(order)),
+    })
+  } catch (error) {
+    return errorToResponse(error)
+  }
+}

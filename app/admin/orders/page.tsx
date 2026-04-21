@@ -1,0 +1,162 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { apiFetch } from "@/lib/api-client"
+import { formatCurrency, formatDateTime } from "@/lib/format"
+
+type AdminOrder = {
+  id: string
+  orderNo: string
+  email?: string
+  packageName: string
+  status: string
+  amount: number
+  credits: number
+  payChannel?: string | null
+  createdAt: string
+  paidAt?: string | null
+}
+
+export default function AdminOrdersPage() {
+  const [email, setEmail] = useState("")
+  const [status, setStatus] = useState("")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [orders, setOrders] = useState<AdminOrder[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  async function loadOrders() {
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams()
+      if (email.trim()) params.set("email", email.trim())
+      if (status.trim()) params.set("status", status.trim())
+      if (dateFrom) params.set("dateFrom", dateFrom)
+      if (dateTo) params.set("dateTo", dateTo)
+
+      const data = await apiFetch<{ orders: AdminOrder[] }>(
+        `/api/admin/orders${params.toString() ? `?${params.toString()}` : ""}`,
+      )
+      setOrders(data.orders)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "订单列表加载失败")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadOrders()
+  }, [])
+
+  async function markPaid(orderNo: string) {
+    await apiFetch(`/api/admin/orders/${orderNo}/mark-paid`, {
+      method: "POST",
+    })
+    await loadOrders()
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">
+          订单管理
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          查看充值订单状态，并支持人工补单。
+        </p>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-4">
+        <Input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="用户邮箱"
+        />
+        <Input
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          placeholder="状态，如 paid"
+        />
+        <Input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+        />
+        <Input
+          type="date"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+        />
+      </div>
+      <div>
+        <Button onClick={() => void loadOrders()}>筛选</Button>
+      </div>
+
+      {loading ? <div className="text-sm text-muted-foreground">正在加载订单列表…</div> : null}
+      {error ? <div className="text-sm text-destructive">{error}</div> : null}
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>订单号</TableHead>
+              <TableHead>用户</TableHead>
+              <TableHead>套餐</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead>到账积分</TableHead>
+              <TableHead>金额</TableHead>
+              <TableHead>创建时间</TableHead>
+              <TableHead>支付时间</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orders.map((order) => (
+              <TableRow key={order.id}>
+                <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
+                <TableCell>{order.email || "-"}</TableCell>
+                <TableCell>{order.packageName}</TableCell>
+                <TableCell>{order.status}</TableCell>
+                <TableCell className="tabular-nums">+{order.credits}</TableCell>
+                <TableCell>{formatCurrency(order.amount)}</TableCell>
+                <TableCell>{formatDateTime(order.createdAt)}</TableCell>
+                <TableCell>{order.paidAt ? formatDateTime(order.paidAt) : "-"}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/admin/orders/${order.orderNo}`}>详情</Link>
+                    </Button>
+                    {order.status !== "paid" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void markPaid(order.orderNo)}
+                      >
+                        人工补单
+                      </Button>
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}

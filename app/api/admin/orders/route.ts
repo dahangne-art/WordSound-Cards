@@ -1,0 +1,33 @@
+import { z } from "zod"
+
+import { requireAdmin } from "@/src/server/auth/session"
+import { listAdminOrders, serializeOrder } from "@/src/server/services/order-service"
+import { errorToResponse } from "@/src/server/utils/error-response"
+import { ok } from "@/src/server/utils/http"
+
+export async function GET(request: Request) {
+  try {
+    await requireAdmin()
+    const { searchParams } = new URL(request.url)
+    const orders = await listAdminOrders({
+      status: searchParams.get("status") ?? undefined,
+      userId: searchParams.get("userId")
+        ? Number(searchParams.get("userId"))
+        : undefined,
+      email: searchParams.get("email") ?? undefined,
+      dateFrom: searchParams.get("dateFrom") ?? undefined,
+      dateTo: searchParams.get("dateTo") ?? undefined,
+      page: Number(searchParams.get("page") || "1"),
+      pageSize: Number(searchParams.get("pageSize") || "20"),
+    })
+
+    return ok({
+      orders: orders.map((order) => ({
+        ...serializeOrder(order),
+        email: order.email,
+      })),
+    })
+  } catch (error) {
+    return errorToResponse(error)
+  }
+}

@@ -1,0 +1,15 @@
+import { getCurrentUserRecord } from "@/src/server/auth/session"
+import { getSafeUserProfile } from "@/src/server/services/user-service"
+import { fail, ok } from "@/src/server/utils/http"
+
+export async function GET() {
+  const user = await getCurrentUserRecord()
+  if (!user || user.status !== "active") {
+    return fail("请先登录", 401)
+  }
+
+  const profile = await getSafeUserProfile(user.id)
+  return ok({
+    user: profile,
+  })
+}
