@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -13,8 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api-client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, formatGenerationCharge } from "@/lib/format"
+import { getImageProviderLabel } from "@/lib/packages"
+import type { GenerateImageAttempt, GenerationBatchPayload } from "@/types/generator"
 
 type AdminGeneration = {
   id: string
@@ -24,6 +28,9 @@ type AdminGeneration = {
   topic: string
   style: string
   provider?: string
+  upstream?: string
+  model?: string
+  attempts?: GenerateImageAttempt[]
   imageUrl: string | null
   cost: number
   status: string
@@ -31,12 +38,85 @@ type AdminGeneration = {
   createdAt: string
 }
 
+type AdminBatch = GenerationBatchPayload & {
+  userId: string
+  email?: string
+}
+
+type AdminView = "records" | "batches"
+
+function getBatchStatusLabel(status: string) {
+  if (status === "success") return "已完成"
+  if (status === "partial_success") return "部分完成"
+  if (status === "failed") return "失败"
+  if (status === "processing") return "生成中"
+  if (status === "queued") return "排队中"
+  return status
+}
+
+function getUpstreamLabel(upstream?: string | null) {
+  if (upstream === "openai_1024") return "1024Token"
+  if (upstream === "ithnik_gemini") return "ITHNIK Gemini"
+  if (upstream === "ithnik_openai") return "ITHNIK GPT"
+  if (upstream === "justicewonderful") return "免费兜底"
+  return upstream || "-"
+}
+
+function getAttemptSummary(input: {
+  upstream?: string | null
+  model?: string | null
+  attempts?: GenerateImageAttempt[]
+  provider?: string | null
+}) {
+  const success = input.attempts?.find((attempt) => attempt.ok)
+  const fallback = input.attempts?.[input.attempts.length - 1]
+  const attempt = success ?? fallback
+
+  if (attempt) {
+    const status = attempt.ok ? "成功" : "失败"
+    return `${getUpstreamLabel(attempt.upstream)} · ${attempt.model} · ${status}`
+  }
+
+  if (input.upstream || input.model) {
+    return `${getUpstreamLabel(input.upstream)} · ${input.model ?? "-"}`
+  }
+
+  return input.provider || "-"
+}
+
+function AttemptList({ attempts }: { attempts?: GenerateImageAttempt[] }) {
+  if (!attempts?.length) return null
+
+  return (
+    <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+      {attempts.map((attempt, index) => (
+        <div key={`${attempt.upstream}-${index}`}>
+          {index + 1}. {getUpstreamLabel(attempt.upstream)} · {attempt.model} ·{" "}
+          {attempt.ok ? "成功" : `失败${attempt.status ? ` ${attempt.status}` : ""}`}
+          {typeof attempt.durationMs === "number"
+            ? ` · ${Math.round(attempt.durationMs / 1000)}s`
+            : ""}
+          {attempt.requestId ? ` · ${attempt.requestId}` : ""}
+          {attempt.error && !attempt.ok ? ` · ${attempt.error}` : ""}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function AdminGenerationsPage() {
+  const [view, setView] = useState<AdminView>("records")
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState("")
+  const [batchNo, setBatchNo] = useState("")
   const [generations, setGenerations] = useState<AdminGeneration[]>([])
+  const [batches, setBatches] = useState<AdminBatch[]>([])
+  const [selectedBatch, setSelectedBatch] = useState<AdminBatch | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [workerRunning, setWorkerRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [workerResult, setWorkerResult] = useState<string | null>(null)
 
   async function loadGenerations() {
     setLoading(true)
@@ -56,22 +136,99 @@ export default function AdminGenerationsPage() {
     }
   }
 
+  async function loadBatches() {
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams()
+      if (email.trim()) params.set("email", email.trim())
+      if (status.trim()) params.set("status", status.trim())
+      if (batchNo.trim()) params.set("batchNo", batchNo.trim())
+      const data = await apiFetch<{ batches: AdminBatch[] }>(
+        `/api/admin/generation-batches${params.toString() ? `?${params.toString()}` : ""}`,
+      )
+      setBatches(data.batches)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "批次加载失败")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function loadCurrentView() {
+    if (view === "records") {
+      await loadGenerations()
+      return
+    }
+    await loadBatches()
+  }
+
+  async function openBatchDetail(nextBatchNo: string) {
+    try {
+      const data = await apiFetch<{ batch: AdminBatch }>(
+        `/api/admin/generation-batches/${nextBatchNo}`,
+      )
+      setSelectedBatch(data.batch)
+      setDetailOpen(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "批次详情加载失败")
+    }
+  }
+
+  async function runBatchWorker() {
+    setWorkerRunning(true)
+    setWorkerResult(null)
+    setError(null)
+    try {
+      const data = await apiFetch<{
+        result: {
+          batchesChecked: number
+          batchesProcessed: number
+          exportsChecked: number
+          exportsProcessed: number
+          exportsExpired: number
+          errors: string[]
+        }
+      }>("/api/admin/generation-batches/recover", {
+        method: "POST",
+      })
+      setWorkerResult(
+        `检查批次 ${data.result.batchesChecked} 个，处理 ${data.result.batchesProcessed} 个；检查导出 ${data.result.exportsChecked} 个，处理 ${data.result.exportsProcessed} 个，过期 ${data.result.exportsExpired} 个。`,
+      )
+      if (view === "batches") {
+        await loadBatches()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "后台恢复失败")
+    } finally {
+      setWorkerRunning(false)
+    }
+  }
+
   useEffect(() => {
-    void loadGenerations()
-  }, [])
+    void loadCurrentView()
+  }, [view])
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">
-          生成记录
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          查看用户生成内容、图片预览、状态和失败原因。
-        </p>
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">
+            生成记录
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            查看用户生成内容、批次进度、状态和失败原因。
+          </p>
+        </div>
+        <Tabs value={view} onValueChange={(value) => setView(value as AdminView)}>
+          <TabsList>
+            <TabsTrigger value="records">单张记录</TabsTrigger>
+            <TabsTrigger value="batches">批次排查</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-4">
         <Input
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -82,60 +239,238 @@ export default function AdminGenerationsPage() {
           onChange={(e) => setStatus(e.target.value)}
           placeholder="状态，如 success"
         />
-        <Button onClick={() => void loadGenerations()}>筛选</Button>
+        {view === "batches" ? (
+          <Input
+            value={batchNo}
+            onChange={(e) => setBatchNo(e.target.value)}
+            placeholder="批次号"
+          />
+        ) : null}
+        <Button onClick={() => void loadCurrentView()}>筛选</Button>
       </div>
+
+      {view === "batches" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void runBatchWorker()}
+            disabled={workerRunning}
+          >
+            {workerRunning ? "恢复中" : "运行批次恢复"}
+          </Button>
+          {workerResult ? (
+            <span className="text-xs text-muted-foreground">{workerResult}</span>
+          ) : null}
+        </div>
+      ) : null}
 
       {loading ? <div className="text-sm text-muted-foreground">正在加载生成记录…</div> : null}
       {error ? <div className="text-sm text-destructive">{error}</div> : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>预览</TableHead>
-              <TableHead>用户</TableHead>
-              <TableHead>主题</TableHead>
-              <TableHead>风格</TableHead>
-              <TableHead>模型</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>消耗</TableHead>
-              <TableHead>时间</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {generations.map((record) => (
-              <TableRow key={record.id}>
-                <TableCell>
-                  <div className="relative h-12 w-16 overflow-hidden rounded-md border border-border bg-secondary">
-                    {record.imageUrl ? (
-                      <Image
-                        src={record.imageUrl}
-                        alt={record.topic}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                        sizes="64px"
-                      />
-                    ) : null}
-                  </div>
-                </TableCell>
-                <TableCell>{record.email || record.userId}</TableCell>
-                <TableCell>
-                  <div className="font-medium">{record.topic}</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {record.errorMessage || "-"}
-                  </div>
-                </TableCell>
-                <TableCell>{record.style}</TableCell>
-                <TableCell>{record.provider || "-"}</TableCell>
-                <TableCell>{record.status}</TableCell>
-                <TableCell className="tabular-nums">{record.cost}</TableCell>
-                <TableCell>{formatDateTime(record.createdAt)}</TableCell>
+      {view === "records" ? (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>预览</TableHead>
+                <TableHead>用户</TableHead>
+                <TableHead>主题</TableHead>
+                <TableHead>风格</TableHead>
+                <TableHead>线路</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead>消耗</TableHead>
+                <TableHead>时间</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableHeader>
+            <TableBody>
+              {generations.map((record) => (
+                <TableRow key={record.id}>
+                  <TableCell>
+                    <div className="relative h-12 w-16 overflow-hidden rounded-md border border-border bg-secondary">
+                      {record.imageUrl ? (
+                        <Image
+                          src={record.imageUrl}
+                          alt={record.topic}
+                          fill
+                          unoptimized
+                          className="object-contain"
+                          sizes="64px"
+                        />
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>{record.email || record.userId}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{record.topic}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {record.errorMessage || "-"}
+                    </div>
+                  </TableCell>
+                  <TableCell>{record.style}</TableCell>
+                  <TableCell>
+                    <div className="text-xs">
+                      {getAttemptSummary(record)}
+                    </div>
+                    <AttemptList attempts={record.attempts} />
+                  </TableCell>
+                  <TableCell>{record.status}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {formatGenerationCharge(record.cost, record.status)}
+                  </TableCell>
+                  <TableCell>{formatDateTime(record.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>批次</TableHead>
+                <TableHead>用户</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead className="text-right">总数</TableHead>
+                <TableHead className="text-right">成功</TableHead>
+                <TableHead className="text-right">失败</TableHead>
+                <TableHead>导出</TableHead>
+                <TableHead>时间</TableHead>
+                <TableHead className="text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {batches.map((batch) => (
+                <TableRow key={batch.id}>
+                  <TableCell>
+                    <div className="font-medium">{batch.batchNo}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {batch.title} · {getImageProviderLabel(batch.provider)}
+                    </div>
+                  </TableCell>
+                  <TableCell>{batch.email || batch.userId}</TableCell>
+                  <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {batch.totalCount}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {batch.successCount}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {batch.failedCount}
+                  </TableCell>
+                  <TableCell>
+                    {batch.latestExport
+                      ? `${batch.latestExport.status} · ${batch.latestExport.itemCount}`
+                      : "-"}
+                  </TableCell>
+                  <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void openBatchDetail(batch.batchNo)}
+                    >
+                      详情
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>批次详情</DialogTitle>
+          </DialogHeader>
+          {selectedBatch ? (
+            <div className="space-y-4">
+              <div className="grid gap-3 text-sm md:grid-cols-4">
+                <div>
+                  <div className="text-xs text-muted-foreground">批次号</div>
+                  <div className="font-medium">{selectedBatch.batchNo}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">用户</div>
+                  <div className="font-medium">
+                    {selectedBatch.email || selectedBatch.userId}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">状态</div>
+                  <div className="font-medium">
+                    {getBatchStatusLabel(selectedBatch.status)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">进度</div>
+                  <div className="font-medium">
+                    {selectedBatch.successCount + selectedBatch.failedCount}/
+                    {selectedBatch.totalCount}
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>序号</TableHead>
+                      <TableHead>预览</TableHead>
+                      <TableHead>主题</TableHead>
+                      <TableHead>风格</TableHead>
+                      <TableHead>线路</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead>失败原因</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedBatch.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="tabular-nums">
+                          {String(item.batchIndex).padStart(2, "0")}
+                        </TableCell>
+                        <TableCell>
+                          <div className="relative h-12 w-16 overflow-hidden rounded-md border border-border bg-secondary">
+                            {item.imageUrl ? (
+                              <Image
+                                src={item.imageUrl}
+                                alt={item.topic}
+                                fill
+                                unoptimized
+                                className="object-contain"
+                                sizes="64px"
+                              />
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-xs break-words">
+                          {item.topic}
+                        </TableCell>
+                        <TableCell>{item.style}</TableCell>
+                        <TableCell>
+                          <div className="text-xs">
+                            {getAttemptSummary(item)}
+                          </div>
+                          <AttemptList attempts={item.attempts} />
+                        </TableCell>
+                        <TableCell>{item.status}</TableCell>
+                        <TableCell className="max-w-xs break-words text-xs text-muted-foreground">
+                          {item.errorMessage || "-"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

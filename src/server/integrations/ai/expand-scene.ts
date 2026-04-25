@@ -1,13 +1,13 @@
 import * as z from "zod"
 
 import {
-  NewApiError,
-  createNewApiChatCompletion,
+  IthnikError,
+  createIthnikChatCompletion,
   extractAssistantText,
   extractJsonObject,
-  getNewApiTextModel,
-  getNewApiTextTimeoutMs,
-} from "@/lib/newapi"
+  getIthnikTextModel,
+  getIthnikTextTimeoutMs,
+} from "@/lib/ithnik"
 
 const schema = z.object({
   scene: z.object({
@@ -49,9 +49,9 @@ export async function expandSceneTopic(topic: string) {
     throw new Error("请输入场景或主题")
   }
 
-  const { data, requestId } = await createNewApiChatCompletion({
-    model: getNewApiTextModel(),
-    timeoutMs: getNewApiTextTimeoutMs(),
+  const { data, requestId } = await createIthnikChatCompletion({
+    model: getIthnikTextModel(),
+    timeoutMs: getIthnikTextTimeoutMs(),
     temperature: 0.2,
     maxTokens: 2200,
     messages: [
@@ -69,7 +69,7 @@ export async function expandSceneTopic(topic: string) {
 
   const rawText = extractAssistantText(data)
   if (!rawText) {
-    throw new NewApiError("DeepSeek 未返回可解析文本，请稍后再试", {
+    throw new IthnikError("ITHNIK 未返回可解析文本，请稍后再试", {
       status: 502,
       requestId,
       details: data,
@@ -78,7 +78,7 @@ export async function expandSceneTopic(topic: string) {
 
   const parsedJson = extractJsonObject(rawText)
   if (!parsedJson) {
-    throw new NewApiError("DeepSeek 返回的 JSON 格式异常，请稍后再试", {
+    throw new IthnikError("ITHNIK 返回的 JSON 格式异常，请稍后再试", {
       status: 502,
       requestId,
       details: rawText,
@@ -87,7 +87,7 @@ export async function expandSceneTopic(topic: string) {
 
   const parsed = schema.safeParse(parsedJson)
   if (!parsed.success) {
-    throw new NewApiError("DeepSeek 返回结构不符合预期，请稍后再试", {
+    throw new IthnikError("ITHNIK 返回结构不符合预期，请稍后再试", {
       status: 502,
       requestId,
       details: parsed.error.issues,

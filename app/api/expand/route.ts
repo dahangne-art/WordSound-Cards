@@ -1,13 +1,13 @@
 import * as z from "zod"
 
 import {
-  createNewApiChatCompletion,
+  createIthnikChatCompletion,
   extractAssistantText,
   extractJsonObject,
-  getNewApiTextModel,
-  getNewApiTextTimeoutMs,
-  NewApiError,
-} from "@/lib/newapi"
+  getIthnikTextModel,
+  getIthnikTextTimeoutMs,
+  IthnikError,
+} from "@/lib/ithnik"
 
 const schema = z.object({
   scene: z.object({
@@ -57,9 +57,9 @@ export async function POST(req: Request) {
       return Response.json({ error: "请输入场景或主题" }, { status: 400 })
     }
 
-    const { data, requestId } = await createNewApiChatCompletion({
-      model: getNewApiTextModel(),
-      timeoutMs: getNewApiTextTimeoutMs(),
+    const { data, requestId } = await createIthnikChatCompletion({
+      model: getIthnikTextModel(),
+      timeoutMs: getIthnikTextTimeoutMs(),
       temperature: 0.2,
       maxTokens: 2200,
       messages: [
@@ -77,42 +77,42 @@ export async function POST(req: Request) {
 
     const rawText = extractAssistantText(data)
     if (!rawText) {
-      console.error("[newapi] expand missing text:", { requestId, data })
+      console.error("[ithnik] expand missing text:", { requestId, data })
       return Response.json(
-        { error: "DeepSeek 未返回可解析文本，请稍后再试" },
+        { error: "ITHNIK 未返回可解析文本，请稍后再试" },
         { status: 502 },
       )
     }
 
     const parsedJson = extractJsonObject(rawText)
     if (!parsedJson) {
-      console.error("[newapi] expand invalid json:", {
+      console.error("[ithnik] expand invalid json:", {
         requestId,
         rawText,
       })
       return Response.json(
-        { error: "DeepSeek 返回的 JSON 格式异常，请稍后再试" },
+        { error: "ITHNIK 返回的 JSON 格式异常，请稍后再试" },
         { status: 502 },
       )
     }
 
     const parsed = schema.safeParse(parsedJson)
     if (!parsed.success) {
-      console.error("[newapi] expand schema mismatch:", {
+      console.error("[ithnik] expand schema mismatch:", {
         requestId,
         issues: parsed.error.issues,
         rawText,
       })
       return Response.json(
-        { error: "DeepSeek 返回结构不符合预期，请稍后再试" },
+        { error: "ITHNIK 返回结构不符合预期，请稍后再试" },
         { status: 502 },
       )
     }
 
     return Response.json(parsed.data)
   } catch (err) {
-    if (err instanceof NewApiError) {
-      console.error("[newapi] expand upstream error:", {
+    if (err instanceof IthnikError) {
+      console.error("[ithnik] expand upstream error:", {
         message: err.message,
         status: err.status,
         requestId: err.requestId,
@@ -120,13 +120,13 @@ export async function POST(req: Request) {
       })
 
       const message = err.message.includes("超时")
-        ? "DeepSeek 响应超时，请稍后重试"
+        ? "ITHNIK 响应超时，请稍后重试"
         : "场景拆解失败，请稍后再试"
 
       return Response.json({ error: message }, { status: 502 })
     }
 
-    console.error("[newapi] expand error:", err)
+    console.error("[ithnik] expand error:", err)
     return Response.json(
       { error: "场景拆解失败，请稍后再试" },
       { status: 500 },

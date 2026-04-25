@@ -1,0 +1,181 @@
+"use client"
+
+import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, RotateCw, XCircle } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { getGenerationAssetUrl } from "@/lib/generation-assets"
+import { cn } from "@/lib/utils"
+import { getImageProviderLabel } from "@/lib/packages"
+import type { GenerationBatchItemPayload } from "@/types/generator"
+
+function getStatusMeta(status: string) {
+  if (status === "success") {
+    return {
+      label: "已完成",
+      icon: CheckCircle2,
+      badgeClassName: "border-border bg-background text-foreground",
+    }
+  }
+  if (status === "processing") {
+    return {
+      label: "生成中",
+      icon: Loader2,
+      badgeClassName: "border-border bg-background text-foreground",
+    }
+  }
+  if (status === "queued") {
+    return {
+      label: "排队中",
+      icon: Clock3,
+      badgeClassName: "border-border bg-secondary text-muted-foreground",
+    }
+  }
+  return {
+    label: "生成失败",
+    icon: XCircle,
+    badgeClassName: "border-destructive/30 bg-destructive/10 text-destructive",
+  }
+}
+
+export function BatchGenerationCard({
+  item,
+  watermarkVersion,
+  retrying,
+  onRetryFailed,
+}: {
+  item: GenerationBatchItemPayload
+  watermarkVersion?: number | null
+  retrying?: boolean
+  onRetryFailed?: () => void | Promise<unknown>
+}) {
+  const status = getStatusMeta(item.status)
+  const StatusIcon = status.icon
+  const proxiedPreviewUrl =
+    item.status === "success" && item.generationNo
+      ? getGenerationAssetUrl(item.generationNo, "preview", {
+          watermarkVersion,
+          watermarkEnabled: item.watermarkEnabled,
+        })
+      : null
+  const previewUrl =
+    item.status === "success" && item.imageUrl && !item.watermarkEnabled
+      ? item.imageUrl
+      : proxiedPreviewUrl
+  const fallbackPreviewUrl =
+    previewUrl === item.imageUrl ? proxiedPreviewUrl : item.imageUrl
+  const downloadUrl =
+    item.status === "success" && item.generationNo
+      ? getGenerationAssetUrl(item.generationNo, "download", {
+          watermarkVersion,
+          watermarkEnabled: item.watermarkEnabled,
+        })
+      : null
+
+  async function handleRetry() {
+    if (retrying) return
+
+    try {
+      await onRetryFailed?.()
+    } catch (error) {
+      console.error("[batch-generation-card] retry failed:", error)
+    }
+  }
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="relative h-52 bg-secondary">
+        {previewUrl ? (
+          <GenerationPreviewImage
+            assetUrl={previewUrl}
+            fallbackSrc={fallbackPreviewUrl}
+            alt={item.topic}
+            className="object-contain"
+            enablePreview
+            sizes="(min-width: 768px) 30vw, 90vw"
+          />
+        ) : (
+          <div className="grid h-full place-items-center">
+            {item.status === "processing" ? (
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            ) : item.status === "failed" ? (
+              <XCircle className="h-6 w-6 text-destructive" />
+            ) : (
+              <ImageIcon className="h-6 w-6 text-muted-foreground" />
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-3 p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-background text-xs tabular-nums text-muted-foreground">
+            {String(item.batchIndex).padStart(2, "0")}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="break-words text-sm font-medium leading-5">
+              {item.topic}
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              {getImageProviderLabel(item.provider)} · {item.style}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <Badge
+            variant="outline"
+            className={cn("gap-1 rounded-full px-2 py-1", status.badgeClassName)}
+          >
+            <StatusIcon
+              className={cn(
+                "h-3.5 w-3.5",
+                item.status === "processing" ? "animate-spin" : "",
+              )}
+            />
+            {status.label}
+          </Badge>
+          <span className="text-xs text-muted-foreground">
+            {item.status === "failed"
+              ? `已退回 ${item.cost} credits`
+              : item.status === "queued"
+                ? "等待前面的图片"
+                : item.status === "processing"
+                  ? "通常 40-120 秒"
+                  : `${item.cost} credits`}
+          </span>
+        </div>
+
+        {item.status === "failed" ? (
+          <p className="min-h-5 break-words text-xs leading-5 text-destructive">
+            {item.errorMessage || "生成失败，请稍后重试"}
+          </p>
+        ) : null}
+
+        <div className="flex items-center gap-2">
+          {downloadUrl ? (
+            <Button variant="outline" size="sm" className="flex-1" asChild>
+              <a href={downloadUrl}>
+                <Download className="h-4 w-4" />
+                下载
+              </a>
+            </Button>
+          ) : null}
+          {item.status === "failed" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              disabled={!onRetryFailed || retrying}
+              onClick={() => void handleRetry()}
+            >
+              <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+              {retrying ? "提交中" : "重试失败项"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  )
+}
