@@ -1,26 +1,27 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <style>
-    @media (prefers-color-scheme: light) {
-      .background { fill: black; }
-      .foreground { fill: white; }
-    }
-    @media (prefers-color-scheme: dark) {
-      .background { fill: white; }
-      .foreground { fill: black; }
-    }
-  </style>
-  <g clip-path="url(#clip0_7960_43945)">
-    <rect class="background" width="180" height="180" rx="37" />
-    <g style="transform: scale(95%); transform-origin: center">
-      <path class="foreground"
-        d="M101.141 53H136.632C151.023 53 162.689 64.6662 162.689 79.0573V112.904H148.112V79.0573C148.112 78.7105 148.098 78.3662 148.072 78.0251L112.581 112.898C112.701 112.902 112.821 112.904 112.941 112.904H148.112V126.672H112.941C98.5504 126.672 86.5638 114.891 86.5638 100.5V66.7434H101.141V100.5C101.141 101.15 101.191 101.792 101.289 102.422L137.56 66.7816C137.255 66.7563 136.945 66.7434 136.632 66.7434H101.141V53Z" />
-      <path class="foreground"
-        d="M65.2926 124.136L14 66.7372H34.6355L64.7495 100.436V66.7372H80.1365V118.47C80.1365 126.278 70.4953 129.958 65.2926 124.136Z" />
-    </g>
-  </g>
-  <defs>
-    <clipPath id="clip0_7960_43945">
-      <rect width="180" height="180" fill="white" />
-    </clipPath>
-  </defs>
+<svg width="180" height="180" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="6" y="6" width="60" height="60" rx="20" fill="#FFF8EE" />
+  <rect x="6" y="6" width="60" height="60" rx="20" stroke="#2C2119" stroke-width="2.5" />
+  <path
+    d="M21.5 22.5C21.5 19.7386 23.7386 17.5 26.5 17.5H42.5C45.2614 17.5 47.5 19.7386 47.5 22.5V25.5L21.5 31.5V22.5Z"
+    fill="#21867A"
+  />
+  <path
+    d="M18 28.4898C18 25.9403 19.9035 23.7904 22.435 23.4828L40.144 21.3305C43.1511 20.9648 45.777 23.3101 45.777 26.3393V42.6166C45.777 45.1662 43.8735 47.316 41.342 47.6237L23.633 49.776C20.6259 50.1416 18 47.7963 18 44.7671V28.4898Z"
+    fill="#50B8A7"
+    stroke="#2C2119"
+    stroke-width="2.5"
+  />
+  <path
+    d="M26.916 27.7492C26.916 24.9878 29.1545 22.7492 31.916 22.7492H51.084C53.8455 22.7492 56.084 24.9878 56.084 27.7492V46.9172C56.084 49.6787 53.8455 51.9172 51.084 51.9172H31.916C29.1545 51.9172 26.916 49.6787 26.916 46.9172V27.7492Z"
+    fill="#F59E0B"
+    stroke="#2C2119"
+    stroke-width="2.5"
+  />
+  <path
+    d="M45.491 22.7492H50.959C53.7909 22.7492 56.084 25.0423 56.084 27.8742V33.3422L45.491 22.7492Z"
+    fill="#FED7AA"
+  />
+  <rect x="32.75" y="30.833" width="16.667" height="4.5" rx="2.25" fill="#FFF8EE" />
+  <rect x="32.75" y="38.833" width="11" height="4.5" rx="2.25" fill="#FFF8EE" />
+  <circle cx="47.583" cy="41.083" r="3.833" fill="#FFF8EE" />
 </svg>

@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { LogOut, Sparkles, Wallet, User as UserIcon } from "lucide-react"
+import { LogOut, Settings2, Wallet, User as UserIcon } from "lucide-react"
 
+import { BrandLockup } from "@/components/brand"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -21,18 +22,18 @@ export function SiteHeader() {
   const router = useRouter()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link
           href="/"
-          className="flex items-center gap-2 text-foreground hover:opacity-80"
+          className="rounded-3xl border border-border/80 bg-card/90 px-3 py-2 text-foreground shadow-[0_14px_30px_-24px_rgba(44,33,25,0.8)] transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#f59e0b]/45"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-foreground text-background">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <span className="font-serif text-lg font-semibold tracking-tight">
-            EduTool
-          </span>
+          <BrandLockup
+            caption="Word Card Studio"
+            markClassName="h-10 w-10"
+            titleClassName="text-lg sm:text-[1.15rem]"
+            captionClassName="hidden sm:block"
+          />
         </Link>
 
         <div className="flex items-center gap-3">
@@ -45,7 +46,7 @@ export function SiteHeader() {
             Powered by Youmanlu
           </a>
 
-          {ready && user ? (
+          {user ? (
             <>
               <Link
                 href="/dashboard/recharge"
@@ -81,6 +82,12 @@ export function SiteHeader() {
                     <Link href="/dashboard">
                       <UserIcon className="mr-2 h-4 w-4" />
                       控制台
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard/settings">
+                      <Settings2 className="mr-2 h-4 w-4" />
+                      设置
                     </Link>
                   </DropdownMenuItem>
                   {user.role === "admin" ? (

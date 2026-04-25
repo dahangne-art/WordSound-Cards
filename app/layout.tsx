@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
+import { BRAND_DESCRIPTION, BRAND_TITLE } from "@/components/brand"
 import { AuthProvider } from "@/lib/auth-context"
 import {
   Inter as V0_Font_Inter,
@@ -26,9 +27,8 @@ const _sourceSerif = V0_Font_Source_Serif_4({
 })
 
 export const metadata: Metadata = {
-  title: "单词卡片 · 教学素材工作台",
-  description:
-    "面向老师和家长的中文教育 Web 应用：先整理教学场景与词汇，生成可审阅的英文教学 Prompt，再生成适合课堂与家庭使用的英语单词卡片。",
+  title: BRAND_TITLE,
+  description: BRAND_DESCRIPTION,
   generator: "v0.app",
   icons: {
     icon: [
@@ -56,7 +56,7 @@ export default function RootLayout({
       lang="zh-CN"
       className={`${_inter.variable} ${_geistMono.variable} ${_sourceSerif.variable} bg-background`}
     >
-      <body className="font-sans antialiased">
+      <body className="font-sans antialiased" suppressHydrationWarning>
         <AuthProvider>{children}</AuthProvider>
         {process.env.NODE_ENV === "production" && <Analytics />}
       </body>

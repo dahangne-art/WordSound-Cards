@@ -1,0 +1,126 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+
+cd /d "%~dp0"
+set "ROOT=%CD%"
+set "STAGE=%ROOT%\_baota_upload_tmp"
+set "DIST=%ROOT%\_baota_release"
+
+echo [1/5] Cleaning old staging directory...
+if exist "%STAGE%" rmdir /s /q "%STAGE%"
+mkdir "%STAGE%" >nul
+
+if not exist "%DIST%" mkdir "%DIST%" >nul
+
+echo [2/5] Copying required root files...
+for %%F in (
+  package.json
+  pnpm-lock.yaml
+  next.config.mjs
+  postcss.config.mjs
+  tsconfig.json
+  next-env.d.ts
+  components.json
+  drizzle.config.ts
+  .env.example
+  README.md
+) do (
+  call :copy_file "%%~F"
+)
+
+echo [3/5] Copying source directories...
+for %%D in (
+  app
+  components
+  drizzle
+  hooks
+  lib
+  scripts
+  src
+  styles
+  types
+) do (
+  call :copy_dir "%%~D"
+)
+
+if exist "%ROOT%\public" (
+  echo     - public ^(excluding public\uploads runtime files^)
+  robocopy "%ROOT%\public" "%STAGE%\public" /E /XD "%ROOT%\public\uploads" /NFL /NDL /NJH /NJS /NC /NS >nul
+  set "ROBOCODE=!ERRORLEVEL!"
+  if !ROBOCODE! GEQ 8 goto :robocopy_failed
+)
+
+echo [4/5] Creating upload zip...
+for /f %%I in ('powershell -NoProfile -Command "(Get-Date).ToString(\"yyyyMMdd-HHmmss\")"') do set "STAMP=%%I"
+set "ZIP=%DIST%\dancikapian-baota-upload-%STAMP%.zip"
+if exist "%ZIP%" del /f /q "%ZIP%"
+
+powershell -NoProfile -Command "Compress-Archive -Path '%STAGE%\*' -DestinationPath '%ZIP%' -Force"
+if errorlevel 1 goto :zip_failed
+
+for %%I in ("%ZIP%") do set "ZIP_SIZE_MB=%%~zI"
+set /a ZIP_SIZE_MB=!ZIP_SIZE_MB!/1024/1024
+
+echo [5/5] Done.
+echo.
+echo Upload this file to BaoTa:
+echo %ZIP%
+echo Approx zip size: !ZIP_SIZE_MB! MB
+echo.
+echo Included:
+echo - Source code and app assets
+echo - Current app/components/lib/src/types directories
+echo - package.json / pnpm-lock.yaml
+echo - drizzle SQL and scripts
+echo - .env.example for server reference
+echo.
+echo Excluded:
+echo - node_modules
+echo - .next
+echo - .git / .idea / .omx
+echo - .env.local
+echo - log files / pid files / old zip files
+echo - public\uploads runtime-generated files
+echo - root-level API test payloads/responses/images
+echo.
+echo Server after unzip:
+echo 1. Create/update .env.local based on .env.example
+echo    Fill DB/session/payment/SMS/storage/image API settings as needed
+echo 2. pnpm install
+echo 3. pnpm db:init
+echo 4. Optional: set ADMIN_EMAIL, then run pnpm admin:bootstrap
+echo 5. pnpm build
+echo 6. pnpm start
+echo.
+echo Keep server public\uploads across deploys; it stores generated images, watermarks, and exports.
+
+rmdir /s /q "%STAGE%"
+exit /b 0
+
+:copy_file
+if exist "%ROOT%\%~1" (
+  echo     - %~1
+  copy /Y "%ROOT%\%~1" "%STAGE%\%~1" >nul
+)
+exit /b 0
+
+:copy_dir
+if exist "%ROOT%\%~1" (
+  echo     - %~1
+  robocopy "%ROOT%\%~1" "%STAGE%\%~1" /E /NFL /NDL /NJH /NJS /NC /NS >nul
+  set "ROBOCODE=!ERRORLEVEL!"
+  if !ROBOCODE! GEQ 8 goto :robocopy_failed
+)
+exit /b 0
+
+:robocopy_failed
+echo.
+echo Packaging failed while copying files. Robocopy exit code: !ROBOCODE!
+if exist "%STAGE%" rmdir /s /q "%STAGE%"
+exit /b 1
+
+:zip_failed
+echo.
+echo Packaging failed while creating zip.
+if exist "%STAGE%" rmdir /s /q "%STAGE%"
+exit /b 1
