@@ -9,6 +9,7 @@ import { users } from "@/src/server/db/schema"
 import { createUserNo } from "@/src/server/utils/id"
 import { nowIso } from "@/src/server/utils/time"
 import { applyWalletChange, ensureWallet, getWalletSummary } from "@/src/server/services/wallet-service"
+import { normalizeVipState } from "@/src/server/services/membership-service"
 
 export async function getUserByEmail(email: string) {
   const normalized = email.trim().toLowerCase()
@@ -20,6 +21,16 @@ export async function getUserByEmail(email: string) {
   return user ?? null
 }
 
+export async function getUserByPhone(phone: string) {
+  const normalized = phone.trim()
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.phone, normalized))
+    .limit(1)
+  return user ?? null
+}
+
 export async function getUserById(userId: number) {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
   return user ?? null
@@ -27,13 +38,21 @@ export async function getUserById(userId: number) {
 
 export async function createUser(input: {
   email: string
+  phone?: string | null
   password: string
   name?: string | null
 }) {
   const normalizedEmail = input.email.trim().toLowerCase()
+  const normalizedPhone = input.phone?.trim() || null
   const existing = await getUserByEmail(normalizedEmail)
   if (existing) {
     throw new Error("邮箱已注册，请直接登录")
+  }
+  if (normalizedPhone) {
+    const existingPhone = await getUserByPhone(normalizedPhone)
+    if (existingPhone) {
+      throw new Error("手机号已注册，请直接登录")
+    }
   }
 
   const now = nowIso()
@@ -42,11 +61,20 @@ export async function createUser(input: {
     await tx.insert(users).values({
       userNo: createUserNo(),
       email: normalizedEmail,
+      phone: normalizedPhone,
       passwordHash: hashPassword(input.password),
       name: input.name?.trim() || normalizedEmail.split("@")[0] || "用户",
       avatarUrl: null,
       role: "user",
       status: "active",
+      institutionName: null,
+      watermarkLogoUrl: null,
+      watermarkEnabled: 0,
+      watermarkOpacity: 35,
+      watermarkVersion: 1,
+      watermarkUpdatedAt: null,
+      vipTier: "free",
+      vipExpireAt: null,
       lastLoginAt: null,
       createdAt: now,
       updatedAt: now,
@@ -105,20 +133,39 @@ export async function authenticateUser(input: {
   return refreshed
 }
 
+function serializeWatermarkConfig(user: NonNullable<Awaited<ReturnType<typeof getUserById>>>) {
+  return {
+    institutionName: user.institutionName ?? "",
+    logoUrl: user.watermarkLogoUrl ?? null,
+    enabled: Boolean(user.watermarkEnabled),
+    opacity: user.watermarkOpacity ?? 35,
+    version: user.watermarkVersion ?? 1,
+    updatedAt: user.watermarkUpdatedAt ?? null,
+  }
+}
+
 export async function getSafeUserProfile(userId: number) {
   const user = await getUserById(userId)
   if (!user) return null
   const wallet = await getWalletSummary(user.id)
+  const membership = normalizeVipState({
+    vipTier: user.vipTier,
+    vipExpireAt: user.vipExpireAt,
+  })
 
   return {
     id: String(user.id),
     email: user.email,
+    phone: user.phone ?? null,
     name: user.name ?? user.email.split("@")[0] ?? "用户",
     role: user.role,
     status: user.status,
+    vipTier: membership.vipTier,
+    vipExpireAt: membership.vipExpireAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt,
+    watermark: serializeWatermarkConfig(user),
     wallet,
   }
 }

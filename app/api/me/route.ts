@@ -9,7 +9,10 @@ export async function GET() {
   }
 
   const profile = await getSafeUserProfile(user.id)
-  return ok({
-    user: profile,
-  })
+  return ok(
+    {
+      user: profile,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  )
 }

@@ -3,23 +3,35 @@ import { z } from "zod"
 import { createSession } from "@/src/server/auth/session"
 import { getRequestIp } from "@/src/server/auth/request"
 import { createUser, getSafeUserProfile } from "@/src/server/services/user-service"
+import { verifyRegisterSmsCode } from "@/src/server/services/verification-code-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
 import { SESSION_TTL_DAYS } from "@/src/server/config/business"
 
 const schema = z.object({
   email: z.string().email(),
+  phone: z.string().min(1),
   password: z.string().min(6),
   name: z.string().trim().max(100).optional(),
+  verificationCode: z.string().min(1),
 })
 
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await request.json())
-    const user = await createUser(body)
+    const verified = await verifyRegisterSmsCode({
+      phone: body.phone,
+      code: body.verificationCode,
+    })
+    const user = await createUser({
+      email: body.email,
+      phone: verified.phone,
+      password: body.password,
+      name: body.name,
+    })
 
     await createSession(user.id, {
-      ip: request.headers.get("x-forwarded-for") ?? null,
+      ip: getRequestIp(request),
       userAgent: request.headers.get("user-agent"),
       ttlDays: SESSION_TTL_DAYS,
     })

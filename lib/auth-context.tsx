@@ -11,7 +11,13 @@ import {
 } from "react"
 
 import { ApiError, apiFetch } from "@/lib/api-client"
-import type { GenerationRecord, RechargeRecord, User } from "@/types/user"
+import type { StoredImageProvider } from "@/types/generator"
+import type {
+  GenerationRecord,
+  RechargeRecord,
+  User,
+  WatermarkSettings,
+} from "@/types/user"
 
 type AuthState = {
   user: User | null
@@ -23,8 +29,15 @@ type AuthState = {
 
 type AuthContextValue = AuthState & {
   login: (email: string, password: string) => Promise<User>
-  register: (email: string, password: string, name?: string) => Promise<User>
+  register: (input: {
+    email: string
+    phone: string
+    password: string
+    verificationCode: string
+    name?: string
+  }) => Promise<User>
   logout: () => Promise<void>
+  refreshAccount: () => Promise<void>
   refresh: () => Promise<void>
   refreshOrders: () => Promise<void>
   refreshGenerations: () => Promise<void>
@@ -35,14 +48,38 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 type ApiUserPayload = {
   id: string
   email: string
+  phone?: string | null
   name: string
   role: string
   status: string
+  vipTier?: string
+  vipExpireAt?: string | null
   createdAt: string
   updatedAt: string
   lastLoginAt?: string | null
+  watermark?: {
+    institutionName?: string
+    logoUrl?: string | null
+    enabled?: boolean
+    opacity?: number
+    version?: number
+    updatedAt?: string | null
+  }
   wallet: {
     availableCredits: number
+  }
+}
+
+function mapWatermarkSettings(
+  watermark: ApiUserPayload["watermark"] | null | undefined,
+): WatermarkSettings {
+  return {
+    institutionName: watermark?.institutionName?.trim() || "",
+    logoUrl: watermark?.logoUrl ?? null,
+    enabled: Boolean(watermark?.enabled),
+    opacity: watermark?.opacity ?? 35,
+    version: watermark?.version ?? 1,
+    updatedAt: watermark?.updatedAt ?? null,
   }
 }
 
@@ -52,12 +89,16 @@ function mapUser(user: ApiUserPayload | null): User | null {
   return {
     id: user.id,
     email: user.email,
+    phone: user.phone ?? null,
     name: user.name,
     role: user.role === "admin" ? "admin" : "user",
     status: user.status === "disabled" ? "disabled" : "active",
+    vipTier: user.vipTier === "super" ? "super" : user.vipTier === "vip" ? "vip" : "free",
+    vipExpireAt: user.vipExpireAt ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt ?? null,
+    watermark: mapWatermarkSettings(user.watermark),
   }
 }
 
@@ -65,7 +106,7 @@ function mapRechargeRecord(
   input: {
     id: string
     orderNo?: string
-    packageId: string
+    packageId: string | null
     packageName: string
     credits: number
     amount: number
@@ -108,11 +149,14 @@ function mapGenerationRecord(
     generationNo?: string
     topic: string
     style: string
-    provider?: "jimeng" | "gemini"
+    provider?: StoredImageProvider
     imageUrl: string | null
     cost: number
     status: string
+    watermarkEnabled?: boolean
     errorMessage?: string | null
+    batchNo?: string | null
+    batchIndex?: number | null
     createdAt: string
   },
   userId: string,
@@ -131,8 +175,13 @@ function mapGenerationRecord(
         ? "success"
         : input.status === "processing"
           ? "processing"
-          : "failed",
+          : input.status === "queued"
+            ? "queued"
+            : "failed",
+    watermarkEnabled: Boolean(input.watermarkEnabled),
     errorMessage: input.errorMessage ?? null,
+    batchNo: input.batchNo ?? null,
+    batchIndex: input.batchIndex ?? null,
     createdAt: input.createdAt,
   }
 }
@@ -144,6 +193,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recharges, setRecharges] = useState<RechargeRecord[]>([])
   const [ready, setReady] = useState(false)
 
+  const refreshAccount = useCallback(async () => {
+    try {
+      const data = await apiFetch<{
+        user: ApiUserPayload
+      }>("/api/me")
+
+      const mapped = mapUser(data.user)
+      if (!mapped) {
+        throw new Error("用户信息读取失败")
+      }
+
+      setUser(mapped)
+      setBalance(data.user.wallet.availableCredits)
+      setReady(true)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null)
+        setBalance(0)
+        setRecharges([])
+        setGenerations([])
+        setReady(true)
+        return
+      }
+
+      throw (error instanceof Error ? error : new Error("会话刷新失败"))
+    }
+  }, [])
+
   const refreshOrders = useCallback(async () => {
     if (!user) {
       setRecharges([])
@@ -154,7 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       orders: Array<{
         id: string
         orderNo?: string
-        packageId: string
+        packageId: string | null
         packageName: string
         credits: number
         amount: number
@@ -181,11 +258,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         generationNo?: string
         topic: string
         style: string
-        provider?: "jimeng" | "gemini"
+        provider?: StoredImageProvider
         imageUrl: string | null
         cost: number
         status: string
+        watermarkEnabled?: boolean
         errorMessage?: string | null
+        batchNo?: string | null
+        batchIndex?: number | null
         createdAt: string
       }>
     }>("/api/generations")
@@ -208,13 +288,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(mapped)
       setBalance(data.user.wallet.availableCredits)
+      setReady(true)
 
       const [ordersResult, generationsResult] = await Promise.allSettled([
         apiFetch<{
           orders: Array<{
             id: string
             orderNo?: string
-            packageId: string
+            packageId: string | null
             packageName: string
             credits: number
             amount: number
@@ -231,55 +312,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             generationNo?: string
             topic: string
             style: string
-            provider?: "jimeng" | "gemini"
+            provider?: StoredImageProvider
             imageUrl: string | null
             cost: number
             status: string
+            watermarkEnabled?: boolean
             errorMessage?: string | null
+            batchNo?: string | null
+            batchIndex?: number | null
             createdAt: string
           }>
         }>("/api/generations"),
       ])
 
-        if (ordersResult.status === "fulfilled") {
-          setRecharges(
-            ordersResult.value.orders.map((item: {
-              id: string
-              orderNo?: string
-              packageId: string
-              packageName: string
-              credits: number
-              amount: number
-              status: string
-              payChannel?: string | null
-              paidAt?: string | null
-              expiredAt?: string | null
-              createdAt: string
-            }) =>
-              mapRechargeRecord(item, mapped.id),
-            ),
-          )
+      if (ordersResult.status === "fulfilled") {
+        setRecharges(
+          ordersResult.value.orders.map((item: {
+            id: string
+            orderNo?: string
+            packageId: string | null
+            packageName: string
+            credits: number
+            amount: number
+            status: string
+            payChannel?: string | null
+            paidAt?: string | null
+            expiredAt?: string | null
+            createdAt: string
+          }) =>
+            mapRechargeRecord(item, mapped.id),
+          ),
+        )
       } else {
         setRecharges([])
       }
 
-        if (generationsResult.status === "fulfilled") {
-          setGenerations(
-            generationsResult.value.generations.map((item: {
-              id: string
-              generationNo?: string
-              topic: string
-              style: string
-              provider?: "jimeng" | "gemini"
-              imageUrl: string | null
-              cost: number
-              status: string
-              errorMessage?: string | null
-              createdAt: string
-            }) =>
-              mapGenerationRecord(item, mapped.id),
-            ),
-          )
+      if (generationsResult.status === "fulfilled") {
+        setGenerations(
+          generationsResult.value.generations.map((item: {
+            id: string
+            generationNo?: string
+            topic: string
+            style: string
+            provider?: StoredImageProvider
+            imageUrl: string | null
+            cost: number
+            status: string
+            watermarkEnabled?: boolean
+            errorMessage?: string | null
+            batchNo?: string | null
+            batchIndex?: number | null
+            createdAt: string
+          }) =>
+            mapGenerationRecord(item, mapped.id),
+          ),
+        )
       } else {
         setGenerations([])
       }
@@ -289,6 +376,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setBalance(0)
         setRecharges([])
         setGenerations([])
+        setReady(true)
         return
       }
 
@@ -322,15 +410,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const register = useCallback(
-    async (email: string, password: string, name?: string) => {
+    async (input: {
+      email: string
+      phone: string
+      password: string
+      verificationCode: string
+      name?: string
+    }) => {
       const data = await apiFetch<{
         user: ApiUserPayload
       }>("/api/auth/register", {
         method: "POST",
         body: JSON.stringify({
-          email,
-          password,
-          name,
+          email: input.email,
+          phone: input.phone,
+          password: input.password,
+          verificationCode: input.verificationCode,
+          name: input.name,
         }),
       })
 
@@ -380,6 +476,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      refreshAccount,
       refresh,
       refreshOrders,
       refreshGenerations,
@@ -393,6 +490,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      refreshAccount,
       refresh,
       refreshOrders,
       refreshGenerations,
