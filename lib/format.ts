@@ -22,3 +22,19 @@ export function formatRelative(iso: string) {
 export function formatCurrency(amount: number) {
   return `¥${amount.toFixed(2)}`
 }
+
+export function formatGenerationCharge(cost: number, status: string) {
+  if (status === "success") {
+    return `-${cost}`
+  }
+
+  if (status === "failed") {
+    return "已退回"
+  }
+
+  if (status === "queued") {
+    return "已预扣"
+  }
+
+  return "生成中"
+}

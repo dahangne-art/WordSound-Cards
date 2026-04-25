@@ -16,10 +16,9 @@ const envSchema = z.object({
   WX_SERIAL_NO: z.string().optional(),
   WX_PLATFORM_CERT: z.string().optional(),
   WX_PLATFORM_CERT_PATH: z.string().optional(),
+  WX_FORCE_MODE: z.enum(["auto", "v2", "v3"]).optional(),
   WX_NOTIFY_URL: z.string().optional(),
-  ALLOW_DEV_PAYMENT_MOCK: z.string().optional(),
-  NEXT_PUBLIC_ENABLE_DEV_PAYMENT_MOCK: z.string().optional(),
-  STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_PROVIDER: z.enum(["local", "qiniu", "s3"]).default("local"),
   STORAGE_BUCKET: z.string().optional(),
   STORAGE_REGION: z.string().optional(),
   STORAGE_ACCESS_KEY_ID: z.string().optional(),
@@ -27,6 +26,20 @@ const envSchema = z.object({
   STORAGE_PUBLIC_BASE_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   NEWAPI_API_KEY: z.string().optional(),
+  PRIMARY_IMAGE_API_URL: z.string().optional(),
+  PRIMARY_IMAGE_API_MODEL: z.string().optional(),
+  PRIMARY_IMAGE_API_TIMEOUT_MS: z.string().optional(),
+  ALIYUN_SMS_ACCESS_KEY_ID: z.string().optional(),
+  ALIYUN_SMS_ACCESS_KEY_SECRET: z.string().optional(),
+  ALIYUN_SMS_SIGN_NAME: z.string().optional(),
+  ALIYUN_SMS_TEMPLATE_CODE: z.string().optional(),
+  ALIYUN_SMS_TEMPLATE_PARAM_NAME: z.string().default("code"),
+  ALIYUN_SMS_ENDPOINT: z.string().default("dysmsapi.aliyuncs.com"),
+  ALIYUN_SMS_REGION_ID: z.string().default("cn-hangzhou"),
+  VERIFICATION_CODE_TTL_MINUTES: z.string().default("5"),
+  VERIFICATION_CODE_SEND_COOLDOWN_SECONDS: z.string().default("60"),
+  VERIFICATION_CODE_MAX_SENDS_PER_MINUTE: z.string().default("2"),
+  VERIFICATION_CODE_MAX_VERIFY_ATTEMPTS: z.string().default("5"),
 })
 
 function readPemValue(raw?: string, path?: string) {
@@ -50,14 +63,43 @@ export const env = {
     parsed.WX_PLATFORM_CERT,
     parsed.WX_PLATFORM_CERT_PATH,
   ),
+  wxForceMode: parsed.WX_FORCE_MODE || "auto",
   wxNotifyUrl:
     parsed.WX_NOTIFY_URL || `${parsed.APP_BASE_URL}/api/payments/wechat/notify`,
-  allowDevPaymentMock: parsed.ALLOW_DEV_PAYMENT_MOCK === "true",
+  verificationCodeTtlMinutes: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_TTL_MINUTES, 10) || 5,
+  ),
+  verificationCodeCooldownSeconds: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_SEND_COOLDOWN_SECONDS, 10) || 60,
+  ),
+  verificationCodeMaxSendsPerMinute: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_SENDS_PER_MINUTE, 10) || 2,
+  ),
+  verificationCodeMaxVerifyAttempts: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_VERIFY_ATTEMPTS, 10) || 5,
+  ),
 } as const
 
-export function isWechatPaymentConfigured() {
-  const hasV2Config = Boolean(env.WX_APP_ID && env.WX_MCH_ID && env.WX_MCH_KEY)
-  const hasV3Config = Boolean(
+export function isQiniuStorageConfigured() {
+  return Boolean(
+    env.STORAGE_PROVIDER === "qiniu" &&
+      env.STORAGE_BUCKET &&
+      env.STORAGE_ACCESS_KEY_ID &&
+      env.STORAGE_SECRET_ACCESS_KEY &&
+      env.STORAGE_PUBLIC_BASE_URL,
+  )
+}
+
+export function isWechatV2Configured() {
+  return Boolean(env.WX_APP_ID && env.WX_MCH_ID && env.WX_MCH_KEY)
+}
+
+export function isWechatV3Configured() {
+  return Boolean(
     env.WX_APP_ID &&
       env.WX_MCH_ID &&
       env.WX_API_V3_KEY &&
@@ -65,25 +107,49 @@ export function isWechatPaymentConfigured() {
       env.wxPrivateKeyPem &&
       env.wxPlatformCertPem,
   )
+}
 
-  return hasV2Config || hasV3Config
+export function isWechatPaymentConfigured() {
+  if (env.wxForceMode === "v2") {
+    return isWechatV2Configured()
+  }
+
+  if (env.wxForceMode === "v3") {
+    return isWechatV3Configured()
+  }
+
+  return isWechatV2Configured() || isWechatV3Configured()
+}
+
+export function isAliyunSmsConfigured() {
+  return Boolean(
+    env.ALIYUN_SMS_ACCESS_KEY_ID &&
+      env.ALIYUN_SMS_ACCESS_KEY_SECRET &&
+      env.ALIYUN_SMS_SIGN_NAME &&
+      env.ALIYUN_SMS_TEMPLATE_CODE,
+  )
 }
 
 export function getWechatMode() {
-  const hasV3Config = Boolean(
-    env.WX_APP_ID &&
-      env.WX_MCH_ID &&
-      env.WX_API_V3_KEY &&
-      env.WX_SERIAL_NO &&
-      env.wxPrivateKeyPem &&
-      env.wxPlatformCertPem,
-  )
+  if (env.wxForceMode === "v3") {
+    return isWechatV3Configured() ? "v3" : "none"
+  }
 
-  if (hasV3Config) return "v3"
+  if (env.wxForceMode === "v2") {
+    return isWechatV2Configured() ? "v2" : "none"
+  }
 
-  return Boolean(
-    env.WX_APP_ID && env.WX_MCH_ID && env.WX_MCH_KEY,
-  )
-    ? "v2"
-    : "none"
+  if (isWechatV3Configured()) return "v3"
+  if (isWechatV2Configured()) return "v2"
+  return "none"
+}
+
+export function getWechatConfigSummary() {
+  return {
+    forceMode: env.wxForceMode,
+    resolvedMode: getWechatMode(),
+    hasV2Config: isWechatV2Configured(),
+    hasV3Config: isWechatV3Configured(),
+    notifyUrl: env.wxNotifyUrl,
+  }
 }

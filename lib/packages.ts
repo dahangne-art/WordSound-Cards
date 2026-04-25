@@ -1,5 +1,5 @@
-import type { CreditPackage } from "@/types/user"
-import type { ImageProvider } from "@/types/generator"
+import { GENERATION_COST_CREDITS } from "@/lib/pricing"
+import type { ImageProvider, StoredImageProvider } from "@/types/generator"
 
 export type ImageProviderOption = {
   id: ImageProvider
@@ -13,24 +13,24 @@ export const DEFAULT_IMAGE_PROVIDER: ImageProvider = "gemini"
 
 export const IMAGE_PROVIDER_OPTIONS: ImageProviderOption[] = [
   {
-    id: "jimeng",
-    label: "豆包 · 即梦",
-    model: "jimeng-4.5-4k",
-    priceLabel: "0.2 元 / 次",
-    description: "成本更低，适合批量出图",
+    id: "openai",
+    label: "智能线路",
+    model: "gpt-image-2",
+    priceLabel: `${GENERATION_COST_CREDITS} credits / 次`,
+    description: "自动选择可用图片生成线路",
   },
   {
     id: "gemini",
-    label: "Gemini",
+    label: "智能线路",
     model: "gemini-3.1-flash-image-preview",
-    priceLabel: "0.5 元 / 次",
-    description: "当前已验证可返回图片链接",
+    priceLabel: `${GENERATION_COST_CREDITS} credits / 次`,
+    description: "自动选择可用图片生成线路",
   },
 ]
 
 export const IMAGE_GENERATION_COSTS: Record<ImageProvider, number> = {
-  jimeng: 2,
-  gemini: 5,
+  openai: GENERATION_COST_CREDITS,
+  gemini: GENERATION_COST_CREDITS,
 }
 
 export const GENERATION_COST = IMAGE_GENERATION_COSTS[DEFAULT_IMAGE_PROVIDER]
@@ -47,9 +47,9 @@ export function getGenerationCost(provider: ImageProvider) {
   return IMAGE_GENERATION_COSTS[provider]
 }
 
-export function getImageProviderLabel(provider?: ImageProvider | null) {
-  if (provider === "jimeng") return "豆包 · 即梦"
-  if (provider === "gemini") return "Gemini"
+export function getImageProviderLabel(provider?: StoredImageProvider | null) {
+  if (provider === "jimeng") return "豆包 · 即梦（已下线）"
+  if (provider === "openai" || provider === "gemini") return "智能线路"
   return "未记录模型"
 }
 
@@ -59,30 +59,3 @@ export function formatGenerationRange(balance: number) {
 
   return min === max ? `${max}` : `${min}-${max}`
 }
-
-export const CREDIT_PACKAGES: CreditPackage[] = [
-  {
-    id: "starter",
-    name: "体验包",
-    credits: 100,
-    amount: 9,
-    description: "适合试跑 20-50 张教学插画",
-  },
-  {
-    id: "standard",
-    name: "标准包",
-    credits: 500,
-    amount: 39,
-    bonus: 50,
-    popular: true,
-    description: "额外赠送 50 credits，适合持续创作 110-275 张",
-  },
-  {
-    id: "pro",
-    name: "专业包",
-    credits: 2000,
-    amount: 129,
-    bonus: 300,
-    description: "额外赠送 300 credits，适合团队批量生成 460-1150 张",
-  },
-]

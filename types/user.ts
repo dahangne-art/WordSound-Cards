@@ -1,14 +1,27 @@
-import type { ImageProvider } from "@/types/generator"
+import type { GenerationStatus, StoredImageProvider } from "@/types/generator"
+
+export type WatermarkSettings = {
+  institutionName: string
+  logoUrl: string | null
+  enabled: boolean
+  opacity: number
+  version: number
+  updatedAt?: string | null
+}
 
 export type User = {
   id: string
   email: string
+  phone?: string | null
   name: string
   role: "user" | "admin"
   status: "active" | "disabled"
+  vipTier: "free" | "vip" | "super"
+  vipExpireAt?: string | null
   createdAt: string
   updatedAt: string
   lastLoginAt?: string | null
+  watermark: WatermarkSettings
 }
 
 export type GenerationRecord = {
@@ -17,11 +30,14 @@ export type GenerationRecord = {
   userId: string
   topic: string
   style: string
-  provider?: ImageProvider
+  provider?: StoredImageProvider
   imageUrl: string | null
   cost: number // credits
-  status: "success" | "failed" | "processing"
+  status: GenerationStatus
+  watermarkEnabled?: boolean
   errorMessage?: string | null
+  batchNo?: string | null
+  batchIndex?: number | null
   createdAt: string
 }
 
@@ -29,7 +45,7 @@ export type RechargeRecord = {
   id: string
   orderNo?: string
   userId: string
-  packageId: string
+  packageId: string | null
   packageName: string
   credits: number
   amount: number // 人民币元
@@ -48,4 +64,16 @@ export type CreditPackage = {
   bonus?: number
   popular?: boolean
   description: string
+}
+
+export type MembershipPlan = {
+  id: string
+  planCode: string
+  name: string
+  tier: "vip" | "super"
+  amount: number
+  giftCredits?: number
+  durationDays: number
+  description: string
+  popular?: boolean
 }

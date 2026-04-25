@@ -33,6 +33,18 @@ export function createGenerationNo() {
   return createPrefixedNo("GEN")
 }
 
+export function createGenerationBatchNo() {
+  return createPrefixedNo("BAT")
+}
+
+export function createGenerationBatchExportNo() {
+  return createPrefixedNo("BEX")
+}
+
 export function createLedgerNo() {
   return createPrefixedNo("LED")
+}
+
+export function createMembershipGrantNo() {
+  return createPrefixedNo("MGR")
 }

@@ -1,10 +1,31 @@
 import { DEFAULT_IMAGE_PROVIDER, getGenerationCost } from "@/lib/packages"
+import {
+  CREDIT_UNIT_PRICE_FEN,
+  CUSTOM_RECHARGE_MAX_CREDITS,
+  CUSTOM_RECHARGE_MIN_CREDITS,
+  GENERATION_COST_CREDITS,
+  REGISTER_GIFT_CREDITS,
+  VIP_MONTHLY_DURATION_DAYS,
+  VIP_MONTHLY_GENERATION_COUNT,
+  VIP_MONTHLY_GIFT_CREDITS,
+  VIP_MONTHLY_PRICE_FEN,
+} from "@/lib/pricing"
 
-export const REGISTER_GIFT_CREDITS = 50
 export const SESSION_TTL_DAYS = 7
 export const ORDER_EXPIRE_MINUTES = 30
 export const DEFAULT_PROVIDER = DEFAULT_IMAGE_PROVIDER
 export const DEFAULT_GENERATION_COST = getGenerationCost(DEFAULT_PROVIDER)
+export {
+  CREDIT_UNIT_PRICE_FEN,
+  CUSTOM_RECHARGE_MAX_CREDITS,
+  CUSTOM_RECHARGE_MIN_CREDITS,
+  GENERATION_COST_CREDITS,
+  REGISTER_GIFT_CREDITS,
+  VIP_MONTHLY_DURATION_DAYS,
+  VIP_MONTHLY_GENERATION_COUNT,
+  VIP_MONTHLY_GIFT_CREDITS,
+  VIP_MONTHLY_PRICE_FEN,
+}
 
 export const DEFAULT_PACKAGE_SEED = [
   {
@@ -36,5 +57,18 @@ export const DEFAULT_PACKAGE_SEED = [
     description: "适合高频生成",
     isPopular: 0,
     sortOrder: 30,
+  },
+] as const
+
+export const DEFAULT_MEMBERSHIP_PLAN_SEED = [
+  {
+    planCode: "vip_monthly_1800",
+    name: "VIP 月卡",
+    tier: "vip",
+    priceFen: VIP_MONTHLY_PRICE_FEN,
+    durationDays: VIP_MONTHLY_DURATION_DAYS,
+    description: `18 元/月，赠送 ${VIP_MONTHLY_GIFT_CREDITS} credits，约 ${VIP_MONTHLY_GENERATION_COUNT} 次生图，并解锁机构水印。`,
+    isPopular: 1,
+    sortOrder: 10,
   },
 ] as const

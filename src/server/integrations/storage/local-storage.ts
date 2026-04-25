@@ -4,51 +4,56 @@ import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 import { env } from "@/src/server/env"
+import {
+  getFileExtension,
+  type ImageAsset,
+  resolveImageAsset,
+} from "@/src/server/integrations/storage/image-asset"
 
-function ensureBufferFromDataUrl(input: string) {
-  const match = input.match(/^data:(.+?);base64,(.+)$/)
-  if (!match) return null
-
-  return {
-    mediaType: match[1] ?? "image/png",
-    buffer: Buffer.from(match[2] ?? "", "base64"),
-  }
+type PersistImageBufferToLocalInput = ImageAsset & {
+  directorySegments: string[]
+  fileName: string
 }
 
-function getFileExtension(mediaType: string) {
-  if (mediaType.includes("png")) return "png"
-  if (mediaType.includes("jpeg") || mediaType.includes("jpg")) return "jpg"
-  if (mediaType.includes("webp")) return "webp"
-  return "bin"
-}
-
-export async function persistGeneratedImage(
-  imageUrl: string,
-  fileName: string,
-) {
-  const parsed = ensureBufferFromDataUrl(imageUrl)
-  if (!parsed) {
-    return imageUrl
-  }
-
-  const now = new Date()
-  const relativeDir = path.join(
-    "uploads",
-    "generated",
-    String(now.getFullYear()),
-    String(now.getMonth() + 1).padStart(2, "0"),
-  )
-  const absDir = path.join(process.cwd(), "public", relativeDir)
-  await mkdir(absDir, { recursive: true })
-
-  const ext = getFileExtension(parsed.mediaType)
-  const fullName = `${fileName}.${ext}`
-  const absPath = path.join(absDir, fullName)
-  await writeFile(absPath, parsed.buffer)
-
-  const relativeUrl = `/${relativeDir.replace(/\\/g, "/")}/${fullName}`
+function buildPublicUrl(relativeDir: string, fileName: string) {
+  const relativeUrl = `/${relativeDir.replace(/\\/g, "/")}/${fileName}`
   if (env.STORAGE_PUBLIC_BASE_URL?.trim()) {
     return `${env.STORAGE_PUBLIC_BASE_URL.replace(/\/+$/, "")}${relativeUrl}`
   }
   return relativeUrl
+}
+
+export async function persistImageBufferToLocal(
+  input: PersistImageBufferToLocalInput,
+) {
+  const relativeDir = path.join(...input.directorySegments)
+  const absDir = path.join(process.cwd(), "public", relativeDir)
+  await mkdir(absDir, { recursive: true })
+
+  const ext = getFileExtension(input.mediaType)
+  const fullName = `${input.fileName}.${ext}`
+  const absPath = path.join(absDir, fullName)
+  await writeFile(absPath, input.buffer)
+
+  return buildPublicUrl(relativeDir, fullName)
+}
+
+export async function persistGeneratedImageToLocal(
+  imageUrl: string,
+  fileName: string,
+) {
+  const parsed = await resolveImageAsset(imageUrl)
+
+  const now = new Date()
+  return persistImageBufferToLocal({
+    buffer: parsed.buffer,
+    mediaType: parsed.mediaType,
+    directorySegments: [
+      "uploads",
+      "generated",
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, "0"),
+    ],
+    fileName,
+  })
 }
