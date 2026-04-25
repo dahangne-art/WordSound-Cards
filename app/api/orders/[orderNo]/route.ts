@@ -15,9 +15,12 @@ export async function GET(
       return fail("订单不存在", 404)
     }
 
-    return ok({
-      order: serializeOrder(order),
-    })
+    return ok(
+      {
+        order: serializeOrder(order),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   } catch (error) {
     return errorToResponse(error)
   }

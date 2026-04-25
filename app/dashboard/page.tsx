@@ -4,18 +4,21 @@ import Link from "next/link"
 import {
   ArrowRight,
   CheckCircle2,
+  Clock3,
+  Crown,
   ImageIcon,
+  Loader2,
   Wallet,
   XCircle,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
+import { formatCurrency, formatDateTime, formatGenerationCharge, formatRelative } from "@/lib/format"
 import {
   formatGenerationRange,
   getImageProviderLabel,
 } from "@/lib/packages"
-import { formatCurrency, formatRelative } from "@/lib/format"
 
 export default function DashboardPage() {
   const { user, balance, generations, recharges } = useAuth()
@@ -45,7 +48,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Balance + stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <div className="rounded-2xl border border-border bg-foreground p-6 text-background md:col-span-1">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-background/70">
             <Wallet className="h-3.5 w-3.5" />
@@ -58,7 +61,7 @@ export default function DashboardPage() {
             <span className="text-sm text-background/70">credits</span>
           </div>
           <p className="mt-2 text-xs text-background/60">
-            按模型不同约可生成 {formatGenerationRange(balance)} 张插画
+            当前余额约可生成 {formatGenerationRange(balance)} 张插画
           </p>
           <Button
             asChild
@@ -74,6 +77,30 @@ export default function DashboardPage() {
 
         <div className="rounded-2xl border border-border bg-card p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
+            当前会员
+          </div>
+          <div className="mt-3 flex items-center gap-2 font-serif text-3xl font-semibold">
+            <Crown className="h-6 w-6 text-foreground/70" />
+            <span>
+              {user?.vipTier === "super"
+                ? "超级会员"
+                : user?.vipTier === "vip"
+                  ? "VIP"
+                  : "免费用户"}
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {user?.vipExpireAt
+              ? `有效期至 ${formatDateTime(user.vipExpireAt)}`
+              : "开通 VIP 可启用机构水印，并赠送生图积分"}
+          </p>
+          <Button className="mt-5" size="sm" variant="outline" asChild>
+            <Link href="/dashboard/membership">查看会员方案</Link>
+          </Button>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">
             累计生成
           </div>
           <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
@@ -84,7 +111,7 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-2xl border border-border bg-card p-6 md:col-span-2">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
             累计充值
           </div>
@@ -128,6 +155,10 @@ export default function DashboardPage() {
               >
                 {g.status === "success" ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-foreground/70" />
+                ) : g.status === "processing" ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                ) : g.status === "queued" ? (
+                  <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
                 ) : (
                   <XCircle className="h-4 w-4 shrink-0 text-destructive" />
                 )}
@@ -139,7 +170,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <div className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                  -{g.cost}
+                  {formatGenerationCharge(g.cost, g.status)}
                 </div>
               </li>
             ))}

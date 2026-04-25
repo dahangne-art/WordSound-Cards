@@ -45,6 +45,23 @@ export async function getWalletByUserId(userId: number) {
   return ensureWallet(userId)
 }
 
+async function getLockedWalletByUserId(userId: number, executor: Executor) {
+  await ensureWallet(userId, executor)
+
+  const [wallet] = await executor
+    .select()
+    .from(wallets)
+    .where(eq(wallets.userId, userId))
+    .limit(1)
+    .for("update")
+
+  if (!wallet) {
+    throw new Error("钱包初始化失败")
+  }
+
+  return wallet
+}
+
 export async function applyWalletChange(
   executor: Executor,
   input: {
@@ -58,7 +75,7 @@ export async function applyWalletChange(
     operatorUserId?: number | null
   },
 ) {
-  const wallet = await ensureWallet(input.userId, executor)
+  const wallet = await getLockedWalletByUserId(input.userId, executor)
   const balanceBefore = wallet.availableCredits
   const nextBalance =
     input.direction === "in"

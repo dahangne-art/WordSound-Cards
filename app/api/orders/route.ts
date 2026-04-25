@@ -1,9 +1,8 @@
 import { z } from "zod"
 
 import { requireUser } from "@/src/server/auth/session"
-import { getRequestIp } from "@/src/server/auth/request"
 import {
-  createRechargeOrder,
+  createCustomRechargeOrder,
   listOrdersByUser,
   serializeOrder,
 } from "@/src/server/services/order-service"
@@ -11,16 +10,16 @@ import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
 
 const createOrderSchema = z.object({
-  packageId: z.coerce.number().int().positive(),
+  credits: z.coerce.number().int().positive(),
 })
 
 export async function POST(request: Request) {
   try {
     const user = await requireUser()
     const body = createOrderSchema.parse(await request.json())
-    const order = await createRechargeOrder({
+    const order = await createCustomRechargeOrder({
       userId: user.id,
-      packageId: body.packageId,
+      credits: body.credits,
       clientIp: request.headers.get("x-forwarded-for") ?? null,
     })
 
@@ -28,9 +27,12 @@ export async function POST(request: Request) {
       throw new Error("订单创建失败")
     }
 
-    return ok({
-      order: serializeOrder(order),
-    })
+    return ok(
+      {
+        order: serializeOrder(order),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   } catch (error) {
     return errorToResponse(error)
   }
@@ -44,9 +46,12 @@ export async function GET(request: Request) {
     const pageSize = Number(searchParams.get("pageSize") || "20")
     const orders = await listOrdersByUser(user.id, page, pageSize)
 
-    return ok({
-      orders: orders.map((order) => serializeOrder(order)),
-    })
+    return ok(
+      {
+        orders: orders.map((order) => serializeOrder(order)),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   } catch (error) {
     return errorToResponse(error)
   }

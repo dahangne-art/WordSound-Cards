@@ -2,13 +2,68 @@ import "server-only"
 
 import { and, desc, eq, gte, like, lte } from "drizzle-orm"
 
-import { ORDER_EXPIRE_MINUTES } from "@/src/server/config/business"
+import {
+  CREDIT_UNIT_PRICE_FEN,
+  CUSTOM_RECHARGE_MAX_CREDITS,
+  CUSTOM_RECHARGE_MIN_CREDITS,
+  ORDER_EXPIRE_MINUTES,
+  VIP_MONTHLY_GIFT_CREDITS,
+} from "@/src/server/config/business"
 import { db } from "@/src/server/db"
 import { orders, users } from "@/src/server/db/schema"
 import { createOrderNo } from "@/src/server/utils/id"
 import { fenToYuan } from "@/src/server/utils/money"
-import { minutesFromNow, nowIso } from "@/src/server/utils/time"
+import { minutesFromNow, nowIso, toClientDateTime } from "@/src/server/utils/time"
 import { getPackageById } from "@/src/server/services/package-service"
+import { getMembershipPlanById } from "@/src/server/services/membership-plan-service"
+
+function assertValidRechargeCredits(credits: number) {
+  if (!Number.isInteger(credits) || credits <= 0) {
+    throw new Error("充值积分必须是正整数")
+  }
+
+  if (credits < CUSTOM_RECHARGE_MIN_CREDITS) {
+    throw new Error(`单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`)
+  }
+
+  if (credits > CUSTOM_RECHARGE_MAX_CREDITS) {
+    throw new Error(`单次充值最多 ${CUSTOM_RECHARGE_MAX_CREDITS} credits`)
+  }
+}
+
+export async function createCustomRechargeOrder(input: {
+  userId: number
+  credits: number
+  clientIp?: string | null
+}) {
+  assertValidRechargeCredits(input.credits)
+
+  const now = nowIso()
+  const orderNo = createOrderNo()
+  const expiredAt = minutesFromNow(ORDER_EXPIRE_MINUTES)
+
+  await db.insert(orders).values({
+    orderNo,
+    userId: input.userId,
+    packageId: null,
+    packageNameSnapshot: `自定义充值 ${input.credits} credits`,
+    orderType: "credit_recharge",
+    status: "pending",
+    amountFen: input.credits * CREDIT_UNIT_PRICE_FEN,
+    credits: input.credits,
+    bonusCredits: 0,
+    payChannel: "wechat_native",
+    clientIp: input.clientIp ?? null,
+    paidAt: null,
+    expiredAt,
+    closedAt: null,
+    closeReason: null,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  return getOrderByOrderNo(orderNo, input.userId)
+}
 
 export async function createRechargeOrder(input: {
   userId: number
@@ -47,6 +102,43 @@ export async function createRechargeOrder(input: {
   return getOrderByOrderNo(orderNo, input.userId)
 }
 
+export async function createMembershipOrder(input: {
+  userId: number
+  planId: number
+  clientIp?: string | null
+}) {
+  const plan = await getMembershipPlanById(input.planId)
+  if (!plan || plan.status !== "active" || plan.tier !== "vip") {
+    throw new Error("会员套餐不存在或已下架")
+  }
+
+  const now = nowIso()
+  const orderNo = createOrderNo()
+  const expiredAt = minutesFromNow(ORDER_EXPIRE_MINUTES)
+
+  await db.insert(orders).values({
+    orderNo,
+    userId: input.userId,
+    packageId: plan.id,
+    packageNameSnapshot: plan.name,
+    orderType: "vip_upgrade",
+    status: "pending",
+    amountFen: plan.priceFen,
+    credits: VIP_MONTHLY_GIFT_CREDITS,
+    bonusCredits: 0,
+    payChannel: "wechat_native",
+    clientIp: input.clientIp ?? null,
+    paidAt: null,
+    expiredAt,
+    closedAt: null,
+    closeReason: null,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  return getOrderByOrderNo(orderNo, input.userId)
+}
+
 export async function getOrderByOrderNo(orderNo: string, userId?: number) {
   const conditions = [eq(orders.orderNo, orderNo)]
   if (typeof userId === "number") {
@@ -68,7 +160,7 @@ export async function listOrdersByUser(userId: number, page = 1, pageSize = 20) 
   return db
     .select()
     .from(orders)
-    .where(eq(orders.userId, userId))
+    .where(and(eq(orders.userId, userId), eq(orders.orderType, "credit_recharge")))
     .orderBy(desc(orders.createdAt))
     .limit(pageSize)
     .offset(offset)
@@ -76,6 +168,7 @@ export async function listOrdersByUser(userId: number, page = 1, pageSize = 20) 
 
 export async function listAdminOrders(filters?: {
   status?: string
+  payChannel?: string
   userId?: number
   email?: string
   dateFrom?: string
@@ -89,6 +182,9 @@ export async function listAdminOrders(filters?: {
   const conditions = []
   if (filters?.status?.trim()) {
     conditions.push(eq(orders.status, filters.status))
+  }
+  if (filters?.payChannel?.trim()) {
+    conditions.push(eq(orders.payChannel, filters.payChannel))
   }
   if (filters?.userId) {
     conditions.push(eq(orders.userId, filters.userId))
@@ -137,8 +233,9 @@ export function serializeOrder(order: NonNullable<Awaited<ReturnType<typeof getO
   return {
     id: String(order.id),
     orderNo: order.orderNo,
-    packageId: String(order.packageId),
+    packageId: order.packageId === null ? null : String(order.packageId),
     packageName: order.packageNameSnapshot,
+    orderType: order.orderType,
     status: order.status,
     amount: fenToYuan(order.amountFen),
     amountFen: order.amountFen,
@@ -146,10 +243,10 @@ export function serializeOrder(order: NonNullable<Awaited<ReturnType<typeof getO
     baseCredits: order.credits,
     bonusCredits: order.bonusCredits,
     payChannel: order.payChannel,
-    createdAt: order.createdAt,
-    paidAt: order.paidAt,
-    expiredAt: order.expiredAt,
-    closedAt: order.closedAt,
+    createdAt: toClientDateTime(order.createdAt),
+    paidAt: toClientDateTime(order.paidAt),
+    expiredAt: toClientDateTime(order.expiredAt),
+    closedAt: toClientDateTime(order.closedAt),
     closeReason: order.closeReason,
   }
 }

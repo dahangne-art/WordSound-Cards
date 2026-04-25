@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       orderNo: body.orderNo,
     })
 
-    return ok({ payment })
+    return ok({ payment }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     return errorToResponse(error)
   }

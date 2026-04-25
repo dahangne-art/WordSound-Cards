@@ -1,52 +1,128 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import QRCode from "qrcode"
-import { Check, Loader2, QrCode, Sparkles } from "lucide-react"
+import { Check, Hash, ImageIcon, Loader2, QrCode } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
+import { formatCurrency, formatDateTime } from "@/lib/format"
 import {
-  MAX_GENERATION_COST,
-  MIN_GENERATION_COST,
-} from "@/lib/packages"
-import { formatCurrency } from "@/lib/format"
-import { cn } from "@/lib/utils"
-import type { CreditPackage } from "@/types/user"
+  CREDIT_UNIT_PRICE_FEN,
+  CUSTOM_RECHARGE_MIN_CREDITS,
+  GENERATION_COST_CREDITS,
+  creditsToGenerationCount,
+} from "@/lib/pricing"
+
+type RechargeMode = "times" | "credits"
+
+function parsePositiveInteger(input: string) {
+  const trimmed = input.trim()
+  if (!trimmed) return null
+  if (!/^[1-9]\d*$/.test(trimmed)) return Number.NaN
+  return Number(trimmed)
+}
 
 export default function RechargePage() {
   const { balance, refresh, refreshOrders } = useAuth()
-  const enableDevPaymentMock =
-    process.env.NEXT_PUBLIC_ENABLE_DEV_PAYMENT_MOCK === "true"
 
-  const [packages, setPackages] = useState<CreditPackage[]>([])
-  const [loadingPackages, setLoadingPackages] = useState(true)
-  const [loadingId, setLoadingId] = useState<string | null>(null)
+  const [mode, setMode] = useState<RechargeMode>("times")
+  const [inputValue, setInputValue] = useState("10")
+  const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [paymentQrDataUrl, setPaymentQrDataUrl] = useState<string | null>(null)
   const [currentOrderNo, setCurrentOrderNo] = useState<string | null>(null)
-  const [currentPackageName, setCurrentPackageName] = useState<string | null>(null)
+  const [currentCredits, setCurrentCredits] = useState<number | null>(null)
+  const [currentAmountFen, setCurrentAmountFen] = useState<number | null>(null)
+  const [currentExpiredAt, setCurrentExpiredAt] = useState<string | null>(null)
+  const [checkingStatus, setCheckingStatus] = useState(false)
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const data = await apiFetch<{ packages: CreditPackage[] }>("/api/packages")
-        setPackages(data.packages)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "套餐加载失败")
-      } finally {
-        setLoadingPackages(false)
+  const estimate = useMemo(() => {
+    const parsed = parsePositiveInteger(inputValue)
+    const invalid = Number.isNaN(parsed)
+    const empty = parsed === null
+    const baseValue = typeof parsed === "number" && !invalid ? parsed : 0
+    const credits =
+      mode === "times" ? baseValue * GENERATION_COST_CREDITS : baseValue
+    const generationCount = creditsToGenerationCount(credits)
+    const amountFen = credits * CREDIT_UNIT_PRICE_FEN
+    let message: string | null = null
+
+    if (empty) {
+      message = mode === "times" ? "请输入充值次数" : "请输入充值积分"
+    } else if (invalid) {
+      message = "请输入正整数"
+    } else if (credits < CUSTOM_RECHARGE_MIN_CREDITS) {
+      message = `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`
+    }
+
+    return {
+      credits,
+      generationCount,
+      amountFen,
+      message,
+      canSubmit: !message,
+    }
+  }, [inputValue, mode])
+
+  function clearPaymentDialogState() {
+    setPaymentDialogOpen(false)
+    setPaymentQrDataUrl(null)
+    setCurrentOrderNo(null)
+    setCurrentCredits(null)
+    setCurrentAmountFen(null)
+    setCurrentExpiredAt(null)
+  }
+
+  async function checkOrderStatus(options?: { withLoading?: boolean }) {
+    if (!currentOrderNo) return
+
+    if (options?.withLoading) {
+      setCheckingStatus(true)
+      setError(null)
+    }
+
+    try {
+      const data = await apiFetch<{
+        order: {
+          orderNo: string
+          status: string
+        }
+      }>(`/api/orders/${currentOrderNo}`)
+
+      if (data.order.status === "paid") {
+        const successMessage = `充值成功：${currentCredits ?? estimate.credits} credits 已到账`
+        clearPaymentDialogState()
+        setSuccess(successMessage)
+        await Promise.allSettled([refresh(), refreshOrders()])
+        return
       }
-    })()
-  }, [])
 
-  async function onBuy(pkg: CreditPackage) {
-    setLoadingId(pkg.id)
+      if (["closed", "failed"].includes(data.order.status)) {
+        clearPaymentDialogState()
+        setError("订单已关闭，请重新发起支付")
+      }
+    } catch (err) {
+      if (options?.withLoading) {
+        setError(err instanceof Error ? err.message : "刷新订单状态失败")
+      }
+    } finally {
+      if (options?.withLoading) {
+        setCheckingStatus(false)
+      }
+    }
+  }
+
+  async function onBuy() {
+    if (!estimate.canSubmit) return
+
+    setSubmitting(true)
     setSuccess(null)
     setError(null)
 
@@ -58,14 +134,17 @@ export default function RechargePage() {
       }>("/api/orders", {
         method: "POST",
         body: JSON.stringify({
-          packageId: pkg.id,
+          credits: estimate.credits,
         }),
       })
 
       const paymentData = await apiFetch<{
         payment: {
+          paymentNo: string
           orderNo: string
           qrCodeUrl: string
+          amountFen: number
+          expiredAt?: string | null
         }
       }>("/api/payments/wechat/native", {
         method: "POST",
@@ -80,13 +159,15 @@ export default function RechargePage() {
       })
 
       setCurrentOrderNo(paymentData.payment.orderNo)
-      setCurrentPackageName(pkg.name)
+      setCurrentCredits(estimate.credits)
+      setCurrentAmountFen(paymentData.payment.amountFen)
+      setCurrentExpiredAt(paymentData.payment.expiredAt ?? null)
       setPaymentQrDataUrl(qrDataUrl)
       setPaymentDialogOpen(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : "发起支付失败")
     } finally {
-      setLoadingId(null)
+      setSubmitting(false)
     }
   }
 
@@ -94,58 +175,13 @@ export default function RechargePage() {
     if (!paymentDialogOpen || !currentOrderNo) return
 
     const timer = window.setInterval(async () => {
-      try {
-        const data = await apiFetch<{
-          order: {
-            orderNo: string
-            status: string
-          }
-        }>(`/api/orders/${currentOrderNo}`)
-
-        if (data.order.status === "paid") {
-          window.clearInterval(timer)
-          setPaymentDialogOpen(false)
-          setPaymentQrDataUrl(null)
-          setSuccess(`充值成功：${currentPackageName ?? "套餐"} 已到账`)
-          await Promise.allSettled([refresh(), refreshOrders()])
-          return
-        }
-
-        if (["closed", "failed"].includes(data.order.status)) {
-          window.clearInterval(timer)
-          setPaymentDialogOpen(false)
-          setError("订单已关闭，请重新发起支付")
-        }
-      } catch {
-        // ignore polling noise
-      }
+      await checkOrderStatus()
     }, 2000)
 
     return () => {
       window.clearInterval(timer)
     }
-  }, [currentOrderNo, currentPackageName, paymentDialogOpen, refresh, refreshOrders])
-
-  async function mockCompleteCurrentOrder() {
-    if (!currentOrderNo) return
-
-    setError(null)
-    try {
-      await apiFetch("/api/payments/dev/mock-complete", {
-        method: "POST",
-        body: JSON.stringify({
-          orderNo: currentOrderNo,
-        }),
-      })
-
-      setPaymentDialogOpen(false)
-      setPaymentQrDataUrl(null)
-      setSuccess(`模拟到账成功：${currentPackageName ?? "套餐"} 已到账`)
-      await Promise.allSettled([refresh(), refreshOrders()])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "模拟到账失败")
-    }
-  }
+  }, [currentOrderNo, currentCredits, paymentDialogOpen, refresh, refreshOrders])
 
   return (
     <div className="space-y-6">
@@ -154,8 +190,7 @@ export default function RechargePage() {
           充值 credits
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          插画生成按模型不同消耗 {MIN_GENERATION_COST}-{MAX_GENERATION_COST}{" "}
-          credits · 当前余额
+          1 credit = 0.1 元 · 每次生图消耗 {GENERATION_COST_CREDITS} credits · 当前余额
           <span className="ml-1 font-medium tabular-nums text-foreground">
             {balance}
           </span>
@@ -181,79 +216,95 @@ export default function RechargePage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {(loadingPackages ? [] : packages).map((pkg) => {
-          const total = pkg.credits + (pkg.bonus ?? 0)
-          const isLoading = loadingId === pkg.id
-          return (
-            <div
-              key={pkg.id}
-              className={cn(
-                "relative flex flex-col rounded-2xl border bg-card p-6",
-                pkg.popular
-                  ? "border-foreground shadow-md"
-                  : "border-border shadow-sm",
-              )}
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={mode === "times" ? "default" : "outline"}
+              onClick={() => setMode("times")}
             >
-              {pkg.popular ? (
-                <div className="absolute -top-2.5 left-6 flex items-center gap-1 rounded-full bg-foreground px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-background">
-                  <Sparkles className="h-3 w-3" />
-                  推荐
-                </div>
-              ) : null}
+              <ImageIcon className="h-4 w-4" />
+              按次数充值
+            </Button>
+            <Button
+              type="button"
+              variant={mode === "credits" ? "default" : "outline"}
+              onClick={() => setMode("credits")}
+            >
+              <Hash className="h-4 w-4" />
+              按积分充值
+            </Button>
+          </div>
 
-              <div className="text-sm font-medium text-muted-foreground">
-                {pkg.name}
-              </div>
-              <div className="mt-3 flex items-baseline gap-1">
-                <span className="font-serif text-4xl font-semibold tabular-nums">
-                  {formatCurrency(pkg.amount)}
-                </span>
-              </div>
+          <div className="mt-6 space-y-2">
+            <label className="text-sm font-medium" htmlFor="recharge-input">
+              {mode === "times" ? "充值生图次数" : "充值积分数量"}
+            </label>
+            <Input
+              id="recharge-input"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={inputValue}
+              onChange={(event) => setInputValue(event.target.value)}
+              placeholder={mode === "times" ? "例如 10" : "例如 80"}
+            />
+            <p className="text-xs text-muted-foreground">
+              {mode === "times"
+                ? `每次生图需要 ${GENERATION_COST_CREDITS} credits`
+                : `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`}
+            </p>
+          </div>
 
-              <div className="mt-4 flex items-baseline gap-1.5 text-sm">
-                <span className="font-medium tabular-nums">{total}</span>
-                <span className="text-muted-foreground">credits</span>
-                {pkg.bonus ? (
-                  <span className="text-xs text-foreground/60">
-                    （含赠 {pkg.bonus}）
-                  </span>
-                ) : null}
-              </div>
-
-              <p className="mt-2 text-xs text-muted-foreground">
-                {pkg.description}
-              </p>
-
-              <Button
-                className="mt-5"
-                variant={pkg.popular ? "default" : "outline"}
-                disabled={isLoading}
-                onClick={() => void onBuy(pkg)}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    处理中…
-                  </>
-                ) : (
-                  "立即充值"
-                )}
-              </Button>
+          {estimate.message ? (
+            <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              {estimate.message}
             </div>
-          )
-        })}
+          ) : null}
+
+          <Button
+            className="mt-6 w-full"
+            disabled={!estimate.canSubmit || submitting}
+            onClick={() => void onBuy()}
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                正在创建订单…
+              </>
+            ) : (
+              "生成微信支付码"
+            )}
+          </Button>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="text-sm font-medium text-muted-foreground">充值预估</div>
+          <dl className="mt-4 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sm text-muted-foreground">到账积分</dt>
+              <dd className="font-serif text-3xl font-semibold tabular-nums">
+                {estimate.credits}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sm text-muted-foreground">可生图次数</dt>
+              <dd className="text-lg font-medium tabular-nums">
+                {estimate.generationCount} 次
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sm text-muted-foreground">应付金额</dt>
+              <dd className="text-lg font-medium tabular-nums">
+                {formatCurrency(estimate.amountFen / 100)}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-5 text-xs text-muted-foreground">
+            实际支付金额以后端订单和微信支付二维码为准。
+          </p>
+        </section>
       </div>
-
-      {loadingPackages ? (
-        <div className="rounded-xl border border-border bg-card px-6 py-10 text-center text-sm text-muted-foreground">
-          正在加载充值套餐…
-        </div>
-      ) : null}
-
-      <p className="text-xs text-muted-foreground">
-        点击充值后将创建真实订单并展示微信扫码二维码，支付成功后余额会自动刷新。
-      </p>
 
       <Dialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -266,6 +317,21 @@ export default function RechargePage() {
               当前订单：{currentOrderNo ?? "-"}
             </div>
 
+            <div className="grid gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground md:grid-cols-2">
+              <div>
+                金额：
+                <span className="ml-1 font-medium text-foreground">
+                  {currentAmountFen !== null ? formatCurrency(currentAmountFen / 100) : "-"}
+                </span>
+              </div>
+              <div>
+                失效时间：
+                <span className="ml-1 font-medium text-foreground">
+                  {currentExpiredAt ? formatDateTime(currentExpiredAt) : "-"}
+                </span>
+              </div>
+            </div>
+
             {paymentQrDataUrl ? (
               <div className="flex flex-col items-center gap-3">
                 <img
@@ -276,11 +342,20 @@ export default function RechargePage() {
                 <p className="text-center text-sm text-muted-foreground">
                   请使用微信扫一扫完成支付，支付成功后页面会自动刷新到账状态。
                 </p>
-                {enableDevPaymentMock ? (
-                  <Button variant="outline" onClick={() => void mockCompleteCurrentOrder()}>
-                    本地体验：模拟到账
-                  </Button>
-                ) : null}
+                <Button
+                  variant="outline"
+                  disabled={checkingStatus}
+                  onClick={() => void checkOrderStatus({ withLoading: true })}
+                >
+                  {checkingStatus ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      正在刷新状态…
+                    </>
+                  ) : (
+                    "我已完成支付，立即刷新"
+                  )}
+                </Button>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">

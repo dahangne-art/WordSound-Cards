@@ -7,7 +7,7 @@ export async function GET() {
   try {
     const user = await requireUser()
     const wallet = await getWalletSummary(user.id)
-    return ok({ wallet })
+    return ok({ wallet }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     return errorToResponse(error)
   }

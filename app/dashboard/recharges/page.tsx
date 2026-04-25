@@ -51,7 +51,7 @@ export default function RechargesHistoryPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>套餐</TableHead>
+                <TableHead>充值内容</TableHead>
                 <TableHead className="hidden md:table-cell">订单号</TableHead>
                 <TableHead className="hidden md:table-cell">时间</TableHead>
                 <TableHead>状态</TableHead>

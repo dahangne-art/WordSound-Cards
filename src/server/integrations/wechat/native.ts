@@ -6,6 +6,7 @@ import https from "node:https"
 import { env, getWechatMode, isWechatPaymentConfigured } from "@/src/server/env"
 
 const WECHAT_API_BASE = "https://api.mch.weixin.qq.com"
+const WECHAT_REQUEST_TIMEOUT_MS = 15_000
 
 type NativeOrderInput = {
   description: string
@@ -76,25 +77,73 @@ function buildAuthorization(method: string, urlPath: string, body: string) {
   return `WECHATPAY2-SHA256-RSA2048 mchid="${env.WX_MCH_ID}",nonce_str="${nonce}",timestamp="${timestamp}",serial_no="${env.WX_SERIAL_NO}",signature="${signature}"`
 }
 
+function parseJsonSafely<T>(text: string) {
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
+}
+
+function getWechatErrorMessage(data: Record<string, unknown> | null) {
+  if (!data) return null
+
+  const candidates = [
+    data.message,
+    data.code,
+    data.detail,
+    data.err_code_des,
+    data.err_code,
+  ]
+
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) {
+      return value.trim()
+    }
+  }
+
+  return null
+}
+
 async function wechatFetch<T>(
   method: "POST" | "GET",
   urlPath: string,
   body?: Record<string, unknown>,
 ): Promise<T> {
   const bodyText = body ? JSON.stringify(body) : ""
-  const response = await fetch(`${WECHAT_API_BASE}${urlPath}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: buildAuthorization(method, urlPath, bodyText),
-    },
-    body: bodyText || undefined,
-  })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), WECHAT_REQUEST_TIMEOUT_MS)
 
-  const data = (await response.json().catch(() => null)) as T | null
+  let response: Response
+  try {
+    response = await fetch(`${WECHAT_API_BASE}${urlPath}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: buildAuthorization(method, urlPath, bodyText),
+      },
+      body: bodyText || undefined,
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`微信支付请求超时 (${WECHAT_REQUEST_TIMEOUT_MS}ms)`)
+    }
+
+    throw error
+  } finally {
+    clearTimeout(timeout)
+  }
+
+  const rawText = await response.text()
+  const data = parseJsonSafely<T>(rawText)
   if (!response.ok || !data) {
-    throw new Error(`微信支付请求失败 (${response.status})`)
+    const detail =
+      getWechatErrorMessage(data as Record<string, unknown> | null) || rawText.trim() || null
+    throw new Error(
+      `微信支付请求失败 (${response.status})${detail ? `: ${detail}` : ""}`,
+    )
   }
 
   return data
@@ -310,8 +359,12 @@ async function createWechatNativeOrderV2(
     throw new Error(parsed.err_code_des || parsed.err_code || "微信支付下单失败")
   }
 
+  if (!parsed.code_url) {
+    throw new Error("微信支付下单成功但未返回二维码地址")
+  }
+
   return {
-    codeUrl: parsed.code_url || "",
+    codeUrl: parsed.code_url,
     prepayId: parsed.prepay_id || null,
     mode: "v2",
     raw: parsed,
