@@ -21,6 +21,7 @@ type AdminOrder = {
   orderNo: string
   email?: string
   packageName: string
+  orderType?: string
   status: string
   amount: number
   credits: number
@@ -29,9 +30,16 @@ type AdminOrder = {
   paidAt?: string | null
 }
 
+function formatOrderType(type?: string) {
+  if (type === "vip_upgrade") return "VIP 开通/续费"
+  if (type === "credit_recharge") return "积分充值"
+  return type || "-"
+}
+
 export default function AdminOrdersPage() {
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState("")
+  const [payChannel, setPayChannel] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [orders, setOrders] = useState<AdminOrder[]>([])
@@ -45,6 +53,7 @@ export default function AdminOrdersPage() {
       const params = new URLSearchParams()
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
+      if (payChannel.trim()) params.set("payChannel", payChannel.trim())
       if (dateFrom) params.set("dateFrom", dateFrom)
       if (dateTo) params.set("dateTo", dateTo)
 
@@ -77,11 +86,11 @@ export default function AdminOrdersPage() {
           订单管理
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          查看充值订单状态，并支持人工补单。
+          查看积分充值与 VIP 订单状态，并支持人工补单。
         </p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-5">
         <Input
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -91,6 +100,11 @@ export default function AdminOrdersPage() {
           value={status}
           onChange={(e) => setStatus(e.target.value)}
           placeholder="状态，如 paid"
+        />
+        <Input
+          value={payChannel}
+          onChange={(e) => setPayChannel(e.target.value)}
+          placeholder="渠道，如 wechat_native"
         />
         <Input
           type="date"
@@ -116,8 +130,10 @@ export default function AdminOrdersPage() {
             <TableRow>
               <TableHead>订单号</TableHead>
               <TableHead>用户</TableHead>
-              <TableHead>套餐</TableHead>
+              <TableHead>内容</TableHead>
+              <TableHead>类型</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>渠道</TableHead>
               <TableHead>到账积分</TableHead>
               <TableHead>金额</TableHead>
               <TableHead>创建时间</TableHead>
@@ -131,7 +147,11 @@ export default function AdminOrdersPage() {
                 <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
                 <TableCell>{order.email || "-"}</TableCell>
                 <TableCell>{order.packageName}</TableCell>
+                <TableCell>{formatOrderType(order.orderType)}</TableCell>
                 <TableCell>{order.status}</TableCell>
+                <TableCell className="font-mono text-xs">
+                  {order.payChannel || "-"}
+                </TableCell>
                 <TableCell className="tabular-nums">+{order.credits}</TableCell>
                 <TableCell>{formatCurrency(order.amount)}</TableCell>
                 <TableCell>{formatDateTime(order.createdAt)}</TableCell>

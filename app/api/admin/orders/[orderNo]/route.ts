@@ -4,6 +4,7 @@ import {
   listPaymentCallbacks,
   listPaymentTransactions,
 } from "@/src/server/services/payment-service"
+import { listMembershipGrantsByOrderId } from "@/src/server/services/membership-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
 
@@ -19,15 +20,17 @@ export async function GET(
       return fail("订单不存在", 404)
     }
 
-    const [transactions, callbacks] = await Promise.all([
+    const [transactions, callbacks, membershipGrants] = await Promise.all([
       listPaymentTransactions(order.id),
       listPaymentCallbacks(order.id),
+      listMembershipGrantsByOrderId(order.id),
     ])
 
     return ok({
       order: serializeOrder(order),
       paymentTransactions: transactions,
       paymentCallbacks: callbacks,
+      membershipGrants,
     })
   } catch (error) {
     return errorToResponse(error)

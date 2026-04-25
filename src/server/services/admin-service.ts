@@ -3,7 +3,13 @@ import "server-only"
 import { count, eq, sql } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
-import { generationRecords, orders, users } from "@/src/server/db/schema"
+import {
+  generationBatchExports,
+  generationBatches,
+  generationRecords,
+  orders,
+  users,
+} from "@/src/server/db/schema"
 import { nowIso } from "@/src/server/utils/time"
 
 function startOfTodaySql() {
@@ -16,7 +22,7 @@ function startOfTodaySql() {
 export async function getAdminStats() {
   const today = startOfTodaySql()
 
-  const [[totalUsers], [todayUsers], [todayOrders], [todayPaid], [todayGenerations], [failedGenerations], [abnormalOrders]] =
+  const [[totalUsers], [todayUsers], [todayOrders], [todayPaid], [todayGenerations], [failedGenerations], [abnormalOrders], [todayBatches], [activeBatches], [todayExports]] =
     await Promise.all([
       db.select({ value: count() }).from(users),
       db.select({ value: count() }).from(users).where(sql`${users.createdAt} >= ${today}`),
@@ -42,6 +48,18 @@ export async function getAdminStats() {
           value: sql<number>`coalesce(sum(case when ${orders.status} in ('failed', 'closed', 'refunded') then 1 else 0 end), 0)`,
         })
         .from(orders),
+      db
+        .select({ value: count() })
+        .from(generationBatches)
+        .where(sql`${generationBatches.createdAt} >= ${today}`),
+      db
+        .select({ value: count() })
+        .from(generationBatches)
+        .where(sql`${generationBatches.status} in ('queued', 'processing')`),
+      db
+        .select({ value: count() })
+        .from(generationBatchExports)
+        .where(sql`${generationBatchExports.createdAt} >= ${today}`),
     ])
 
   return {
@@ -52,6 +70,9 @@ export async function getAdminStats() {
     todayGenerations: Number(todayGenerations?.value ?? 0),
     failedGenerations: Number(failedGenerations?.value ?? 0),
     abnormalOrders: Number(abnormalOrders?.value ?? 0),
+    todayBatches: Number(todayBatches?.value ?? 0),
+    activeBatches: Number(activeBatches?.value ?? 0),
+    todayBatchExports: Number(todayExports?.value ?? 0),
   }
 }
 

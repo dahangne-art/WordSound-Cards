@@ -21,6 +21,8 @@ type AdminUser = {
   name?: string
   role?: string
   status?: string
+  vipTier?: string
+  vipExpireAt?: string | null
   createdAt?: string
   updatedAt?: string
   wallet?: {
@@ -118,6 +120,8 @@ export default function AdminUsersPage() {
               <TableHead>用户</TableHead>
               <TableHead>角色</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>会员等级</TableHead>
+              <TableHead>会员到期</TableHead>
               <TableHead>余额</TableHead>
               <TableHead>累计充值</TableHead>
               <TableHead>累计消耗</TableHead>
@@ -134,6 +138,10 @@ export default function AdminUsersPage() {
                 </TableCell>
                 <TableCell>{user.role}</TableCell>
                 <TableCell>{user.status === "active" ? "启用" : "禁用"}</TableCell>
+                <TableCell>{user.vipTier || "free"}</TableCell>
+                <TableCell>
+                  {user.vipExpireAt ? formatDateTime(user.vipExpireAt) : "-"}
+                </TableCell>
                 <TableCell className="tabular-nums">
                   {user.wallet?.availableCredits ?? 0}
                 </TableCell>

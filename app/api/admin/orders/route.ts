@@ -1,5 +1,3 @@
-import { z } from "zod"
-
 import { requireAdmin } from "@/src/server/auth/session"
 import { listAdminOrders, serializeOrder } from "@/src/server/services/order-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
@@ -11,6 +9,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const orders = await listAdminOrders({
       status: searchParams.get("status") ?? undefined,
+      payChannel: searchParams.get("payChannel") ?? undefined,
       userId: searchParams.get("userId")
         ? Number(searchParams.get("userId"))
         : undefined,

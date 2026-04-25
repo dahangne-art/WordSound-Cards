@@ -1,13 +1,12 @@
 import { requireAdmin } from "@/src/server/auth/session"
 import { writeAdminAction } from "@/src/server/services/admin-service"
 import { getOrderByOrderNo } from "@/src/server/services/order-service"
+import { fulfillPaidOrder } from "@/src/server/services/payment-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
 import { db } from "@/src/server/db"
-import { orders } from "@/src/server/db/schema"
-import { eq } from "drizzle-orm"
-import { applyWalletChange } from "@/src/server/services/wallet-service"
-import { nowIso } from "@/src/server/utils/time"
+import { orders, paymentTransactions } from "@/src/server/db/schema"
+import { desc, eq } from "drizzle-orm"
 
 export async function POST(
   request: Request,
@@ -25,26 +24,46 @@ export async function POST(
       return ok({ alreadyPaid: true })
     }
 
+    let alreadyPaid = false
     await db.transaction(async (tx) => {
-      await tx
-        .update(orders)
-        .set({
-          status: "paid",
-          paidAt: nowIso(),
-          updatedAt: nowIso(),
-        })
+      const [freshOrder] = await tx
+        .select()
+        .from(orders)
         .where(eq(orders.id, order.id))
+        .limit(1)
+        .for("update")
 
-      await applyWalletChange(tx, {
-        userId: order.userId,
-        changeType: "recharge",
-        direction: "in",
-        credits: order.credits + order.bonusCredits,
-        relatedOrderId: order.id,
-        remark: `管理员补单 ${order.orderNo}`,
-        operatorUserId: admin.id,
+      if (!freshOrder) {
+        throw new Error("订单不存在")
+      }
+
+      if (freshOrder.status === "paid") {
+        alreadyPaid = true
+        return
+      }
+
+      const [latestTransaction] = await tx
+        .select()
+        .from(paymentTransactions)
+        .where(eq(paymentTransactions.orderId, freshOrder.id))
+        .orderBy(desc(paymentTransactions.createdAt))
+        .limit(1)
+
+      if (!latestTransaction) {
+        throw new Error("缺少支付流水，无法人工补单")
+      }
+
+      await fulfillPaidOrder(tx, {
+        order: freshOrder,
+        paymentTransactionId: latestTransaction.id,
+        transactionId:
+          latestTransaction.channelTransactionNo ?? `manual-${freshOrder.orderNo}`,
       })
     })
+
+    if (alreadyPaid) {
+      return ok({ alreadyPaid: true })
+    }
 
     await writeAdminAction({
       adminUserId: admin.id,

@@ -13,6 +13,9 @@ type Stats = {
   todayGenerations: number
   failedGenerations: number
   abnormalOrders: number
+  todayBatches: number
+  activeBatches: number
+  todayBatchExports: number
 }
 
 export default function AdminHomePage() {
@@ -47,6 +50,9 @@ export default function AdminHomePage() {
     { label: "今日订单数", value: `${stats.todayOrders}` },
     { label: "今日支付金额", value: formatCurrency(stats.todayPaidAmount) },
     { label: "今日生成数", value: `${stats.todayGenerations}` },
+    { label: "今日批次数", value: `${stats.todayBatches}` },
+    { label: "进行中批次", value: `${stats.activeBatches}` },
+    { label: "今日 ZIP 导出", value: `${stats.todayBatchExports}` },
     { label: "失败生成数", value: `${stats.failedGenerations}` },
     { label: "异常订单数", value: `${stats.abnormalOrders}` },
   ]

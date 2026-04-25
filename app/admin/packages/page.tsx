@@ -130,7 +130,7 @@ export default function AdminPackagesPage() {
           套餐管理
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          维护充值套餐的价格、积分、上下架与推荐状态。
+          维护历史固定充值套餐与后续活动包；当前前台默认使用自定义积分充值。
         </p>
       </div>
 
