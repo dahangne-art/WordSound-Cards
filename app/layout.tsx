@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 import { BRAND_DESCRIPTION, BRAND_TITLE } from "@/components/brand"
+import { AnnouncementGate } from "@/components/announcements/announcement-gate"
 import { AuthProvider } from "@/lib/auth-context"
 import {
   Inter as V0_Font_Inter,
@@ -57,7 +58,10 @@ export default function RootLayout({
       className={`${_inter.variable} ${_geistMono.variable} ${_sourceSerif.variable} bg-background`}
     >
       <body className="font-sans antialiased" suppressHydrationWarning>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <AnnouncementGate />
+        </AuthProvider>
         {process.env.NODE_ENV === "production" && <Analytics />}
       </body>
     </html>
