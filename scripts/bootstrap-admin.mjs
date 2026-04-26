@@ -13,9 +13,15 @@ if (!email) {
   process.exit(1)
 }
 
-const pool = await mysql.createPool(databaseUrl)
+const sqlTimeZone = "+08:00"
+const pool = await mysql.createPool({
+  uri: databaseUrl,
+  dateStrings: true,
+  timezone: sqlTimeZone,
+})
 
 try {
+  await pool.query(`SET time_zone = '${sqlTimeZone}'`)
   const [rows] = await pool.query(
     "SELECT id, email, role FROM users WHERE email = ? LIMIT 1",
     [email.trim().toLowerCase()],

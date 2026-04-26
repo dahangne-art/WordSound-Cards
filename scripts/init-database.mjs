@@ -12,9 +12,13 @@ if (!databaseUrl) {
 
 const sqlPath = resolve(process.cwd(), "drizzle/0001_init.sql")
 const sql = await readFile(sqlPath, "utf8")
+const sqlTimeZone = "+08:00"
 const connection = await mysql.createConnection({
   uri: databaseUrl,
+  dateStrings: true,
+  timezone: sqlTimeZone,
 })
+await connection.query(`SET time_zone = '${sqlTimeZone}'`)
 
 function splitSqlStatements(source) {
   return source
