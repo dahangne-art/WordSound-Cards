@@ -10,14 +10,7 @@ import {
   orders,
   users,
 } from "@/src/server/db/schema"
-import { nowIso } from "@/src/server/utils/time"
-
-function startOfTodaySql() {
-  return new Date(new Date().setHours(0, 0, 0, 0))
-    .toISOString()
-    .slice(0, 23)
-    .replace("T", " ")
-}
+import { nowIso, startOfTodaySql } from "@/src/server/utils/time"
 
 export async function getAdminStats() {
   const today = startOfTodaySql()

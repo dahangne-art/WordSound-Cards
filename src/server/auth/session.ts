@@ -1,13 +1,13 @@
 import "server-only"
 
 import { cookies } from "next/headers"
-import { and, eq, gt, isNull } from "drizzle-orm"
+import { and, eq, gt, isNull, sql } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
 import { userSessions, users } from "@/src/server/db/schema"
 import { env } from "@/src/server/env"
 import { createRandomToken, hashToken } from "@/src/server/utils/id"
-import { daysFromNow, nowIso } from "@/src/server/utils/time"
+import { daysFromNow, nowIso, parseStoredDateTime } from "@/src/server/utils/time"
 
 export async function createSession(
   userId: number,
@@ -39,7 +39,7 @@ export async function createSession(
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    expires: new Date(expiresAt.replace(" ", "T") + "Z"),
+    expires: parseStoredDateTime(expiresAt),
   })
 }
 
@@ -116,7 +116,31 @@ export async function getCurrentUserRecord() {
   if (!session) return null
 
   const [user] = await db
-    .select()
+    .select({
+      id: users.id,
+      userNo: users.userNo,
+      inviteCode: sql<string | null>`null`,
+      invitedByUserId: sql<number | null>`null`,
+      invitedByInviteCodeId: sql<number | null>`null`,
+      email: users.email,
+      phone: users.phone,
+      passwordHash: users.passwordHash,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      role: users.role,
+      status: users.status,
+      institutionName: users.institutionName,
+      watermarkLogoUrl: users.watermarkLogoUrl,
+      watermarkEnabled: users.watermarkEnabled,
+      watermarkOpacity: users.watermarkOpacity,
+      watermarkVersion: users.watermarkVersion,
+      watermarkUpdatedAt: users.watermarkUpdatedAt,
+      vipTier: users.vipTier,
+      vipExpireAt: users.vipExpireAt,
+      lastLoginAt: users.lastLoginAt,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
     .from(users)
     .where(eq(users.id, session.userId))
     .limit(1)

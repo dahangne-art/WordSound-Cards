@@ -27,7 +27,9 @@ import {
 import {
   isFutureTime,
   nowIso,
-  parseStoredUtcDateTime,
+  parseStoredDateTime,
+  startOfTodaySql,
+  toBeijingSqlDateTime,
 } from "@/src/server/utils/time"
 import type {
   SuperadminMetrics,
@@ -45,18 +47,8 @@ type CacheEntry<T> = {
 
 const cache = new Map<string, CacheEntry<unknown>>()
 
-function toSqlDate(date: Date) {
-  return date.toISOString().slice(0, 23).replace("T", " ")
-}
-
-function startOfTodaySql() {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return toSqlDate(today)
-}
-
 function minutesAgoSql(minutes: number) {
-  return toSqlDate(new Date(Date.now() - minutes * 60 * 1000))
+  return toBeijingSqlDateTime(new Date(Date.now() - minutes * 60 * 1000))
 }
 
 function toNumber(value: unknown) {
@@ -65,7 +57,7 @@ function toNumber(value: unknown) {
 
 function toTimestamp(value?: string | null) {
   if (!value) return 0
-  const timestamp = parseStoredUtcDateTime(value).getTime()
+  const timestamp = parseStoredDateTime(value).getTime()
   return Number.isFinite(timestamp) ? timestamp : 0
 }
 
@@ -75,7 +67,7 @@ function latestDate(...values: Array<string | null | undefined>) {
     0,
   )
 
-  return latest > 0 ? toSqlDate(new Date(latest)) : nowIso()
+  return latest > 0 ? toBeijingSqlDateTime(new Date(latest)) : nowIso()
 }
 
 async function withSuperadminCache<T>(
