@@ -4,10 +4,12 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Crown,
+  Gift,
   History,
   LayoutDashboard,
   Receipt,
   Settings2,
+  Ticket,
   Wallet,
 } from "lucide-react"
 
@@ -17,6 +19,8 @@ const ITEMS = [
   { href: "/dashboard", label: "概览", icon: LayoutDashboard },
   { href: "/dashboard/membership", label: "会员", icon: Crown },
   { href: "/dashboard/recharge", label: "充值", icon: Wallet },
+  { href: "/dashboard/invitation", label: "邀请有礼", icon: Gift },
+  { href: "/dashboard/redemption", label: "兑换码", icon: Ticket },
   { href: "/dashboard/history", label: "生成历史", icon: History },
   { href: "/dashboard/recharges", label: "充值记录", icon: Receipt },
   { href: "/dashboard/settings", label: "设置", icon: Settings2 },

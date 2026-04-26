@@ -90,14 +90,6 @@ export function SiteHeader() {
                       设置
                     </Link>
                   </DropdownMenuItem>
-                  {user.role === "admin" ? (
-                    <DropdownMenuItem asChild>
-                      <Link href="/admin">
-                        <UserIcon className="mr-2 h-4 w-4" />
-                        管理后台
-                      </Link>
-                    </DropdownMenuItem>
-                  ) : null}
                   <DropdownMenuItem asChild>
                     <Link href="/dashboard/recharge">
                       <Wallet className="mr-2 h-4 w-4" />

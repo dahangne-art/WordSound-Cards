@@ -288,6 +288,9 @@ export function SuperadminDashboard() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <a href="/admin-superadmin/generation-feedbacks">质量反馈</a>
+            </Button>
             <Button
               disabled={loadingOverview}
               variant="outline"
