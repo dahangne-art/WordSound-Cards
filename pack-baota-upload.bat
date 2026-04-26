@@ -50,12 +50,24 @@ if exist "%ROOT%\public" (
   if !ROBOCODE! GEQ 8 goto :robocopy_failed
 )
 
-echo [4/5] Creating upload zip...
 for /f %%I in ('powershell -NoProfile -Command "(Get-Date).ToString(\"yyyyMMdd-HHmmss\")"') do set "STAMP=%%I"
+> "%STAGE%\_baota_package_info.txt" echo CreatedAt=!STAMP!
+>> "%STAGE%\_baota_package_info.txt" echo SourceRoot=%ROOT%
+>> "%STAGE%\_baota_package_info.txt" echo.
+>> "%STAGE%\_baota_package_info.txt" echo File timestamps inside the zip are original source file timestamps.
+>> "%STAGE%\_baota_package_info.txt" echo Unchanged files may look old, but current source directories are copied from this workspace.
+>> "%STAGE%\_baota_package_info.txt" echo Server must run pnpm build after unzip because .next is intentionally excluded.
+
+echo [4/5] Creating upload zip...
 set "ZIP=%DIST%\dancikapian-baota-upload-%STAMP%.zip"
+set "LATEST=%DIST%\dancikapian-baota-upload-latest.zip"
 if exist "%ZIP%" del /f /q "%ZIP%"
+if exist "%LATEST%" del /f /q "%LATEST%"
 
 powershell -NoProfile -Command "Compress-Archive -Path '%STAGE%\*' -DestinationPath '%ZIP%' -Force"
+if errorlevel 1 goto :zip_failed
+
+copy /Y "%ZIP%" "%LATEST%" >nul
 if errorlevel 1 goto :zip_failed
 
 for %%I in ("%ZIP%") do set "ZIP_SIZE_MB=%%~zI"
@@ -65,6 +77,8 @@ echo [5/5] Done.
 echo.
 echo Upload this file to BaoTa:
 echo %ZIP%
+echo Latest copy:
+echo %LATEST%
 echo Approx zip size: !ZIP_SIZE_MB! MB
 echo.
 echo Included:
@@ -73,6 +87,7 @@ echo - Current app/components/lib/src/types directories
 echo - package.json / pnpm-lock.yaml
 echo - drizzle SQL and scripts
 echo - .env.example for server reference
+echo - _baota_package_info.txt with package timestamp
 echo.
 echo Excluded:
 echo - node_modules
@@ -86,12 +101,17 @@ echo.
 echo Server after unzip:
 echo 1. Create/update .env.local based on .env.example
 echo    Fill DB/session/payment/SMS/storage/image API settings as needed
+echo    WeChat browser pay also needs WX_APP_SECRET and correct APP_BASE_URL/WX_NOTIFY_URL
+echo    WeChat OA console must allow the web auth domain for your site
 echo 2. pnpm install
 echo 3. pnpm db:init
+echo    Note: current init script only runs drizzle\0001_init.sql
+echo    If you need newer standalone SQL files such as drizzle\0002_announcements.sql, run them manually
 echo 4. Optional: set ADMIN_EMAIL, then run pnpm admin:bootstrap
 echo 5. pnpm build
 echo 6. pnpm start
 echo.
+echo If the server still shows old pages, stop the app, delete server .next, then run pnpm build again.
 echo Keep server public\uploads across deploys; it stores generated images, watermarks, and exports.
 
 rmdir /s /q "%STAGE%"

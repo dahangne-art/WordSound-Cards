@@ -18,7 +18,7 @@
 
 ## 支付接入
 
-当前项目使用“本地订单 + 微信 Native 下单 + 微信回调 + 钱包到账”的完整链路。
+当前项目使用“本地订单 + 微信 Native/JSAPI 下单 + 微信回调 + 钱包到账”的完整链路。普通浏览器继续展示微信扫码支付；微信内置浏览器会优先走 JSAPI 直接调起微信支付。
 
 ### 接入原则
 
@@ -30,6 +30,7 @@
 ### 需要配置的环境变量
 
 - `WX_APP_ID`
+- `WX_APP_SECRET`（微信内浏览器 JSAPI 支付需要，用于网页授权获取 `openid`）
 - `WX_MCH_ID`
 - `WX_MCH_KEY`
 - `WX_NOTIFY_URL`
@@ -49,6 +50,7 @@
 
 - 仅配置 `WX_APP_ID/WX_MCH_ID/WX_MCH_KEY` 时，项目会走微信 `v2`
 - 配齐 `v3` 所需参数时，项目会优先走微信 `v3`
+- 微信内置浏览器直接支付还需要在公众号/商户平台完成 JSAPI 支付授权目录、网页授权域名、商户号与公众号 AppID 绑定
 - `WX_NOTIFY_URL` 在正式环境必须指向可公网访问的回调地址，例如：
   - `https://your-domain.com/api/payments/wechat/notify`
 
@@ -57,6 +59,9 @@
 - 创建订单：`POST /api/orders`
 - 创建会员订单：`POST /api/membership/orders`
 - 发起支付：`POST /api/payments/wechat/native`
+- 微信内 JSAPI 支付：`POST /api/payments/wechat/jsapi`
+- 微信授权地址：`GET /api/payments/wechat/oauth-url`
+- 微信授权换 openid：`POST /api/payments/wechat/openid`
 - 查询订单：`GET /api/orders/[orderNo]`
 - 支付回调：`POST /api/payments/wechat/notify`
 - 会员套餐列表：`GET /api/membership/plans`
@@ -118,6 +123,10 @@
   - `jimeng-4.5-4k`
   - `gpt-image-2`
   - `gemini-3.1-flash-image-preview`
+- `gpt-image-2` 单请求多图通过 `OPENAI_IMAGE_MULTI_N_MODE` 灰度开启：
+  - 默认 `off`，仍按逐张候选图生成，兼容当前网关。
+  - 先执行 `node scripts/probe-image-multi-n.mjs` 确认 `returnedCount` 等于 `requestedCount`。
+  - 确认供应商支持后可设置 `OPENAI_IMAGE_MULTI_N_MODE=probe`、`OPENAI_IMAGE_MULTI_N_UPSTREAMS=openai_1024`。
 
 ## 管理员入口
 

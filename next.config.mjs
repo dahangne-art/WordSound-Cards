@@ -5,6 +5,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ["192.168.3.46"],
   outputFileTracingRoot: __dirname,
   typescript: {
     ignoreBuildErrors: true,
