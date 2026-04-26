@@ -25,3 +25,15 @@ pnpm-debug.log*
 .hermes/
 
 public/uploads/
+
+# Local agent/runtime state and browser snapshots
+.omx/
+.playwright-mcp/
+
+# Local deployment/test artifacts
+_baota_release/
+*-response.json
+*-payload.json
+airport-vocab-gpt-image-2-1536x864.png
+enterprise-float-*.png
+variant-dropdown-*.png
