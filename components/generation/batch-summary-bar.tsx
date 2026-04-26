@@ -9,6 +9,7 @@ export function BatchSummaryBar({
   ready,
   signedIn,
   invalidMessage,
+  detailMessage,
 }: {
   count: number
   cost: number
@@ -16,6 +17,7 @@ export function BatchSummaryBar({
   ready: boolean
   signedIn: boolean
   invalidMessage?: string | null
+  detailMessage?: string | null
 }) {
   if (!signedIn || !ready) {
     return (
@@ -33,6 +35,12 @@ export function BatchSummaryBar({
       <span>已识别 {count} 个主题</span>
       <span>·</span>
       <span>预计消耗 {cost} credits</span>
+      {detailMessage ? (
+        <>
+          <span>·</span>
+          <span>{detailMessage}</span>
+        </>
+      ) : null}
       <span>·</span>
       <span>当前余额 {balance} credits</span>
       {insufficient ? (

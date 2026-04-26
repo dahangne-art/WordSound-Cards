@@ -1,0 +1,253 @@
+"use client"
+
+import { useState } from "react"
+import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, XCircle } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { getGenerationAssetUrl } from "@/lib/generation-assets"
+import { cn } from "@/lib/utils"
+import type {
+  GenerationBatchTopicGroupPayload,
+  GenerationVariantItemPayload,
+} from "@/types/generator"
+
+function isSuccessful(item: GenerationVariantItemPayload) {
+  return item.status === "success" && Boolean(item.imageUrl)
+}
+
+function getGroupStatusLabel(status: string) {
+  if (status === "success") return "已完成"
+  if (status === "partial_success") return "部分完成"
+  if (status === "failed") return "无可用图"
+  if (status === "processing") return "生成中"
+  if (status === "queued") return "排队中"
+  return status
+}
+
+function getStatusIcon(status: string) {
+  if (status === "success") return CheckCircle2
+  if (status === "failed") return XCircle
+  if (status === "queued") return Clock3
+  return Loader2
+}
+
+export function BatchTopicVariantCard({
+  group,
+  watermarkVersion,
+  retrying,
+  onSelect,
+  onQualityFeedback,
+}: {
+  group: GenerationBatchTopicGroupPayload
+  watermarkVersion?: number | null
+  retrying?: boolean
+  onSelect?: (input: { batchIndex: number; generationNo: string }) => void | Promise<unknown>
+  onQualityFeedback?: (generationNo: string) => void
+}) {
+  const [message, setMessage] = useState<string | null>(null)
+  const sortedItems = [...group.items].sort(
+    (left, right) => left.variantIndex - right.variantIndex,
+  )
+  const successfulItems = sortedItems.filter(isSuccessful)
+  const selectedItem =
+    sortedItems.find(
+      (item) =>
+        item.generationNo === group.selectedGenerationNo && isSuccessful(item),
+    ) ??
+    successfulItems[0] ??
+    null
+  const selectedIndex = selectedItem
+    ? sortedItems.findIndex((item) => item.generationNo === selectedItem.generationNo) + 1
+    : 0
+  const refundedCredits = group.refundedCredits
+  const StatusIcon = getStatusIcon(group.status)
+  const selectedPreviewUrl = selectedItem
+    ? getGenerationAssetUrl(selectedItem.generationNo, "preview", {
+        watermarkVersion,
+        watermarkEnabled: selectedItem.watermarkEnabled,
+      })
+    : null
+  const selectedDownloadUrl = selectedItem
+    ? getGenerationAssetUrl(selectedItem.generationNo, "download", {
+        watermarkVersion,
+        watermarkEnabled: selectedItem.watermarkEnabled,
+      })
+    : null
+
+  async function handleSelect(item: GenerationVariantItemPayload) {
+    if (!isSuccessful(item)) {
+      setMessage(
+        item.status === "failed"
+          ? item.errorMessage || "这张候选图生成失败，已退回 credits"
+          : "这张候选图还在生成中，完成后可以选择",
+      )
+      return
+    }
+
+    setMessage(null)
+    try {
+      await onSelect?.({
+        batchIndex: group.batchIndex,
+        generationNo: item.generationNo,
+      })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "候选图选择保存失败")
+    }
+  }
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="space-y-3 p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-background text-xs tabular-nums text-muted-foreground">
+            {String(group.batchIndex).padStart(2, "0")}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="break-words text-sm font-medium leading-5">
+              {group.topic}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{group.variantCount}x 候选图</span>
+              <span>成功 {group.successCount}</span>
+              <span>失败 {group.failedCount}</span>
+              {selectedIndex > 0 ? <span>已选第 {selectedIndex} 张</span> : null}
+            </div>
+          </div>
+          <Badge variant="outline" className="gap-1 rounded-full px-2 py-1">
+            <StatusIcon
+              className={cn(
+                "h-3.5 w-3.5",
+                group.status === "processing" ? "animate-spin" : "",
+                group.status === "failed" ? "text-destructive" : "",
+              )}
+            />
+            {getGroupStatusLabel(group.status)}
+          </Badge>
+        </div>
+
+        <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-border bg-secondary">
+          {selectedItem && selectedPreviewUrl ? (
+            <>
+              <GenerationPreviewImage
+                assetUrl={selectedPreviewUrl}
+                fallbackSrc={selectedItem.imageUrl}
+                alt={`${group.topic} 第 ${selectedIndex || 1} 张`}
+                className="object-contain"
+                enablePreview
+                sizes="(min-width: 1024px) 28vw, 90vw"
+              />
+              <div className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-1 text-xs font-medium shadow-sm">
+                第 {selectedIndex || 1}/{group.variantCount} 张 · {selectedItem.cost} credits
+              </div>
+            </>
+          ) : (
+            <div className="grid h-full place-items-center px-4 text-center text-xs text-muted-foreground">
+              {group.failedCount === sortedItems.length && sortedItems.length > 0 ? (
+                <div>
+                  <XCircle className="mx-auto mb-2 h-6 w-6 text-destructive" />
+                  <div className="font-medium text-destructive">该主题暂无可用图</div>
+                  <div className="mt-1">失败候选图已按分摊 credits 退回</div>
+                </div>
+              ) : group.queuedCount + group.processingCount > 0 ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <ImageIcon className="h-6 w-6" />
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {sortedItems.map((item) => {
+            const active = selectedItem?.generationNo === item.generationNo
+            const success = isSuccessful(item)
+            return (
+              <button
+                key={item.generationNo}
+                type="button"
+                aria-pressed={active}
+                onClick={() => void handleSelect(item)}
+                className={cn(
+                  "w-24 shrink-0 overflow-hidden rounded-[8px] border bg-background text-left transition-colors",
+                  active ? "border-foreground shadow-sm" : "border-border",
+                  success ? "hover:border-foreground/40" : "opacity-70",
+                )}
+              >
+                <div className="relative aspect-[16/9] bg-secondary">
+                  {success ? (
+                    <GenerationPreviewImage
+                      assetUrl={getGenerationAssetUrl(item.generationNo, "preview", {
+                        watermarkVersion,
+                        watermarkEnabled: item.watermarkEnabled,
+                      })}
+                      fallbackSrc={item.imageUrl}
+                      alt={`${group.topic} 第 ${item.variantIndex} 张`}
+                      className="object-contain"
+                      sizes="6rem"
+                    />
+                  ) : (
+                    <div className="grid h-full place-items-center">
+                      {item.status === "failed" ? (
+                        <XCircle className="h-4 w-4 text-destructive" />
+                      ) : (
+                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="px-2 py-1 text-xs">
+                  <div className="font-medium">第 {item.variantIndex} 张</div>
+                  <div className="truncate text-muted-foreground">
+                    {success
+                      ? `${item.cost} credits`
+                      : item.status === "failed"
+                        ? "已退款"
+                        : "生成中"}
+                  </div>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+
+        {message ? (
+          <div className="rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+            {message}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-muted-foreground">
+            共 {group.totalCostCredits} credits
+            {refundedCredits > 0 ? ` · 已退回 ${refundedCredits} credits` : ""}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedDownloadUrl ? (
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href={selectedDownloadUrl}
+                  download={selectedItem?.downloadFileName || `${group.topic}.png`}
+                >
+                  <Download className="h-4 w-4" />
+                  下载已选图
+                </a>
+              </Button>
+            ) : null}
+            {selectedItem && onQualityFeedback ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={retrying}
+                onClick={() => onQualityFeedback(selectedItem.generationNo)}
+              >
+                图片有误
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}

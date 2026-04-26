@@ -14,7 +14,16 @@ function hasActiveVip(user: User) {
   return new Date(user.vipExpireAt).getTime() > Date.now()
 }
 
-function getWatermarkState(user: User | null, ready: boolean) {
+type WatermarkScope = "single" | "batch"
+
+function getWatermarkState(
+  user: User | null,
+  ready: boolean,
+  scope: WatermarkScope,
+) {
+  const targetLabel = scope === "batch" ? "批量生成图片" : "生成图片"
+  const missingLogoTarget = scope === "batch" ? "当前批次" : "本次生成"
+
   if (!ready) {
     return {
       canUse: false,
@@ -28,7 +37,7 @@ function getWatermarkState(user: User | null, ready: boolean) {
   if (!user) {
     return {
       canUse: false,
-      message: "登录后可为批量生成图片添加机构水印",
+      message: `登录后可为${targetLabel}添加机构水印`,
       actionHref: "/login?next=/",
       actionLabel: "去登录",
       icon: Settings2,
@@ -48,7 +57,7 @@ function getWatermarkState(user: User | null, ready: boolean) {
   if (!user.watermark.logoUrl) {
     return {
       canUse: false,
-      message: "暂未配置机构 Logo，当前批次不会添加水印",
+      message: `暂未配置机构 Logo，${missingLogoTarget}不会添加水印`,
       actionHref: "/dashboard/settings?tab=watermark",
       actionLabel: "去设置",
       icon: Settings2,
@@ -69,17 +78,22 @@ export function BatchWatermarkRow({
   ready,
   checked,
   disabled,
+  scope = "batch",
   onCheckedChange,
 }: {
   user: User | null
   ready: boolean
   checked: boolean
   disabled?: boolean
+  scope?: WatermarkScope
   onCheckedChange: (checked: boolean) => void
 }) {
-  const state = getWatermarkState(user, ready)
+  const state = getWatermarkState(user, ready, scope)
   const switchDisabled = disabled || !state.canUse
   const Icon = state.icon
+  const lockedLabel =
+    scope === "batch" ? "本批次已提交" : "本次生成中"
+  const switchLabel = scope === "batch" ? "添加到本批次" : "添加到本次"
 
   return (
     <div className="mb-2 flex flex-col gap-3 rounded-xl border border-border bg-background/70 px-3 py-3 text-left sm:flex-row sm:items-center sm:justify-between">
@@ -91,7 +105,7 @@ export function BatchWatermarkRow({
           <div className="text-sm font-medium">机构水印</div>
           <div className="mt-0.5 break-words text-xs leading-5 text-muted-foreground">
             {disabled && state.canUse
-              ? `本批次已提交，水印状态已锁定：${checked ? "已添加" : "未添加"}`
+              ? `${lockedLabel}，水印状态已锁定：${checked ? "已添加" : "未添加"}`
               : state.message}
           </div>
         </div>
@@ -109,12 +123,12 @@ export function BatchWatermarkRow({
             switchDisabled ? "cursor-not-allowed opacity-70" : "",
           )}
         >
-          <span>添加到本批次</span>
+          <span>{switchLabel}</span>
           <Switch
             checked={state.canUse ? checked : false}
             disabled={switchDisabled}
             onCheckedChange={onCheckedChange}
-            aria-label="添加机构水印到本批次"
+            aria-label={`添加机构水印到${scope === "batch" ? "本批次" : "本次生成"}`}
           />
         </label>
       </div>

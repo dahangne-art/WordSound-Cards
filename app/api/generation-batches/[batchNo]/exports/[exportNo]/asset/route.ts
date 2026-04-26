@@ -33,6 +33,7 @@ export async function GET(
           buildBatchExportDownloadFileName({
             batchNo: result.batch.batchNo,
             exportNo: result.exportRow.exportNo,
+            mode: result.exportRow.exportMode,
             createdAt: result.exportRow.createdAt,
           }),
         )}`,

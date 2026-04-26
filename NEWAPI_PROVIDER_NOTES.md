@@ -4,6 +4,19 @@
 
 这份说明基于当前项目目录下的实际 `curl` 测试结果整理，目标是先把你给的 NewAPI 网关调用方式摸清，再作为下一步代码接入的依据。
 
+## 0. gpt-image-2 多图数量参数补充
+
+补充验证时间：2026-04-26。
+
+`gpt-image-2` 的官方/供应商文档存在 `n` 数量参数，但当前项目可用网关不能直接假设都支持一次返回 4 张：
+
+- `1024token.one` 的 `/v1/images/generations` 使用 `n: 4`、`size: "1024x1024"` 时请求成功，但只返回 1 张。
+- `1024token.one` 使用 `size: "1:1"`、`quality: "low"`、`n: 4` 时返回 502。
+- `token.ithinkai.cn` 的 chat completions 包装接口使用 `n: 4` 时可解析到 2 张，不足 4 张。
+- `newapi.pockgo.com` 的 chat completions 包装接口使用 `n: 4` 时可解析到 1 张。
+
+因此代码必须使用 `OPENAI_IMAGE_MULTI_N_MODE` 和 `OPENAI_IMAGE_MULTI_N_UPSTREAMS` 做灰度开关，并通过 `scripts/probe-image-multi-n.mjs` 确认 `returnedCount === requestedCount` 后再开启。
+
 ## 1. 当前已确认的信息
 
 - 鉴权方式：`Authorization: Bearer YOUR_API_KEY`

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -8,15 +8,12 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Download,
+  Gift,
   Loader2,
-  RefreshCw,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { GenerationPreviewImage } from "@/components/generation-preview-image"
 import {
-  BATCH_MAX_TOPICS,
   BatchTopicEditor,
   type BatchTopicDraft,
   getBatchTopicValidation,
@@ -24,6 +21,10 @@ import {
 } from "@/components/generation/batch-topic-editor"
 import { BatchWatermarkRow } from "@/components/generation/batch-watermark-row"
 import { BatchResultPanel } from "@/components/generation/batch-result-panel"
+import {
+  GenerationQualityFeedbackDialog,
+  type FeedbackGenerationPayload,
+} from "@/components/generation/generation-quality-feedback-dialog"
 import { BatchSummaryBar } from "@/components/generation/batch-summary-bar"
 import {
   createWorkbenchRequestId,
@@ -32,6 +33,7 @@ import {
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -47,6 +49,9 @@ import {
 } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { GenerationVariantPanel } from "@/components/generation/generation-variant-panel"
+import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
+import { VariantCountSelect } from "@/components/generation/variant-count-select"
 import { ApiError, apiFetch } from "@/lib/api-client"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
@@ -59,13 +64,21 @@ import {
 } from "@/lib/data"
 import {
   DEFAULT_IMAGE_PROVIDER,
+  getBatchMaxTopicsForVariantCount,
+  getGenerationBatchVariantTotalCost,
+  getGenerationVariantOption,
+  getGenerationVariantTotalCost,
+  getGenerationVariantUnitCosts,
   getGenerationCost,
+  toGenerationVariantCount,
+  type GenerationVariantCount,
 } from "@/lib/packages"
 import { useAuth } from "@/lib/auth-context"
 import {
   isImageAspectRatio,
   type CardStyle,
   type GenerationBatchCreateItem,
+  type GenerationStatus,
   type ImageAspectRatio,
   type ImageProvider,
 } from "@/types/generator"
@@ -79,7 +92,11 @@ type GenerationRequest = {
   style: CardStyle
   provider: ImageProvider
   aspectRatio: ImageAspectRatio
+  variantCount: GenerationVariantCount
+  watermarkEnabled: boolean
 }
+
+type GenerationResultItem = GenerationVariantPanelItem
 
 type BatchGenerationRequest = {
   items: GenerationBatchCreateItem[]
@@ -87,6 +104,7 @@ type BatchGenerationRequest = {
   provider: ImageProvider
   aspectRatio: ImageAspectRatio
   watermarkEnabled: boolean
+  variantCount: GenerationVariantCount
 }
 
 const GENERATION_POLL_INTERVAL_MS = 5000
@@ -101,6 +119,10 @@ const DEMO_IMAGES = [
     caption: "高铁列车 · High-speed Train",
   },
 ]
+
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
 
 function createBatchDraftId(index: number, topic: string) {
   return `${Date.now()}-${index}-${topic.slice(0, 12)}-${Math.random()
@@ -128,23 +150,84 @@ function AspectRatioPreview({ option }: { option: ImageAspectRatioOption }) {
   )
 }
 
+function isSuccessfulGeneration(item: GenerationResultItem) {
+  return item.status === "success" && Boolean(item.imageUrl)
+}
+
+function normalizeGenerationStatus(status: string): GenerationStatus {
+  if (status === "queued" || status === "processing" || status === "success") {
+    return status
+  }
+  return "failed"
+}
+
+function mapGenerationResult(input: {
+  id?: string
+  generationNo?: string
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number | null
+  variantTotalCostCredits?: number | null
+  topic: string
+  style?: string
+  provider?: ImageProvider
+  imageUrl: string | null
+  cost: number
+  status: string
+  errorMessage?: string | null
+  downloadFileName?: string | null
+  watermarkEnabled?: boolean
+}): GenerationResultItem | null {
+  if (!input.generationNo) return null
+
+  return {
+    id: input.id,
+    generationNo: input.generationNo,
+    variantGroupNo: input.variantGroupNo ?? null,
+    variantIndex: input.variantIndex ?? null,
+    variantCount: input.variantCount ?? null,
+    topic: input.topic,
+    style: input.style,
+    provider: input.provider,
+    imageUrl: input.imageUrl,
+    cost: input.cost,
+    status: normalizeGenerationStatus(input.status),
+    errorMessage: input.errorMessage ?? null,
+    downloadFileName: input.downloadFileName ?? null,
+    watermarkEnabled: Boolean(input.watermarkEnabled),
+  }
+}
+
+function getQualityRegenerationMessage(
+  regenerationIndex: number | undefined,
+  didRefund: boolean,
+) {
+  const index = regenerationIndex ?? 1
+  const prefix = didRefund ? "已退回 credits" : "已记录本次反馈"
+  return `${prefix}，正在免费重新生成，第 ${index}/5 次。`
+}
+
 function hasActiveVip(user: User) {
   if (user.vipTier !== "vip" && user.vipTier !== "super") return false
   if (!user.vipExpireAt) return false
   return new Date(user.vipExpireAt).getTime() > Date.now()
 }
 
-function canUseBatchWatermark(user: User | null) {
+function canUseGenerationWatermark(user: User | null) {
   return Boolean(user && hasActiveVip(user) && user.watermark.logoUrl)
 }
 
-function getDefaultBatchWatermarkEnabled(user: User | null) {
+function getDefaultWatermarkEnabled(user: User | null) {
   return Boolean(
     user &&
       user.watermark.enabled &&
       user.watermark.logoUrl &&
       hasActiveVip(user),
   )
+}
+
+function formatWatermarkChoice(enabled: boolean) {
+  return `机构水印：${enabled ? "已添加" : "不添加"}。`
 }
 
 export function Workbench() {
@@ -156,23 +239,42 @@ export function Workbench() {
   const [mode, setMode] = useState<WorkbenchMode>("single")
   const [batchInput, setBatchInput] = useState("")
   const [batchTopicDrafts, setBatchTopicDrafts] = useState<BatchTopicDraft[]>([])
+  const [singleWatermarkEnabled, setSingleWatermarkEnabled] = useState(false)
   const [batchWatermarkEnabled, setBatchWatermarkEnabled] = useState(false)
   const [style, setStyle] = useState<CardStyle>(DEFAULT_STYLE)
   const [provider, setProvider] = useState<ImageProvider>(DEFAULT_IMAGE_PROVIDER)
+  const [variantCount, setVariantCount] =
+    useState<GenerationVariantCount>(1)
+  const [batchVariantCount, setBatchVariantCount] =
+    useState<GenerationVariantCount>(1)
   const [aspectRatio, setAspectRatio] = useState<ImageAspectRatio>(
     DEFAULT_IMAGE_ASPECT_RATIO,
   )
   const [stage, setStage] = useState<Stage>("idle")
-  const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null)
   const [resultGenerationNo, setResultGenerationNo] = useState<string | null>(null)
-  const [resultTitle, setResultTitle] = useState<string | null>(null)
+  const [resultItems, setResultItems] = useState<GenerationResultItem[]>([])
+  const [lastGenerationRequest, setLastGenerationRequest] =
+    useState<GenerationRequest | null>(null)
+  const [downloadingVariants, setDownloadingVariants] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [generationFeedbackMessage, setGenerationFeedbackMessage] =
+    useState<string | null>(null)
+  const [qualityFeedbackOpen, setQualityFeedbackOpen] = useState(false)
+  const [qualityFeedbackGenerationNo, setQualityFeedbackGenerationNo] =
+    useState<string | null>(null)
+  const [qualityFeedbackSource, setQualityFeedbackSource] =
+    useState<"single" | "batch">("single")
   const [demoIndex, setDemoIndex] = useState(0)
   const [generationNoticeOpen, setGenerationNoticeOpen] = useState(false)
   const [pendingGenerationRequest, setPendingGenerationRequest] =
     useState<GenerationRequest | null>(null)
   const [pendingBatchRequest, setPendingBatchRequest] =
     useState<BatchGenerationRequest | null>(null)
+  const generationRunIdRef = useRef(0)
+  const resultSelectionTouchedRef = useRef(false)
+  const workbenchModeRef = useRef<WorkbenchMode>("single")
+  const currentBatchNoRef = useRef<string | null>(null)
+  const batchQualityFeedbackRunIdRef = useRef(0)
 
   const handleBatchSessionExpired = useCallback(() => {
     setError("登录状态已失效，请重新登录")
@@ -192,11 +294,14 @@ export function Workbench() {
     downloadingBatch,
     exportingBatch,
     createBatch,
+    loadBatch,
     saveDraft,
     loadDraft,
     downloadAllCompleted,
     retryFailedItems,
     exportZip,
+    exportAllSuccessZip,
+    selectBatchTopicVariant,
   } = useBatchGeneration({
     userId: user?.id,
     watermarkVersion: user?.watermark.version,
@@ -206,51 +311,60 @@ export function Workbench() {
 
   const busy = stage === "expanding" || stage === "drawing"
   const batchBusy = creatingBatch
-  const hasResult = stage === "done" && !!resultGenerationNo
-  const generationCost = getGenerationCost(provider)
+  const currentResult = resultItems.find(
+    (item) => item.generationNo === resultGenerationNo,
+  )
+  const selectedResult =
+    currentResult && isSuccessfulGeneration(currentResult)
+      ? currentResult
+      : resultItems.find(isSuccessfulGeneration) ?? currentResult ?? resultItems[0] ?? null
+  const successfulResultCount = resultItems.filter(isSuccessfulGeneration).length
+  const hasResult = successfulResultCount > 0
+  const hasVariantActivity = resultItems.length > 0
+  const generationCost = getGenerationVariantTotalCost(provider, variantCount)
+  const selectedVariantOption = getGenerationVariantOption(variantCount)
   const insufficient = ready && !!user && balance < generationCost
   const parsedBatchTopics = useMemo(
     () => parseBatchTopics(batchInput),
     [batchInput],
   )
+  const batchMaxTopics = getBatchMaxTopicsForVariantCount(batchVariantCount)
   const validBatchTopics = useMemo(
     () => batchTopicDrafts.filter((item) => !item.tooLong),
     [batchTopicDrafts],
   )
-  const batchValidation = getBatchTopicValidation(parsedBatchTopics)
-  const batchCost = validBatchTopics.reduce(
-    (sum, item) => sum + getGenerationCost(item.provider),
-    0,
+  const batchValidation = getBatchTopicValidation(
+    parsedBatchTopics,
+    batchMaxTopics,
+    batchVariantCount,
   )
+  const batchCost = getGenerationBatchVariantTotalCost(
+    validBatchTopics.map((item) => item.provider),
+    batchVariantCount,
+  )
+  const batchTotalVariantCount = validBatchTopics.length * batchVariantCount
+  const batchVariantOption = getGenerationVariantOption(batchVariantCount)
   const batchInsufficient =
     ready && !!user && validBatchTopics.length > 0 && balance < batchCost
   const canSubmitBatch =
     validBatchTopics.length >= 2 &&
-    validBatchTopics.length <= BATCH_MAX_TOPICS &&
+    validBatchTopics.length <= batchMaxTopics &&
     !batchValidation &&
     !batchInsufficient &&
     !batchBusy
-  const canUseWatermark = canUseBatchWatermark(user)
-  const resultImageUrl =
-    resultGenerationNo && user
-      ? getGenerationAssetUrl(
-          resultGenerationNo,
-          "preview",
-          user.watermark.version,
-        )
-      : null
-  const resultDownloadUrl =
-    resultGenerationNo && user
-      ? getGenerationAssetUrl(
-          resultGenerationNo,
-          "download",
-          user.watermark.version,
-        )
-      : null
+  const canUseWatermark = canUseGenerationWatermark(user)
   const selectedAspectRatioOption = getAspectRatioOption(aspectRatio)
 
   useEffect(() => {
-    if (hasResult || busy) return
+    workbenchModeRef.current = mode
+  }, [mode])
+
+  useEffect(() => {
+    currentBatchNoRef.current = batch?.batchNo ?? null
+  }, [batch?.batchNo])
+
+  useEffect(() => {
+    if (hasVariantActivity || busy) return
     const timer = window.setInterval(() => {
       setDemoIndex((index) => (index + 1) % DEMO_IMAGES.length)
     }, 5000)
@@ -258,16 +372,48 @@ export function Workbench() {
     return () => {
       window.clearInterval(timer)
     }
-  }, [busy, hasResult])
+  }, [busy, hasVariantActivity])
+
+  useEffect(() => {
+    if (!resultItems.length) return
+
+    const current = resultGenerationNo
+      ? resultItems.find((item) => item.generationNo === resultGenerationNo)
+      : null
+
+    if (current && isSuccessfulGeneration(current)) return
+    if (resultSelectionTouchedRef.current && current) return
+
+    const nextSelected =
+      resultItems.find(isSuccessfulGeneration) ??
+      current ??
+      resultItems.find((item) => item.status !== "failed") ??
+      resultItems[0] ??
+      null
+
+    if (nextSelected?.generationNo && nextSelected.generationNo !== resultGenerationNo) {
+      setResultGenerationNo(nextSelected.generationNo)
+    }
+  }, [resultGenerationNo, resultItems])
+
+  useEffect(() => {
+    return () => {
+      generationRunIdRef.current += 1
+      batchQualityFeedbackRunIdRef.current += 1
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) return
     const draft = loadDraft()
     if (!draft) {
-      setBatchWatermarkEnabled(getDefaultBatchWatermarkEnabled(user))
+      const defaultWatermarkEnabled = getDefaultWatermarkEnabled(user)
+      setSingleWatermarkEnabled(defaultWatermarkEnabled)
+      setBatchWatermarkEnabled(defaultWatermarkEnabled)
       return
     }
 
+    workbenchModeRef.current = draft.mode
     setMode(draft.mode)
     setInput(draft.singleInput)
     setBatchInput(draft.batchInput)
@@ -284,21 +430,32 @@ export function Workbench() {
     }
     setStyle(draft.style)
     setProvider(draft.provider)
+    setVariantCount(toGenerationVariantCount(draft.variantCount))
+    setBatchVariantCount(
+      toGenerationVariantCount(draft.batchVariantCount ?? draft.variantCount),
+    )
     setAspectRatio(
       isImageAspectRatio(draft.aspectRatio)
         ? draft.aspectRatio
         : DEFAULT_IMAGE_ASPECT_RATIO,
     )
+    setSingleWatermarkEnabled(
+      Boolean(draft.singleWatermarkEnabled ?? getDefaultWatermarkEnabled(user)) &&
+        canUseGenerationWatermark(user),
+    )
     setBatchWatermarkEnabled(
-      Boolean(draft.batchWatermarkEnabled) && canUseBatchWatermark(user),
+      Boolean(draft.batchWatermarkEnabled) && canUseGenerationWatermark(user),
     )
   }, [loadDraft, user?.id])
 
   useEffect(() => {
+    if (!canUseWatermark && singleWatermarkEnabled) {
+      setSingleWatermarkEnabled(false)
+    }
     if (!canUseWatermark && batchWatermarkEnabled) {
       setBatchWatermarkEnabled(false)
     }
-  }, [batchWatermarkEnabled, canUseWatermark])
+  }, [batchWatermarkEnabled, canUseWatermark, singleWatermarkEnabled])
 
   useEffect(() => {
     setBatchTopicDrafts((current) =>
@@ -338,6 +495,9 @@ export function Workbench() {
         style,
         provider,
         aspectRatio,
+        variantCount,
+        batchVariantCount,
+        singleWatermarkEnabled,
         batchWatermarkEnabled,
       })
     }, 500)
@@ -349,6 +509,7 @@ export function Workbench() {
     batchInput,
     batchTopicDrafts,
     batchWatermarkEnabled,
+    singleWatermarkEnabled,
     aspectRatio,
     input,
     mode,
@@ -356,6 +517,8 @@ export function Workbench() {
     saveDraft,
     style,
     user?.id,
+    variantCount,
+    batchVariantCount,
   ])
 
   function updateBatchItemStyle(id: string, nextStyle: CardStyle) {
@@ -412,12 +575,21 @@ export function Workbench() {
     overrideStyle?: CardStyle,
     overrideProvider?: ImageProvider,
     overrideAspectRatio?: ImageAspectRatio,
+    overrideVariantCount?: GenerationVariantCount,
+    overrideWatermarkEnabled?: boolean,
   ) {
     const topic = (overrideInput ?? input).trim()
     const currentStyle = overrideStyle ?? style
     const currentProvider = overrideProvider ?? provider
     const currentAspectRatio = overrideAspectRatio ?? aspectRatio
-    const currentCost = getGenerationCost(currentProvider)
+    const currentVariantCount = overrideVariantCount ?? variantCount
+    const currentWatermarkEnabled = Boolean(
+      (overrideWatermarkEnabled ?? singleWatermarkEnabled) && canUseWatermark,
+    )
+    const currentCost = getGenerationVariantTotalCost(
+      currentProvider,
+      currentVariantCount,
+    )
 
     if (!topic || busy) return
 
@@ -432,11 +604,14 @@ export function Workbench() {
     }
 
     setError(null)
+    setGenerationFeedbackMessage(null)
     setPendingGenerationRequest({
       topic,
       style: currentStyle,
       provider: currentProvider,
       aspectRatio: currentAspectRatio,
+      variantCount: currentVariantCount,
+      watermarkEnabled: currentWatermarkEnabled,
     })
     setGenerationNoticeOpen(true)
   }
@@ -465,6 +640,7 @@ export function Workbench() {
     }
 
     setError(null)
+    setGenerationFeedbackMessage(null)
     setPendingBatchRequest({
       items: validBatchTopics.map((item) => ({
         topic: item.topic,
@@ -475,6 +651,7 @@ export function Workbench() {
       provider,
       aspectRatio,
       watermarkEnabled: batchWatermarkEnabled && canUseWatermark,
+      variantCount: batchVariantCount,
     })
     setGenerationNoticeOpen(true)
   }
@@ -498,15 +675,39 @@ export function Workbench() {
 
   async function runBatch(request: BatchGenerationRequest) {
     try {
-      await createBatch(request)
+      const createdBatch = await createBatch(request)
+      currentBatchNoRef.current = createdBatch.batchNo
+      workbenchModeRef.current = "batch"
       setMode("batch")
       setBatchInput("")
       setBatchTopicDrafts([])
       setError(null)
+      setGenerationFeedbackMessage(null)
     } catch (err) {
       console.error("[workbench] batch generation error:", err)
       setError(err instanceof Error ? err.message : "批量生成失败，请稍后重试")
     }
+  }
+
+  function applyGenerationResults(items: GenerationResultItem[]) {
+    setResultItems(items)
+
+    setResultGenerationNo((current) => {
+      if (
+        current &&
+        items.some((item) => item.generationNo === current) &&
+        resultSelectionTouchedRef.current
+      ) {
+        return current
+      }
+
+      return (
+        items.find(isSuccessfulGeneration)?.generationNo ??
+        items.find((item) => item.status !== "failed")?.generationNo ??
+        items[0]?.generationNo ??
+        null
+      )
+    })
   }
 
   async function run(request?: GenerationRequest) {
@@ -514,7 +715,14 @@ export function Workbench() {
     const currentStyle = request?.style ?? style
     const currentProvider = request?.provider ?? provider
     const currentAspectRatio = request?.aspectRatio ?? aspectRatio
-    const currentCost = getGenerationCost(currentProvider)
+    const currentVariantCount = request?.variantCount ?? variantCount
+    const currentWatermarkEnabled = Boolean(
+      (request?.watermarkEnabled ?? singleWatermarkEnabled) && canUseWatermark,
+    )
+    const currentCost = getGenerationVariantTotalCost(
+      currentProvider,
+      currentVariantCount,
+    )
 
     if (!topic || busy) return
 
@@ -529,16 +737,50 @@ export function Workbench() {
     }
 
     setError(null)
+    setGenerationFeedbackMessage(null)
     setStage("expanding")
-    setOriginalImageUrl(null)
     setResultGenerationNo(null)
-    setResultTitle(null)
+    setResultItems([])
+    resultSelectionTouchedRef.current = false
+    const runId = generationRunIdRef.current + 1
+    generationRunIdRef.current = runId
+    const placeholderCosts = getGenerationVariantUnitCosts(
+      currentProvider,
+      currentVariantCount,
+    )
+    setResultItems(
+      Array.from({ length: currentVariantCount }, (_, index) => ({
+        generationNo: `pending-${runId}-${index + 1}`,
+        variantIndex: index + 1,
+        variantCount: currentVariantCount,
+        topic,
+        style: currentStyle,
+        provider: currentProvider,
+        imageUrl: null,
+        cost: placeholderCosts[index] ?? getGenerationCost(currentProvider),
+        status: "processing" as GenerationStatus,
+        errorMessage: null,
+        watermarkEnabled: currentWatermarkEnabled,
+      })),
+    )
+    setLastGenerationRequest({
+      topic,
+      style: currentStyle,
+      provider: currentProvider,
+      aspectRatio: currentAspectRatio,
+      variantCount: currentVariantCount,
+      watermarkEnabled: currentWatermarkEnabled,
+    })
 
     try {
       setStage("drawing")
       const data = await apiFetch<{
         generation: {
+          id?: string
           generationNo?: string
+          variantGroupNo?: string | null
+          variantIndex?: number | null
+          variantCount?: number | null
           topic: string
           style: string
           provider?: ImageProvider
@@ -546,41 +788,94 @@ export function Workbench() {
           cost: number
           status: string
           errorMessage?: string | null
+          downloadFileName?: string | null
+          watermarkEnabled?: boolean
         }
+        generations?: Array<{
+          id?: string
+          generationNo?: string
+          variantGroupNo?: string | null
+          variantIndex?: number | null
+          variantCount?: number | null
+          topic: string
+          style: string
+          provider?: ImageProvider
+          imageUrl: string | null
+          cost: number
+          status: string
+          errorMessage?: string | null
+          downloadFileName?: string | null
+          watermarkEnabled?: boolean
+        }>
       }>("/api/generations", {
         method: "POST",
         body: JSON.stringify({
           topic,
           style: currentStyle,
+          provider: currentProvider,
           aspectRatio: currentAspectRatio,
+          variantCount: currentVariantCount,
+          watermarkEnabled: currentWatermarkEnabled,
           requestId: createWorkbenchRequestId(workbenchSessionId),
         }),
       })
 
-      if (!data.generation.generationNo) {
+      if (generationRunIdRef.current !== runId) return
+
+      const createdResults = (data.generations?.length
+        ? data.generations
+        : [data.generation])
+        .map(mapGenerationResult)
+        .filter((item): item is GenerationResultItem => Boolean(item))
+
+      if (!createdResults.length) {
         throw new Error("生成任务创建失败，请稍后重试")
       }
 
-      setResultGenerationNo(data.generation.generationNo)
-      setResultTitle(data.generation.topic)
+      applyGenerationResults(createdResults)
       await Promise.allSettled([refresh(), refreshGenerations()])
 
-      if (data.generation.status === "success" && data.generation.imageUrl) {
-        setOriginalImageUrl(data.generation.imageUrl)
+      const allCreatedFinished = createdResults.every(
+        (item) => item.status === "success" || item.status === "failed",
+      )
+      const allCreatedSuccessful = createdResults.every(isSuccessfulGeneration)
+
+      if (allCreatedFinished && allCreatedSuccessful) {
         setStage("done")
         await Promise.allSettled([refresh(), refreshGenerations()])
         return
       }
 
-      const finalGeneration = await waitForGeneration(data.generation.generationNo)
-      setOriginalImageUrl(finalGeneration.imageUrl)
-      setResultGenerationNo(finalGeneration.generationNo ?? data.generation.generationNo)
-      setResultTitle(finalGeneration.topic)
+      const finalResults = await waitForGenerationResults(createdResults, runId)
+      if (generationRunIdRef.current !== runId) return
+      applyGenerationResults(finalResults)
+
+      const successCount = finalResults.filter(isSuccessfulGeneration).length
+      if (successCount <= 0) {
+        throw new Error(
+          finalResults.find((item) => item.errorMessage)?.errorMessage ||
+            "生成失败，请稍后重试",
+        )
+      }
+
+      if (successCount < finalResults.length) {
+        setError(
+          `已完成 ${successCount} 张，失败 ${
+            finalResults.length - successCount
+          } 张，失败部分已退回 credits`,
+        )
+      }
+
       setStage("done")
       await Promise.allSettled([refresh(), refreshGenerations()])
     } catch (err) {
       console.error("[workbench] generation error:", err)
       const sessionExpired = err instanceof ApiError && err.status === 401
+      setResultItems((current) =>
+        current.every((item) => item.generationNo.startsWith(`pending-${runId}-`))
+          ? []
+          : current,
+      )
       setError(
         sessionExpired
           ? "登录状态已失效，请重新登录"
@@ -597,29 +892,323 @@ export function Workbench() {
     }
   }
 
-  async function waitForGeneration(generationNo: string) {
+  function updateGenerationResultItem(
+    item: GenerationResultItem,
+    runId: number,
+  ) {
+    if (generationRunIdRef.current !== runId) return
+
+    setResultItems((current) =>
+      current.map((existing) =>
+        existing.generationNo === item.generationNo
+          ? {
+              ...existing,
+              ...item,
+            }
+          : existing,
+      ),
+    )
+  }
+
+  async function waitForGeneration(
+    item: GenerationResultItem,
+    runId: number,
+  ): Promise<GenerationResultItem> {
     for (;;) {
+      if (generationRunIdRef.current !== runId) {
+        return item
+      }
+
       await new Promise((resolve) =>
         window.setTimeout(resolve, GENERATION_POLL_INTERVAL_MS),
       )
 
+      if (generationRunIdRef.current !== runId) {
+        return item
+      }
+
       const data = await apiFetch<{
         generation: {
+          id?: string
           generationNo?: string
+          variantGroupNo?: string | null
+          variantIndex?: number | null
+          variantCount?: number | null
           topic: string
+          style?: string
+          provider?: ImageProvider
           imageUrl: string | null
+          cost: number
           status: string
           errorMessage?: string | null
+          downloadFileName?: string | null
+          watermarkEnabled?: boolean
         }
-      }>(`/api/generations/${generationNo}`)
+      }>(`/api/generations/${item.generationNo}`)
 
-      if (data.generation.status === "success" && data.generation.imageUrl) {
+      const result = mapGenerationResult(data.generation)
+      if (result) {
+        updateGenerationResultItem(result, runId)
+      }
+      if (result?.status === "success" && result.imageUrl) {
+        return result
+      }
+
+      if (result?.status === "failed") {
+        return result
+      }
+    }
+  }
+
+  async function waitForGenerationResults(
+    items: GenerationResultItem[],
+    runId: number,
+  ) {
+    const settled = await Promise.allSettled(
+      items.map(async (item) => {
+        if (item.status === "success" && item.imageUrl) return item
+        if (item.status === "failed") return item
+        return waitForGeneration(item, runId)
+      }),
+    )
+    const sessionExpired = settled.find(
+      (result) =>
+        result.status === "rejected" &&
+        result.reason instanceof ApiError &&
+        result.reason.status === 401,
+    )
+    if (sessionExpired?.status === "rejected") {
+      throw sessionExpired.reason
+    }
+
+    return settled.map((result, index) => {
+      const fallback = items[index]!
+      if (result.status === "fulfilled") {
+        return result.value
+      }
+
+      return {
+        ...fallback,
+        status: "failed" as GenerationStatus,
+        errorMessage:
+          result.reason instanceof Error
+            ? result.reason.message
+            : "生成失败，请稍后重试",
+      }
+    })
+  }
+
+  async function waitForFeedbackGenerationTerminal(
+    generation: FeedbackGenerationPayload,
+    shouldContinue?: () => boolean,
+  ) {
+    if (generation.status === "success" || generation.status === "failed") {
+      return generation
+    }
+
+    let latestGeneration = generation
+    while (!shouldContinue || shouldContinue()) {
+      await sleep(GENERATION_POLL_INTERVAL_MS)
+      if (shouldContinue && !shouldContinue()) {
+        return latestGeneration
+      }
+
+      const data = await apiFetch<{
+        generation: FeedbackGenerationPayload
+      }>(`/api/generations/${generation.generationNo}`)
+
+      latestGeneration = data.generation
+      if (
+        data.generation.status === "success" ||
+        data.generation.status === "failed"
+      ) {
         return data.generation
       }
+    }
 
-      if (data.generation.status === "failed") {
-        throw new Error(data.generation.errorMessage || "生成失败，请稍后重试")
+    return latestGeneration
+  }
+
+  async function handleQualityRegenerationCreated(
+    generation: FeedbackGenerationPayload,
+    context: { didRefund: boolean },
+  ) {
+    const sourceGenerationNo = qualityFeedbackGenerationNo
+    const sourceItem =
+      sourceGenerationNo && qualityFeedbackSource === "single"
+        ? resultItems.find((item) => item.generationNo === sourceGenerationNo) ?? null
+        : null
+
+    setQualityFeedbackOpen(false)
+    setQualityFeedbackGenerationNo(null)
+    setError(null)
+    setGenerationFeedbackMessage(
+      getQualityRegenerationMessage(
+        generation.regenerationIndex,
+        context.didRefund,
+      ),
+    )
+
+    if (qualityFeedbackSource === "batch") {
+      const batchNo = batch?.batchNo ?? null
+      if (!batchNo) {
+        await Promise.allSettled([
+          refresh(),
+          refreshGenerations(),
+          refreshBatchContext(),
+        ])
+        return
       }
+
+      const runId = batchQualityFeedbackRunIdRef.current + 1
+      batchQualityFeedbackRunIdRef.current = runId
+      const isCurrentRun = () =>
+        batchQualityFeedbackRunIdRef.current === runId &&
+        workbenchModeRef.current === "batch" &&
+        currentBatchNoRef.current === batchNo
+      const refreshBatch = async (options?: {
+        waitForSourceReset?: boolean
+      }) => {
+        for (;;) {
+          if (!isCurrentRun()) return null
+          await Promise.allSettled([refresh(), refreshGenerations()])
+          if (!isCurrentRun()) return null
+
+          const nextBatch = await loadBatch(batchNo, {
+            onlyIfCurrent: true,
+            noStore: true,
+            shouldApply: isCurrentRun,
+          })
+          if (!options?.waitForSourceReset || !sourceGenerationNo) {
+            return nextBatch
+          }
+
+          const sourceItem = nextBatch.items.find(
+            (item) => item.generationNo === sourceGenerationNo,
+          )
+          if (!sourceItem || sourceItem.qualityStatus !== "reported") {
+            return nextBatch
+          }
+
+          await sleep(1000)
+        }
+      }
+
+      await refreshBatch()
+
+      try {
+        const finalGeneration =
+          await waitForFeedbackGenerationTerminal(generation, isCurrentRun)
+        if (!isCurrentRun()) return
+
+        await refreshBatch()
+        if (!isCurrentRun()) return
+
+        if (finalGeneration.status === "failed") {
+          await refreshBatch({ waitForSourceReset: true })
+          if (!isCurrentRun()) return
+
+          setGenerationFeedbackMessage(
+            "免费补生成技术失败，没有计入 5 次，可以再次点击原图的图片有误免费重试。",
+          )
+          return
+        }
+
+        setGenerationFeedbackMessage("免费补生成已完成，可在历史记录查看。")
+      } catch (err) {
+        if (!isCurrentRun()) return
+        console.error("[workbench] batch quality regeneration error:", err)
+        setError(
+          err instanceof Error ? err.message : "免费补生成失败，请稍后重试",
+        )
+        await refreshBatch()
+      }
+      return
+    }
+
+    const runId = generationRunIdRef.current + 1
+    generationRunIdRef.current = runId
+    resultSelectionTouchedRef.current = false
+    const regenerationItem: GenerationResultItem = {
+      generationNo: generation.generationNo,
+      topic: generation.topic,
+      style: generation.style,
+      provider: generation.provider,
+      imageUrl: generation.imageUrl,
+      cost: generation.cost,
+      status: normalizeGenerationStatus(generation.status),
+      errorMessage: generation.errorMessage ?? null,
+      watermarkEnabled: Boolean(generation.watermarkEnabled),
+    }
+
+    setStage("drawing")
+    setResultGenerationNo(generation.generationNo)
+    setResultItems([regenerationItem])
+
+    try {
+      await Promise.allSettled([refresh(), refreshGenerations()])
+      if (generation.status === "success" && generation.imageUrl) {
+        setStage("done")
+        setGenerationFeedbackMessage("免费补生成已完成。")
+        await Promise.allSettled([refresh(), refreshGenerations()])
+        return
+      }
+
+      const finalGeneration = await waitForGeneration(regenerationItem, runId)
+      applyGenerationResults([finalGeneration])
+      if (finalGeneration.status === "failed") {
+        if (sourceItem) {
+          applyGenerationResults([sourceItem, finalGeneration])
+          setResultGenerationNo(sourceItem.generationNo)
+          setStage("done")
+          setGenerationFeedbackMessage(
+            "免费补生成技术失败，没有计入 5 次，可以再次点击图片有误免费重试。",
+          )
+          await Promise.allSettled([refresh(), refreshGenerations()])
+          return
+        }
+        throw new Error(finalGeneration.errorMessage ?? "免费补生成失败，请稍后重试")
+      }
+      setStage("done")
+      setGenerationFeedbackMessage("免费补生成已完成。")
+      await Promise.allSettled([refresh(), refreshGenerations()])
+    } catch (err) {
+      console.error("[workbench] quality regeneration error:", err)
+      setError(err instanceof Error ? err.message : "免费补生成失败，请稍后重试")
+      setStage("error")
+      await Promise.allSettled([refresh(), refreshGenerations()])
+    }
+  }
+
+  async function handleQualityContactSubmitted() {
+    const source = qualityFeedbackSource
+    const batchNo = source === "batch" ? batch?.batchNo ?? null : null
+    setQualityFeedbackGenerationNo(null)
+    setGenerationFeedbackMessage("已记录，处理完成后会通知你。")
+
+    if (!batchNo) {
+      await Promise.allSettled([refresh(), refreshGenerations()])
+      return
+    }
+
+    const runId = batchQualityFeedbackRunIdRef.current + 1
+    batchQualityFeedbackRunIdRef.current = runId
+    const isCurrentRun = () =>
+      batchQualityFeedbackRunIdRef.current === runId &&
+      workbenchModeRef.current === "batch" &&
+      currentBatchNoRef.current === batchNo
+
+    await Promise.allSettled([refresh(), refreshGenerations()])
+    if (!isCurrentRun()) return
+    try {
+      await loadBatch(batchNo, {
+        onlyIfCurrent: true,
+        noStore: true,
+        shouldApply: isCurrentRun,
+      })
+    } catch (err) {
+      console.error("[workbench] quality contact refresh error:", err)
+      setError(err instanceof Error ? err.message : "反馈状态刷新失败")
     }
   }
 
@@ -633,24 +1222,75 @@ export function Workbench() {
   }
 
   function handleDownload() {
-    if (!resultDownloadUrl) return
+    if (!selectedResult || !user || !isSuccessfulGeneration(selectedResult)) return
     const link = document.createElement("a")
-    link.href = resultDownloadUrl
-    link.download = `${resultTitle ?? "vocab-card"}.png`
+    link.href = getGenerationAssetUrl(selectedResult.generationNo, "download", {
+      watermarkVersion: user.watermark.version,
+      watermarkEnabled: selectedResult.watermarkEnabled,
+    })
+    link.download =
+      selectedResult.downloadFileName || `${selectedResult.topic ?? "vocab-card"}.png`
     document.body.appendChild(link)
     link.click()
     link.remove()
   }
 
-  const stageLabel =
-    stage === "expanding"
-      ? "正在整理场景与词汇…"
-      : stage === "drawing"
-        ? "正在绘制卡片…"
-        : null
+  async function handleDownloadAllVariants() {
+    if (!user) return
+
+    const successfulItems = resultItems.filter(isSuccessfulGeneration)
+    if (!successfulItems.length) return
+
+    setDownloadingVariants(true)
+    try {
+      for (const item of successfulItems) {
+        const link = document.createElement("a")
+        link.href = getGenerationAssetUrl(item.generationNo, "download", {
+          watermarkVersion: user.watermark.version,
+          watermarkEnabled: item.watermarkEnabled,
+        })
+        link.download = item.downloadFileName || `${item.topic}.png`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        await sleep(400)
+      }
+    } finally {
+      setDownloadingVariants(false)
+    }
+  }
+
+  function handleVariantSelect(generationNo: string) {
+    resultSelectionTouchedRef.current = true
+    setResultGenerationNo(generationNo)
+  }
+
+  function handleUnavailableVariantSelect(item: GenerationResultItem) {
+    setError(
+      item.status === "failed"
+        ? item.errorMessage || "这张候选图生成失败，已退回 credits"
+        : "这张候选图还在生成中，完成后可以切换查看",
+    )
+  }
+
+  function handleRegenerateCurrentGroup() {
+    if (lastGenerationRequest) {
+      requestGeneration(
+        lastGenerationRequest.topic,
+        lastGenerationRequest.style,
+        lastGenerationRequest.provider,
+        lastGenerationRequest.aspectRatio,
+        lastGenerationRequest.variantCount,
+        lastGenerationRequest.watermarkEnabled,
+      )
+      return
+    }
+
+    requestGeneration()
+  }
 
   return (
-    <section className="mx-auto max-w-4xl px-6 pb-20 pt-12">
+    <section className="relative z-20 mx-auto max-w-4xl px-6 pb-20 pt-12">
       <AlertDialog
         open={generationNoticeOpen}
         onOpenChange={(open) => {
@@ -666,24 +1306,52 @@ export function Workbench() {
             <AlertDialogTitle>
               {pendingBatchRequest
                 ? `确认生成 ${pendingBatchRequest.items.length} 张图片`
+                : pendingGenerationRequest &&
+                    pendingGenerationRequest.variantCount > 1
+                  ? `确认生成 ${pendingGenerationRequest.variantCount} 张候选图`
                 : "生成图片需要一些时间"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingBatchRequest
-                ? `本次将消耗 ${pendingBatchRequest.items.reduce((sum, item) => sum + getGenerationCost(item.provider ?? pendingBatchRequest.provider), 0)} credits。图片会依次生成，页面会自动更新进度。部分图片失败时会自动退回对应 credits。机构水印：${pendingBatchRequest.watermarkEnabled ? "已添加" : "不添加"}。`
-                : "使用智能生成线路生成图片时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。"}
+                ? pendingBatchRequest.variantCount > 1
+                  ? `本次会针对 ${pendingBatchRequest.items.length} 个主题生成候选图，每个主题并行生成 ${pendingBatchRequest.variantCount} 张，共 ${pendingBatchRequest.items.length * pendingBatchRequest.variantCount} 张图片，消耗 ${getGenerationBatchVariantTotalCost(pendingBatchRequest.items.map((item) => item.provider ?? pendingBatchRequest.provider), pendingBatchRequest.variantCount)} credits（每主题 ${getGenerationVariantOption(pendingBatchRequest.variantCount).discountLabel}）。第一张候选图成功后即可在对应主题中预览，失败候选图会按分摊 credits 自动退回。${formatWatermarkChoice(pendingBatchRequest.watermarkEnabled)}`
+                  : `本次将消耗 ${pendingBatchRequest.items.reduce((sum, item) => sum + getGenerationCost(item.provider ?? pendingBatchRequest.provider), 0)} credits。图片会依次生成，页面会自动更新进度。部分图片失败时会自动退回对应 credits。${formatWatermarkChoice(pendingBatchRequest.watermarkEnabled)}`
+                : pendingGenerationRequest &&
+                    pendingGenerationRequest.variantCount > 1
+                  ? `本次会针对当前任务（同一个场景）并行生成 ${pendingGenerationRequest.variantCount} 张候选图，消耗 ${getGenerationVariantTotalCost(pendingGenerationRequest.provider, pendingGenerationRequest.variantCount)} credits（${getGenerationVariantOption(pendingGenerationRequest.variantCount).discountLabel}）。第一张成功后会立即显示，其他图片会继续生成。部分图片失败时会自动退回对应 credits。${formatWatermarkChoice(pendingGenerationRequest.watermarkEnabled)}`
+                : pendingGenerationRequest
+                  ? `使用智能生成线路生成图片时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。${formatWatermarkChoice(pendingGenerationRequest.watermarkEnabled)}`
+                  : "使用智能生成线路生成图片时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               className="w-full sm:w-auto"
               onClick={handleConfirmGenerationNotice}
             >
-              {pendingBatchRequest ? "开始生成" : "我已知晓"}
+              开始生成
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <GenerationQualityFeedbackDialog
+        open={qualityFeedbackOpen}
+        generationNo={qualityFeedbackGenerationNo}
+        defaultEmail={user?.email}
+        defaultPhone={user?.phone}
+        onOpenChange={(open) => {
+          setQualityFeedbackOpen(open)
+          if (!open) {
+            setQualityFeedbackGenerationNo(null)
+          }
+        }}
+        onRegenerationCreated={(generation, context) =>
+          void handleQualityRegenerationCreated(generation, context)
+        }
+        onContactSubmitted={() => void handleQualityContactSubmitted()}
+      />
 
       <div className="flex flex-col items-center text-center">
         <h1 className="font-serif text-5xl font-semibold tracking-tight text-balance lg:text-6xl">
@@ -696,7 +1364,11 @@ export function Workbench() {
         <form onSubmit={handleSubmit} className="mt-8 w-full max-w-2xl">
           <Tabs
             value={mode}
-            onValueChange={(value) => setMode(value as WorkbenchMode)}
+            onValueChange={(value) => {
+              const nextMode = value as WorkbenchMode
+              workbenchModeRef.current = nextMode
+              setMode(nextMode)
+            }}
             className="mb-3 items-center"
           >
             <TabsList className="rounded-full">
@@ -730,6 +1402,8 @@ export function Workbench() {
                 value={batchInput}
                 onChange={setBatchInput}
                 disabled={batchBusy}
+                maxTopics={batchMaxTopics}
+                variantCount={batchVariantCount}
                 items={batchTopicDrafts}
                 onItemStyleChange={updateBatchItemStyle}
                 onMoveItem={moveBatchItem}
@@ -739,15 +1413,22 @@ export function Workbench() {
             )}
 
             <div className="px-2 py-2">
-              {mode === "batch" ? (
-                <BatchWatermarkRow
-                  user={user}
-                  ready={ready}
-                  checked={batchWatermarkEnabled}
-                  disabled={batchBusy}
-                  onCheckedChange={setBatchWatermarkEnabled}
-                />
-              ) : null}
+              <BatchWatermarkRow
+                user={user}
+                ready={ready}
+                scope={mode}
+                checked={
+                  mode === "batch"
+                    ? batchWatermarkEnabled
+                    : singleWatermarkEnabled
+                }
+                disabled={mode === "batch" ? batchBusy : busy}
+                onCheckedChange={
+                  mode === "batch"
+                    ? setBatchWatermarkEnabled
+                    : setSingleWatermarkEnabled
+                }
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -815,6 +1496,24 @@ export function Workbench() {
                       ))}
                     </SelectContent>
                   </Select>
+
+                  {mode === "single" ? (
+                    <VariantCountSelect
+                      value={variantCount}
+                      provider={provider}
+                      disabled={busy || batchBusy}
+                      onChange={setVariantCount}
+                    />
+                  ) : (
+                    <VariantCountSelect
+                      value={batchVariantCount}
+                      provider={provider}
+                      disabled={busy || batchBusy}
+                      triggerPrefix="每主题"
+                      tooltipMode="batch"
+                      onChange={setBatchVariantCount}
+                    />
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -836,7 +1535,7 @@ export function Workbench() {
                         </>
                       ) : (
                         <>
-                          生成 {validBatchTopics.length || ""} 张
+                          生成 {validBatchTopics.length || ""} 个主题
                           <ArrowRight className="h-4 w-4" />
                         </>
                       )
@@ -847,7 +1546,7 @@ export function Workbench() {
                       </>
                     ) : (
                       <>
-                        生成
+                        生成{variantCount > 1 ? ` ${variantCount} 张` : ""}
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
@@ -864,6 +1563,21 @@ export function Workbench() {
             : "试试输入：机场候机厅 / 厨房用具 / 水族馆 / 高铁列车"}
         </p>
 
+        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2">
+            <Gift className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              邀请计划：邀请一个人送 24 积分；好友充值后，还有积分返还。
+            </span>
+          </div>
+          <Link
+            href={user ? "/dashboard/invitation" : "/login?mode=register"}
+            className="shrink-0 text-xs font-medium underline underline-offset-4 hover:text-amber-800"
+          >
+            {user ? "查看邀请链接" : "注册后获取邀请链接"}
+          </Link>
+        </div>
+
         {mode === "batch" ? (
           <BatchSummaryBar
             count={validBatchTopics.length}
@@ -872,11 +1586,21 @@ export function Workbench() {
             ready={ready}
             signedIn={!!user}
             invalidMessage={batchValidation}
+            detailMessage={
+              validBatchTopics.length > 0
+                ? `每主题 ${batchVariantCount} 张 · 共 ${batchTotalVariantCount} 张图${
+                    batchVariantCount > 1
+                      ? ` · ${batchVariantOption.discountLabel}`
+                      : ""
+                  }`
+                : null
+            }
           />
         ) : ready && user ? (
           <p className="mt-2 text-xs text-muted-foreground/70">
             当前余额 <span className="tabular-nums">{balance}</span> credits ·
-            智能线路 · {generationCost} credits / 次
+            智能线路 · {variantCount} 张共 {generationCost} credits
+            {variantCount > 1 ? ` · ${selectedVariantOption.discountLabel}` : ""}
           </p>
         ) : null}
 
@@ -895,13 +1619,19 @@ export function Workbench() {
           </div>
         ) : null}
 
+        {generationFeedbackMessage ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {generationFeedbackMessage}
+          </p>
+        ) : null}
+
         {error || batchError ? (
           <p className="mt-4 text-sm text-destructive">{error || batchError}</p>
         ) : null}
       </div>
 
       <div className="mt-14">
-        {batch ? (
+        {mode === "batch" && batch ? (
           <BatchResultPanel
             batch={batch}
             watermarkVersion={user?.watermark.version}
@@ -911,14 +1641,21 @@ export function Workbench() {
             onDownloadAll={downloadAllCompleted}
             onRetryFailed={retryFailedItems}
             onExportZip={exportZip}
+            onExportAllSuccessZip={exportAllSuccessZip}
+            onSelectTopicVariant={selectBatchTopicVariant}
+            onQualityFeedback={(generationNo) => {
+              setQualityFeedbackSource("batch")
+              setQualityFeedbackGenerationNo(generationNo)
+              setQualityFeedbackOpen(true)
+            }}
           />
         ) : (
           <>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-medium text-muted-foreground">
-                {hasResult ? "你的单词卡片" : "示例效果"}
+                {hasVariantActivity ? "你的候选图" : "示例效果"}
               </h2>
-              {!hasResult && !busy ? (
+              {!hasVariantActivity && !busy ? (
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     {DEMO_IMAGES.map((_, index) => (
@@ -965,16 +1702,33 @@ export function Workbench() {
               ) : null}
             </div>
 
-            <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
-              <div className="relative aspect-[16/9] bg-secondary">
-                {hasResult ? (
-                  <GenerationPreviewImage
-                    assetUrl={resultImageUrl}
-                    fallbackSrc={originalImageUrl}
-                    alt="生成结果"
-                    className="object-contain"
-                  />
-                ) : (
+            {hasVariantActivity ? (
+              <GenerationVariantPanel
+                items={resultItems}
+                selectedGenerationNo={resultGenerationNo}
+                watermarkVersion={user?.watermark.version}
+                styleLabel={
+                  STYLE_OPTIONS.find((item) => item.id === style)?.label ?? style
+                }
+                totalCostCredits={getGenerationVariantTotalCost(
+                  lastGenerationRequest?.provider ?? provider,
+                  lastGenerationRequest?.variantCount ?? variantCount,
+                )}
+                downloadingAll={downloadingVariants}
+                onSelect={handleVariantSelect}
+                onUnavailableSelect={handleUnavailableVariantSelect}
+                onDownloadCurrent={hasResult ? handleDownload : undefined}
+                onDownloadAll={() => void handleDownloadAllVariants()}
+                onRegenerate={handleRegenerateCurrentGroup}
+                onQualityFeedback={(generationNo) => {
+                  setQualityFeedbackSource("single")
+                  setQualityFeedbackGenerationNo(generationNo)
+                  setQualityFeedbackOpen(true)
+                }}
+              />
+            ) : (
+              <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+                <div className="relative aspect-[16/9] bg-secondary">
                   <Image
                     src={DEMO_IMAGES[demoIndex]!.src}
                     alt={DEMO_IMAGES[demoIndex]!.caption}
@@ -982,52 +1736,19 @@ export function Workbench() {
                     className="object-cover"
                     priority
                   />
-                )}
-
-                {busy ? (
-                  <div className="absolute inset-0 grid place-items-center bg-background/65 backdrop-blur-sm">
-                    <div className="flex flex-col items-center gap-3 text-center">
-                      <Loader2 className="h-7 w-7 animate-spin text-foreground" />
-                      <div>
-                        <div className="text-sm font-medium text-foreground">
-                          {stageLabel}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          这通常需要 40-120 秒，页面会持续等待直到成功或失败。
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">
-                    {hasResult
-                      ? resultTitle || "生成完成"
-                      : DEMO_IMAGES[demoIndex]!.caption}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {hasResult
-                      ? `智能线路 · ${STYLE_OPTIONS.find((item) => item.id === style)?.label ?? style}`
-                      : "输入主题后即可生成你自己的教学单词卡片"}
-                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {hasResult ? (
-                    <>
-                      <Button variant="outline" size="sm" onClick={handleDownload}>
-                        <Download className="h-4 w-4" />
-                        下载
-                      </Button>
-                      <Button size="sm" onClick={() => requestGeneration()}>
-                        <RefreshCw className="h-4 w-4" />
-                        重新生成
-                      </Button>
-                    </>
-                  ) : (
+                <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">
+                      {DEMO_IMAGES[demoIndex]!.caption}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      输入主题后即可生成你自己的教学单词卡片
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -1035,10 +1756,10 @@ export function Workbench() {
                     >
                       使用示例主题
                     </Button>
-                  )}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </div>

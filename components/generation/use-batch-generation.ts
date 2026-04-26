@@ -9,11 +9,14 @@ import { getCompletedGenerationBatchItems } from "@/lib/generation-batch-progres
 import type {
   CardStyle,
   GenerationBatchCreateItem,
+  GenerationBatchExportMode,
   GenerationBatchExportPayload,
   GenerationBatchPayload,
+  GenerationBatchRetryMode,
   ImageAspectRatio,
   ImageProvider,
 } from "@/types/generator"
+import type { GenerationVariantCount } from "@/lib/packages"
 
 type DraftPayload = {
   mode: "single" | "batch"
@@ -23,6 +26,9 @@ type DraftPayload = {
   style: CardStyle
   provider: ImageProvider
   aspectRatio?: ImageAspectRatio
+  variantCount?: GenerationVariantCount
+  batchVariantCount?: GenerationVariantCount
+  singleWatermarkEnabled?: boolean
   batchWatermarkEnabled: boolean
   updatedAt: string
 }
@@ -34,6 +40,57 @@ function isTerminalBatchStatus(status?: string | null) {
     status === "partial_success" ||
     status === "cancelled"
   )
+}
+
+function isSameBatchPayload(
+  current: GenerationBatchPayload,
+  next: GenerationBatchPayload,
+) {
+  if (
+    current.batchNo !== next.batchNo ||
+    current.updatedAt !== next.updatedAt ||
+    current.status !== next.status ||
+    current.queuedCount !== next.queuedCount ||
+    current.processingCount !== next.processingCount ||
+    current.successCount !== next.successCount ||
+    current.failedCount !== next.failedCount ||
+    current.refundedCredits !== next.refundedCredits ||
+    current.topicCount !== next.topicCount ||
+    current.variantCount !== next.variantCount ||
+    current.totalVariantCount !== next.totalVariantCount ||
+    current.availableTopicCount !== next.availableTopicCount ||
+    current.unavailableTopicCount !== next.unavailableTopicCount ||
+    current.selectedImageCount !== next.selectedImageCount ||
+    current.items.length !== next.items.length
+  ) {
+    return false
+  }
+
+  const currentExport = current.latestExport
+  const nextExport = next.latestExport
+  if (
+    (currentExport?.exportNo ?? null) !== (nextExport?.exportNo ?? null) ||
+    (currentExport?.status ?? null) !== (nextExport?.status ?? null) ||
+    (currentExport?.updatedAt ?? null) !== (nextExport?.updatedAt ?? null)
+  ) {
+    return false
+  }
+
+  return current.items.every((item, index) => {
+    const nextItem = next.items[index]
+    return (
+      Boolean(nextItem) &&
+      item.id === nextItem.id &&
+      item.generationNo === nextItem.generationNo &&
+      item.status === nextItem.status &&
+      item.imageUrl === nextItem.imageUrl &&
+      item.qualityStatus === nextItem.qualityStatus &&
+      item.errorMessage === nextItem.errorMessage &&
+      item.downloadFileName === nextItem.downloadFileName &&
+      item.watermarkEnabled === nextItem.watermarkEnabled &&
+      item.updatedAt === nextItem.updatedAt
+    )
+  }) && JSON.stringify(current.topicGroups ?? []) === JSON.stringify(next.topicGroups ?? [])
 }
 
 function createRequestId() {
@@ -122,6 +179,7 @@ export function useBatchGeneration({
     null,
   )
   const retryingRef = useRef(false)
+  const displayedBatchNoRef = useRef<string | null>(null)
 
   const completedItems = useMemo(
     () => (batch ? getCompletedGenerationBatchItems(batch) : []),
@@ -162,12 +220,14 @@ export function useBatchGeneration({
           ...draft,
           batchInput: "",
           batchItems: [],
+          singleWatermarkEnabled: draft.singleWatermarkEnabled,
           batchWatermarkEnabled: Boolean(draft.batchWatermarkEnabled),
         }
       }
 
       return {
         ...draft,
+        singleWatermarkEnabled: draft.singleWatermarkEnabled,
         batchWatermarkEnabled: Boolean(draft.batchWatermarkEnabled),
       }
     } catch {
@@ -202,25 +262,54 @@ export function useBatchGeneration({
       batchNo: string,
       options?: {
         restoreActive?: boolean
+        onlyIfCurrent?: boolean
+        noStore?: boolean
+        shouldApply?: () => boolean
       },
     ) => {
       try {
+        const bypassCache = Boolean(options?.noStore || options?.onlyIfCurrent)
+        const batchUrl = bypassCache
+          ? `/api/generation-batches/${batchNo}?_=${Date.now()}`
+          : `/api/generation-batches/${batchNo}`
         const data = await apiFetch<{ batch: GenerationBatchPayload }>(
-          `/api/generation-batches/${batchNo}`,
+          batchUrl,
+          bypassCache ? { cache: "no-store" } : undefined,
         )
+
+        const shouldApply = () =>
+          (!options?.shouldApply || options.shouldApply()) &&
+          (!options?.onlyIfCurrent ||
+            Boolean(options?.shouldApply) ||
+            displayedBatchNoRef.current === data.batch.batchNo)
+
+        if (!shouldApply()) {
+          return data.batch
+        }
 
         if (isTerminalBatchStatus(data.batch.status)) {
           persistActiveBatch(null)
           setActiveBatchNo(null)
 
           if (options?.restoreActive) {
+            displayedBatchNoRef.current = null
             setBatch(null)
             return data.batch
           }
         }
 
+        displayedBatchNoRef.current = data.batch.batchNo
         setBatch((current) => {
-          if (current?.batchNo === data.batch.batchNo && current.updatedAt === data.batch.updatedAt) {
+          if (!shouldApply()) {
+            return current
+          }
+          if (
+            options?.onlyIfCurrent &&
+            current?.batchNo !== data.batch.batchNo
+          ) {
+            return current
+          }
+          if (current && isSameBatchPayload(current, data.batch)) {
             return current
           }
           return data.batch
@@ -238,6 +327,7 @@ export function useBatchGeneration({
         if (err instanceof ApiError && err.status === 404) {
           persistActiveBatch(null)
           setActiveBatchNo(null)
+          displayedBatchNoRef.current = null
           setBatch(null)
         }
         throw err
@@ -254,6 +344,7 @@ export function useBatchGeneration({
       provider: ImageProvider
       aspectRatio?: ImageAspectRatio
       watermarkEnabled?: boolean
+      variantCount?: GenerationVariantCount
     }) => {
       setCreating(true)
       setError(null)
@@ -270,6 +361,7 @@ export function useBatchGeneration({
           },
         )
 
+        displayedBatchNoRef.current = data.batch.batchNo
         setBatch(data.batch)
         setActiveBatchNo(data.batch.batchNo)
         persistActiveBatch(data.batch.batchNo)
@@ -317,7 +409,9 @@ export function useBatchGeneration({
     }
   }, [completedItems, watermarkVersion])
 
-  const retryFailedItems = useCallback(async () => {
+  const retryFailedItems = useCallback(async (
+    mode: GenerationBatchRetryMode = "retry_failed_variants",
+  ) => {
     if (!batch?.batchNo || batch.failedCount <= 0 || retryingRef.current) {
       return batch ?? null
     }
@@ -326,17 +420,20 @@ export function useBatchGeneration({
     retryingRef.current = true
     setRetrying(true)
     setError(null)
-    setBatch((current) =>
-      current?.batchNo === batchBeforeRetry.batchNo
-        ? queueFailedBatchItemsOptimistically(current)
-        : current,
-    )
+    if (mode === "retry_failed_variants" || mode === "failed_variants") {
+      setBatch((current) =>
+        current?.batchNo === batchBeforeRetry.batchNo
+          ? queueFailedBatchItemsOptimistically(current)
+          : current,
+      )
+    }
 
     try {
       const data = await apiFetch<{ batch: GenerationBatchPayload }>(
         `/api/generation-batches/${batchBeforeRetry.batchNo}/retry-failed`,
         {
           method: "POST",
+          body: JSON.stringify({ mode }),
         },
       )
 
@@ -362,7 +459,53 @@ export function useBatchGeneration({
     }
   }, [batch, loadBatch, onRefresh])
 
-  const exportZip = useCallback(async () => {
+  const selectBatchTopicVariant = useCallback(
+    async (input: { batchIndex: number; generationNo: string }) => {
+      if (!batch?.batchNo) return null
+
+      const previousBatch = batch
+      setBatch((current) => {
+        if (!current || current.batchNo !== previousBatch.batchNo) return current
+
+        return {
+          ...current,
+          selectedImageCount: current.topicGroups?.some(
+            (group) =>
+              group.batchIndex === input.batchIndex &&
+              !group.selectedGenerationNo,
+          )
+            ? (current.selectedImageCount ?? 0) + 1
+            : current.selectedImageCount,
+          topicGroups: current.topicGroups?.map((group) =>
+            group.batchIndex === input.batchIndex
+              ? {
+                  ...group,
+                  selectedGenerationNo: input.generationNo,
+                }
+              : group,
+          ),
+        }
+      })
+
+      try {
+        const data = await apiFetch<{ batch: GenerationBatchPayload }>(
+          `/api/generation-batches/${previousBatch.batchNo}/selected-variants`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(input),
+          },
+        )
+        setBatch(data.batch)
+        return data.batch
+      } catch (error) {
+        setBatch(previousBatch)
+        throw error
+      }
+    },
+    [batch],
+  )
+
+  const exportZipWithMode = useCallback(async (mode: GenerationBatchExportMode) => {
     if (!batch?.batchNo || completedItems.length <= 0) return null
 
     setExporting(true)
@@ -372,6 +515,7 @@ export function useBatchGeneration({
         `/api/generation-batches/${batch.batchNo}/exports`,
         {
           method: "POST",
+          body: JSON.stringify({ mode }),
         },
       )
 
@@ -406,6 +550,14 @@ export function useBatchGeneration({
     }
   }, [batch?.batchNo, completedItems.length, loadBatch])
 
+  const exportZip = useCallback(async () => {
+    return exportZipWithMode("selected")
+  }, [exportZipWithMode])
+
+  const exportAllSuccessZip = useCallback(async () => {
+    return exportZipWithMode("all_success")
+  }, [exportZipWithMode])
+
   useEffect(() => {
     setWorkbenchSessionId(getWorkbenchSessionId())
   }, [])
@@ -413,6 +565,7 @@ export function useBatchGeneration({
   useEffect(() => {
     if (!userId) {
       setActiveBatchNo(null)
+      displayedBatchNoRef.current = null
       setBatch(null)
       return
     }
@@ -512,5 +665,7 @@ export function useBatchGeneration({
     downloadAllCompleted,
     retryFailedItems,
     exportZip,
+    exportAllSuccessZip,
+    selectBatchTopicVariant,
   }
 }

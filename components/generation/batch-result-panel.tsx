@@ -7,23 +7,47 @@ import { Download, ListFilter, RotateCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { BatchGenerationCard } from "@/components/generation/batch-generation-card"
+import { BatchTopicVariantCard } from "@/components/generation/batch-topic-variant-card"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import {
   getCompletedGenerationBatchItems,
   getGenerationBatchProgress,
 } from "@/lib/generation-batch-progress"
-import type { GenerationBatchItemPayload, GenerationBatchPayload } from "@/types/generator"
+import type {
+  GenerationBatchItemPayload,
+  GenerationBatchPayload,
+  GenerationBatchRetryMode,
+  GenerationBatchTopicGroupPayload,
+} from "@/types/generator"
 
-type BatchFilter = "all" | "success" | "failed"
+type BatchFilter = "all" | "available" | "unavailable" | "failed"
 
 function filterItems(items: GenerationBatchItemPayload[], filter: BatchFilter) {
-  if (filter === "success") {
+  if (filter === "available") {
     return items.filter((item) => item.status === "success")
   }
-  if (filter === "failed") {
+  if (filter === "unavailable" || filter === "failed") {
     return items.filter((item) => item.status === "failed")
   }
   return items
+}
+
+function filterGroups(
+  groups: GenerationBatchTopicGroupPayload[],
+  filter: BatchFilter,
+) {
+  if (filter === "available") {
+    return groups.filter((group) => group.successCount > 0)
+  }
+  if (filter === "unavailable") {
+    return groups.filter(
+      (group) => group.items.length > 0 && group.failedCount === group.items.length,
+    )
+  }
+  if (filter === "failed") {
+    return groups.filter((group) => group.failedCount > 0)
+  }
+  return groups
 }
 
 export function BatchResultPanel({
@@ -35,6 +59,9 @@ export function BatchResultPanel({
   onDownloadAll,
   onRetryFailed,
   onExportZip,
+  onExportAllSuccessZip,
+  onSelectTopicVariant,
+  onQualityFeedback,
 }: {
   batch: GenerationBatchPayload
   watermarkVersion?: number | null
@@ -42,8 +69,14 @@ export function BatchResultPanel({
   retrying?: boolean
   exporting?: boolean
   onDownloadAll: () => void
-  onRetryFailed?: () => void | Promise<unknown>
+  onRetryFailed?: (mode?: GenerationBatchRetryMode) => void | Promise<unknown>
   onExportZip?: () => void | Promise<unknown>
+  onExportAllSuccessZip?: () => void | Promise<unknown>
+  onSelectTopicVariant?: (input: {
+    batchIndex: number
+    generationNo: string
+  }) => void | Promise<unknown>
+  onQualityFeedback?: (generationNo: string) => void
 }) {
   const [filter, setFilter] = useState<BatchFilter>("all")
   const [showDownloadList, setShowDownloadList] = useState(false)
@@ -51,13 +84,39 @@ export function BatchResultPanel({
     () => getCompletedGenerationBatchItems(batch),
     [batch],
   )
+  const topicGroups = batch.topicGroups ?? []
+  const hasTopicGroups = topicGroups.length > 0
+  const visibleGroups = filterGroups(topicGroups, filter)
   const visibleItems = filterItems(batch.items, filter)
   const progress = useMemo(() => getGenerationBatchProgress(batch), [batch])
   const retryDisabled = retrying || progress.failedCount <= 0 || !onRetryFailed
+  const availableTopicCount =
+    batch.availableTopicCount ??
+    topicGroups.filter((group) => group.successCount > 0).length
+  const unavailableTopicCount =
+    batch.unavailableTopicCount ??
+    topicGroups.filter(
+      (group) => group.items.length > 0 && group.failedCount === group.items.length,
+    ).length
+  const topicCount = batch.topicCount ?? (topicGroups.length || batch.totalCount)
+  const variantCount = batch.variantCount ?? topicGroups[0]?.variantCount ?? 1
+  const selectedDownloadCount =
+    topicGroups.filter((group) => group.successCount > 0).length || completedItems.length
+  const selectedTopicCount = batch.selectedImageCount ?? selectedDownloadCount
 
   async function handleDownloadAll() {
     if (onExportZip) {
       await runOptionalAction(onExportZip)
+      return
+    }
+
+    onDownloadAll()
+    setShowDownloadList(true)
+  }
+
+  async function handleDownloadAllSuccess() {
+    if (onExportAllSuccessZip) {
+      await runOptionalAction(onExportAllSuccessZip)
       return
     }
 
@@ -90,6 +149,15 @@ export function BatchResultPanel({
               <span>生成中 {progress.processingCount}</span>
               <span>已完成 {progress.successCount}</span>
               <span>失败 {progress.failedCount}</span>
+              {hasTopicGroups ? (
+                <>
+                  <span>主题 {topicCount} 个</span>
+                  <span>每主题 {variantCount}x</span>
+                  <span>候选图 {progress.totalCount} 张</span>
+                  <span>可用主题 {availableTopicCount}/{topicCount}</span>
+                  <span>已选主题 {selectedTopicCount}</span>
+                </>
+              ) : null}
               <span>机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"}</span>
               <span>预计消耗 {batch.totalCostCredits} credits</span>
               <span>已退回 {batch.refundedCredits} credits</span>
@@ -100,7 +168,7 @@ export function BatchResultPanel({
             <Button
               size="sm"
               onClick={() => void handleDownloadAll()}
-              disabled={!completedItems.length || downloading || exporting}
+              disabled={!selectedDownloadCount || downloading || exporting}
             >
               <Download className="h-4 w-4" />
               {exporting
@@ -108,18 +176,60 @@ export function BatchResultPanel({
                 : downloading
                   ? "正在下载"
                   : onExportZip
-                    ? "下载全部 ZIP"
+                    ? "下载已选图 ZIP"
                     : "下载全部完成项"}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void runOptionalAction(onRetryFailed)}
-              disabled={retryDisabled}
-            >
-              <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-              {retrying ? "提交重试中" : "重试失败项"}
-            </Button>
+            {hasTopicGroups ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleDownloadAllSuccess()}
+                disabled={!completedItems.length || downloading || exporting}
+              >
+                <Download className="h-4 w-4" />
+                下载全部候选 ZIP
+              </Button>
+            ) : null}
+            {hasTopicGroups ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void runOptionalAction(() =>
+                      onRetryFailed?.("retry_unavailable_topics"),
+                    )
+                  }
+                  disabled={retrying || unavailableTopicCount <= 0 || !onRetryFailed}
+                >
+                  <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                  {retrying ? "提交重试中" : "重试无可用主题"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void runOptionalAction(() =>
+                      onRetryFailed?.("retry_failed_variants"),
+                    )
+                  }
+                  disabled={retryDisabled}
+                >
+                  <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                  {retrying ? "提交重试中" : "补齐失败候选"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void runOptionalAction(onRetryFailed)}
+                disabled={retryDisabled}
+              >
+                <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                {retrying ? "提交重试中" : "重试失败项"}
+              </Button>
+            )}
             <Button variant="outline" size="sm" asChild>
               <Link href="/dashboard/history">查看历史</Link>
             </Button>
@@ -128,9 +238,24 @@ export function BatchResultPanel({
 
         {progress.failedCount > 0 || completedItems.length > 0 ? (
           <div className="mt-3 text-xs text-muted-foreground">
-            {onExportZip ? "将打包下载" : "将下载"} {completedItems.length} 张完成图片
-            {progress.failedCount > 0 ? `，失败 ${progress.failedCount} 张不会下载` : ""}
-            。
+            {hasTopicGroups ? (
+              <>
+                下载已选图 ZIP 将包含 {selectedDownloadCount} 个可用主题各 1 张；下载全部候选 ZIP 将包含{" "}
+                {completedItems.length} 张成功候选图
+                {progress.failedCount > 0
+                  ? `，失败 ${progress.failedCount} 张不会下载`
+                  : ""}
+                。
+              </>
+            ) : (
+              <>
+                {onExportZip ? "将打包下载" : "将下载"} {completedItems.length} 张完成图片
+                {progress.failedCount > 0
+                  ? `，失败 ${progress.failedCount} 张不会下载`
+                  : ""}
+                。
+              </>
+            )}
           </div>
         ) : null}
 
@@ -197,7 +322,7 @@ export function BatchResultPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["all", "success", "failed"] as const).map((item) => (
+        {(["all", "available", "unavailable", "failed"] as const).map((item) => (
           <Button
             key={item}
             type="button"
@@ -205,12 +330,37 @@ export function BatchResultPanel({
             size="sm"
             onClick={() => setFilter(item)}
           >
-            {item === "all" ? "全部" : item === "success" ? "已完成" : "失败"}
+            {item === "all"
+              ? "全部"
+              : item === "available"
+                ? "可用主题"
+                : item === "unavailable"
+                  ? "无可用主题"
+                  : "有失败候选"}
           </Button>
         ))}
       </div>
 
-      {visibleItems.length > 0 ? (
+      {hasTopicGroups ? (
+        visibleGroups.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {visibleGroups.map((group) => (
+              <BatchTopicVariantCard
+                key={group.id}
+                group={group}
+                watermarkVersion={watermarkVersion}
+                retrying={retrying}
+                onSelect={onSelectTopicVariant}
+                onQualityFeedback={onQualityFeedback}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border bg-card/50 px-6 py-10 text-center text-sm text-muted-foreground">
+            当前筛选下没有主题
+          </div>
+        )
+      ) : visibleItems.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((item) => (
             <BatchGenerationCard
@@ -219,6 +369,7 @@ export function BatchResultPanel({
               watermarkVersion={watermarkVersion}
               retrying={retrying}
               onRetryFailed={onRetryFailed}
+              onQualityFeedback={onQualityFeedback}
             />
           ))}
         </div>

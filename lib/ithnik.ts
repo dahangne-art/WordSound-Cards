@@ -382,68 +382,203 @@ async function createIthnikGeminiImageCompletionOnce(
 }
 
 export function extractAssistantText(data: unknown): string | null {
-  if (!data || typeof data !== "object") return null
+  return extractAssistantTexts(data)[0] ?? null
+}
+
+function extractAssistantTexts(data: unknown): string[] {
+  if (!data || typeof data !== "object") return []
+
+  const texts: string[] = []
+
+  const choices = readRecord(data, "choices")
+  if (Array.isArray(choices)) {
+    for (const choice of choices) {
+      const content =
+        choice && typeof choice === "object"
+          ? (choice as Record<string, unknown>).message &&
+            typeof (choice as Record<string, unknown>).message === "object"
+            ? ((choice as Record<string, unknown>).message as Record<string, unknown>)
+                .content
+            : null
+          : null
+      const text = normalizeTextContent(content)
+      if (text) texts.push(text)
+    }
+  }
 
   const openAiContent = readRecord(data, "choices", 0, "message", "content")
   const openAiText = normalizeTextContent(openAiContent)
-  if (openAiText) return openAiText
+  if (openAiText && !texts.includes(openAiText)) texts.push(openAiText)
 
-  const geminiContent = readRecord(data, "candidates", 0, "content", "parts")
-  if (Array.isArray(geminiContent)) {
-    const text = geminiContent
-      .map((part) =>
-        part && typeof part === "object" && typeof part.text === "string"
-          ? part.text
-          : "",
-      )
-      .filter(Boolean)
-      .join("\n")
-      .trim()
+  const candidates = readRecord(data, "candidates")
+  if (Array.isArray(candidates)) {
+    for (const candidate of candidates) {
+      const parts =
+        candidate && typeof candidate === "object"
+          ? readRecord(candidate, "content", "parts")
+          : null
+      if (!Array.isArray(parts)) continue
 
-    if (text) return text
+      const text = parts
+        .map((part) =>
+          part && typeof part === "object" && typeof part.text === "string"
+            ? part.text
+            : "",
+        )
+        .filter(Boolean)
+        .join("\n")
+        .trim()
+
+      if (text) texts.push(text)
+    }
   }
 
-  return null
+  return texts
+}
+
+export function extractImageUrls(data: unknown): string[] {
+  const images: string[] = []
+  const seen = new Set<string>()
+
+  function add(value: unknown) {
+    if (typeof value !== "string") return
+    const normalized = value.trim()
+    if (!normalized || seen.has(normalized)) return
+    seen.add(normalized)
+    images.push(normalized)
+  }
+
+  function addBase64(value: unknown, mediaType = "image/png") {
+    if (typeof value !== "string" || !value.trim()) return
+    add(`data:${mediaType};base64,${value.trim()}`)
+  }
+
+  function addImageRecord(value: unknown) {
+    if (!value || typeof value !== "object") return
+    const record = value as Record<string, unknown>
+    add(record.url)
+    addBase64(record.b64_json, asImageMediaType(record.mediaType) ?? "image/png")
+    addBase64(record.b64Json, asImageMediaType(record.mediaType) ?? "image/png")
+  }
+
+  for (const collection of [
+    readRecord(data, "data"),
+    readRecord(data, "images"),
+  ]) {
+    if (Array.isArray(collection)) {
+      for (const item of collection) addImageRecord(item)
+    }
+  }
+
+  const choices = readRecord(data, "choices")
+  if (Array.isArray(choices)) {
+    for (const choice of choices) {
+      const messageImages =
+        choice && typeof choice === "object"
+          ? readRecord(choice, "message", "images")
+          : null
+      if (Array.isArray(messageImages)) {
+        for (const item of messageImages) addImageRecord(item)
+      }
+    }
+  }
+
+  for (const image of readGeminiInlineImages(data)) {
+    addBase64(image.base64, image.mediaType)
+  }
+
+  for (const file of readImageFiles(data)) {
+    addBase64(file.base64, file.mediaType)
+  }
+
+  for (const text of extractAssistantTexts(data)) {
+    const markdownMatches = text.matchAll(/!\[[^\]]*]\((https?:\/\/[^)\s]+)\)/g)
+    for (const match of markdownMatches) {
+      add(match[1])
+    }
+
+    const urlMatches = text.matchAll(/https?:\/\/\S+/g)
+    for (const match of urlMatches) {
+      add(match[0]?.replace(/[),.;]+$/, ""))
+    }
+  }
+
+  return images
 }
 
 export function extractImageUrl(data: unknown): string | null {
-  const directUrl = readStringAtPaths(data, [
-    ["data", 0, "url"],
-    ["images", 0, "url"],
-    ["choices", 0, "message", "images", 0, "url"],
-  ])
-  if (directUrl) return directUrl
+  return extractImageUrls(data)[0] ?? null
+}
 
-  const base64Payload = readStringAtPaths(data, [
-    ["data", 0, "b64_json"],
-    ["choices", 0, "message", "images", 0, "b64_json"],
-  ])
-  if (base64Payload) {
-    return `data:image/png;base64,${base64Payload}`
+function asImageMediaType(value: unknown) {
+  if (typeof value !== "string") return null
+  const normalized = value.trim().toLowerCase()
+  return normalized.startsWith("image/") ? normalized : null
+}
+
+function readImageFiles(input: unknown) {
+  const files = readRecord(input, "files")
+  if (!Array.isArray(files)) return []
+
+  return files
+    .map((file) => {
+      if (!file || typeof file !== "object") return null
+
+      const imageFile = file as {
+        mediaType?: string
+        base64?: string
+      }
+      if (
+        typeof imageFile.mediaType !== "string" ||
+        !imageFile.mediaType.startsWith("image/") ||
+        typeof imageFile.base64 !== "string" ||
+        !imageFile.base64
+      ) {
+        return null
+      }
+
+      return {
+        mediaType: imageFile.mediaType,
+        base64: imageFile.base64,
+      }
+    })
+    .filter((file): file is { mediaType: string; base64: string } =>
+      Boolean(file),
+    )
+}
+
+function readGeminiInlineImages(input: unknown) {
+  const candidates = readRecord(input, "candidates")
+  if (!Array.isArray(candidates)) return []
+
+  const images: Array<{ mediaType: string; base64: string }> = []
+  for (const candidate of candidates) {
+    const parts =
+      candidate && typeof candidate === "object"
+        ? readRecord(candidate, "content", "parts")
+        : null
+    if (!Array.isArray(parts)) continue
+
+    for (const part of parts) {
+      if (
+        !part ||
+        typeof part !== "object" ||
+        !part.inlineData ||
+        typeof part.inlineData !== "object" ||
+        typeof part.inlineData.data !== "string" ||
+        !part.inlineData.data
+      ) {
+        continue
+      }
+
+      images.push({
+        mediaType: part.inlineData.mimeType ?? "image/png",
+        base64: part.inlineData.data,
+      })
+    }
   }
 
-  const geminiInlineImage = readGeminiInlineImage(data)
-  if (geminiInlineImage) {
-    return `data:${geminiInlineImage.mediaType};base64,${geminiInlineImage.base64}`
-  }
-
-  const file = readImageFile(data)
-  if (file) {
-    return `data:${file.mediaType};base64,${file.base64}`
-  }
-
-  const text = extractAssistantText(data)
-  if (!text) return null
-
-  const markdownMatch = text.match(/!\[[^\]]*]\((https?:\/\/[^)\s]+)\)/)
-  if (markdownMatch?.[1]) return markdownMatch[1]
-
-  const urlMatch = text.match(/https?:\/\/\S+/)
-  if (urlMatch?.[0]) {
-    return urlMatch[0].replace(/[),.;]+$/, "")
-  }
-
-  return null
+  return images
 }
 
 export function extractJsonObject(text: string): unknown | null {
@@ -626,59 +761,11 @@ function readStringAtPaths(
 }
 
 function readImageFile(input: unknown) {
-  const files = readRecord(input, "files")
-  if (!Array.isArray(files)) return null
-
-  const file = files.find(
-    (item) =>
-      item &&
-      typeof item === "object" &&
-      typeof item.mediaType === "string" &&
-      item.mediaType.startsWith("image/") &&
-      typeof item.base64 === "string",
-  )
-
-  if (!file || typeof file !== "object") return null
-
-  const imageFile = file as {
-    mediaType?: string
-    base64?: string
-  }
-
-  return {
-    mediaType: imageFile.mediaType ?? "image/png",
-    base64: imageFile.base64 ?? "",
-  }
+  return readImageFiles(input)[0] ?? null
 }
 
 function readGeminiInlineImage(input: unknown) {
-  const parts = readRecord(input, "candidates", 0, "content", "parts")
-  if (!Array.isArray(parts)) return null
-
-  const imagePart = parts.find(
-    (item) =>
-      item &&
-      typeof item === "object" &&
-      item.inlineData &&
-      typeof item.inlineData === "object" &&
-      typeof item.inlineData.data === "string",
-  ) as
-    | {
-        inlineData?: {
-          mimeType?: string
-          data?: string
-        }
-      }
-    | undefined
-
-  if (!imagePart?.inlineData?.data) {
-    return null
-  }
-
-  return {
-    mediaType: imagePart.inlineData.mimeType ?? "image/png",
-    base64: imagePart.inlineData.data,
-  }
+  return readGeminiInlineImages(input)[0] ?? null
 }
 
 function readRecord(

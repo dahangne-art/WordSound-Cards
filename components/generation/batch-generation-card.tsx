@@ -44,11 +44,13 @@ export function BatchGenerationCard({
   watermarkVersion,
   retrying,
   onRetryFailed,
+  onQualityFeedback,
 }: {
   item: GenerationBatchItemPayload
   watermarkVersion?: number | null
   retrying?: boolean
   onRetryFailed?: () => void | Promise<unknown>
+  onQualityFeedback?: (generationNo: string) => void
 }) {
   const status = getStatusMeta(item.status)
   const StatusIcon = status.icon
@@ -72,6 +74,12 @@ export function BatchGenerationCard({
           watermarkEnabled: item.watermarkEnabled,
         })
       : null
+  const qualityFeedbackLabel =
+    item.qualityStatus === "followup_pending"
+      ? "已记录"
+      : item.qualityStatus === "reported"
+        ? "已反馈"
+        : null
 
   async function handleRetry() {
     if (retrying) return
@@ -160,6 +168,20 @@ export function BatchGenerationCard({
                 <Download className="h-4 w-4" />
                 下载
               </a>
+            </Button>
+          ) : null}
+          {item.status === "success" && item.generationNo && !qualityFeedbackLabel ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              onClick={() => onQualityFeedback?.(item.generationNo)}
+            >
+              图片有误
+            </Button>
+          ) : qualityFeedbackLabel ? (
+            <Button variant="outline" size="sm" className="flex-1" disabled>
+              {qualityFeedbackLabel}
             </Button>
           ) : null}
           {item.status === "failed" ? (

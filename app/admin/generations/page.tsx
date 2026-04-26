@@ -25,6 +25,11 @@ type AdminGeneration = {
   generationNo: string
   userId: string
   email?: string
+  batchIndex?: number | null
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number
+  variantTotalCostCredits?: number | null
   topic: string
   style: string
   provider?: string
@@ -108,6 +113,8 @@ export default function AdminGenerationsPage() {
   const [view, setView] = useState<AdminView>("records")
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState("")
+  const [generationNo, setGenerationNo] = useState("")
+  const [groupNo, setGroupNo] = useState("")
   const [batchNo, setBatchNo] = useState("")
   const [generations, setGenerations] = useState<AdminGeneration[]>([])
   const [batches, setBatches] = useState<AdminBatch[]>([])
@@ -125,6 +132,8 @@ export default function AdminGenerationsPage() {
       const params = new URLSearchParams()
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
+      if (generationNo.trim()) params.set("generationNo", generationNo.trim())
+      if (groupNo.trim()) params.set("groupNo", groupNo.trim())
       const data = await apiFetch<{ generations: AdminGeneration[] }>(
         `/api/admin/generations${params.toString() ? `?${params.toString()}` : ""}`,
       )
@@ -239,6 +248,20 @@ export default function AdminGenerationsPage() {
           onChange={(e) => setStatus(e.target.value)}
           placeholder="状态，如 success"
         />
+        {view === "records" ? (
+          <>
+            <Input
+              value={generationNo}
+              onChange={(e) => setGenerationNo(e.target.value)}
+              placeholder="生成编号"
+            />
+            <Input
+              value={groupNo}
+              onChange={(e) => setGroupNo(e.target.value)}
+              placeholder="多候选组号"
+            />
+          </>
+        ) : null}
         {view === "batches" ? (
           <Input
             value={batchNo}
@@ -276,6 +299,7 @@ export default function AdminGenerationsPage() {
                 <TableHead>预览</TableHead>
                 <TableHead>用户</TableHead>
                 <TableHead>主题</TableHead>
+                <TableHead>候选组</TableHead>
                 <TableHead>风格</TableHead>
                 <TableHead>线路</TableHead>
                 <TableHead>状态</TableHead>
@@ -307,6 +331,23 @@ export default function AdminGenerationsPage() {
                       {record.errorMessage || "-"}
                     </div>
                   </TableCell>
+                  <TableCell>
+                    <div className="text-xs">
+                      {record.variantGroupNo || "-"}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {record.variantCount && record.variantCount > 1
+                        ? `主题 ${record.batchIndex ?? "-"} · 候选 ${
+                            record.variantIndex ?? "-"
+                          } / ${record.variantCount} · 组总 ${
+                            record.variantTotalCostCredits ?? "-"
+                          } credits`
+                        : "1x 单张"}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      单张 {formatGenerationCharge(record.cost, record.status)}
+                    </div>
+                  </TableCell>
                   <TableCell>{record.style}</TableCell>
                   <TableCell>
                     <div className="text-xs">
@@ -332,51 +373,76 @@ export default function AdminGenerationsPage() {
                 <TableHead>批次</TableHead>
                 <TableHead>用户</TableHead>
                 <TableHead>状态</TableHead>
-                <TableHead className="text-right">总数</TableHead>
-                <TableHead className="text-right">成功</TableHead>
-                <TableHead className="text-right">失败</TableHead>
+                <TableHead className="text-right">规模</TableHead>
+                <TableHead className="text-right">可用 / 成功</TableHead>
+                <TableHead className="text-right">失败 / 处理中</TableHead>
                 <TableHead>导出</TableHead>
                 <TableHead>时间</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {batches.map((batch) => (
-                <TableRow key={batch.id}>
-                  <TableCell>
-                    <div className="font-medium">{batch.batchNo}</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {batch.title} · {getImageProviderLabel(batch.provider)}
-                    </div>
-                  </TableCell>
-                  <TableCell>{batch.email || batch.userId}</TableCell>
-                  <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {batch.totalCount}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {batch.successCount}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {batch.failedCount}
-                  </TableCell>
-                  <TableCell>
-                    {batch.latestExport
-                      ? `${batch.latestExport.status} · ${batch.latestExport.itemCount}`
-                      : "-"}
-                  </TableCell>
-                  <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void openBatchDetail(batch.batchNo)}
-                    >
-                      详情
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {batches.map((batch) => {
+                const topicCount =
+                  batch.topicCount ?? batch.topicGroups?.length ?? batch.totalCount
+                const variantCount =
+                  batch.variantCount ?? batch.topicGroups?.[0]?.variantCount ?? 1
+                const totalVariantCount =
+                  batch.totalVariantCount ?? batch.totalCount
+                const availableTopicCount =
+                  batch.availableTopicCount ??
+                  batch.topicGroups?.filter((group) => group.successCount > 0).length ??
+                  batch.successCount
+                const activeCount = batch.queuedCount + batch.processingCount
+
+                return (
+                  <TableRow key={batch.id}>
+                    <TableCell>
+                      <div className="font-medium">{batch.batchNo}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {batch.title} · {getImageProviderLabel(batch.provider)}
+                      </div>
+                    </TableCell>
+                    <TableCell>{batch.email || batch.userId}</TableCell>
+                    <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <div>{topicCount} 主题</div>
+                      <div className="text-xs text-muted-foreground">
+                        每主题 {variantCount}x · 共 {totalVariantCount} 张
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <div>{availableTopicCount}/{topicCount} 主题</div>
+                      <div className="text-xs text-muted-foreground">
+                        成功 {batch.successCount} 张
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <div>失败 {batch.failedCount} 张</div>
+                      <div className="text-xs text-muted-foreground">
+                        处理中 {activeCount} 张
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {batch.latestExport
+                        ? `${batch.latestExport.mode ?? "selected"} · ${
+                            batch.latestExport.status
+                          } · ${batch.latestExport.itemCount}`
+                        : "-"}
+                    </TableCell>
+                    <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openBatchDetail(batch.batchNo)}
+                      >
+                        详情
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </div>
@@ -389,7 +455,7 @@ export default function AdminGenerationsPage() {
           </DialogHeader>
           {selectedBatch ? (
             <div className="space-y-4">
-              <div className="grid gap-3 text-sm md:grid-cols-4">
+              <div className="grid gap-3 text-sm md:grid-cols-6">
                 <div>
                   <div className="text-xs text-muted-foreground">批次号</div>
                   <div className="font-medium">{selectedBatch.batchNo}</div>
@@ -413,13 +479,30 @@ export default function AdminGenerationsPage() {
                     {selectedBatch.totalCount}
                   </div>
                 </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">规模</div>
+                  <div className="font-medium">
+                    {selectedBatch.topicCount ?? selectedBatch.topicGroups?.length ?? selectedBatch.totalCount} 主题 · 每主题{" "}
+                    {selectedBatch.variantCount ?? selectedBatch.topicGroups?.[0]?.variantCount ?? 1}x
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">可用主题</div>
+                  <div className="font-medium">
+                    {selectedBatch.availableTopicCount ??
+                      selectedBatch.topicGroups?.filter((group) => group.successCount > 0).length ??
+                      selectedBatch.successCount}
+                    /
+                    {selectedBatch.topicCount ?? selectedBatch.topicGroups?.length ?? selectedBatch.totalCount}
+                  </div>
+                </div>
               </div>
 
               <div className="overflow-hidden rounded-xl border border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>序号</TableHead>
+                      <TableHead>主题 / 候选</TableHead>
                       <TableHead>预览</TableHead>
                       <TableHead>主题</TableHead>
                       <TableHead>风格</TableHead>
@@ -432,7 +515,12 @@ export default function AdminGenerationsPage() {
                     {selectedBatch.items.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="tabular-nums">
-                          {String(item.batchIndex).padStart(2, "0")}
+                          <div>{String(item.batchIndex).padStart(2, "0")}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {item.variantCount && item.variantCount > 1
+                              ? `${item.variantIndex ?? "-"} / ${item.variantCount}`
+                              : "1x"}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <div className="relative h-12 w-16 overflow-hidden rounded-md border border-border bg-secondary">
@@ -450,6 +538,11 @@ export default function AdminGenerationsPage() {
                         </TableCell>
                         <TableCell className="max-w-xs break-words">
                           {item.topic}
+                          {item.variantGroupNo ? (
+                            <div className="mt-0.5 break-all text-xs text-muted-foreground">
+                              {item.variantGroupNo}
+                            </div>
+                          ) : null}
                         </TableCell>
                         <TableCell>{item.style}</TableCell>
                         <TableCell>

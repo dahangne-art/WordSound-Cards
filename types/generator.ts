@@ -21,6 +21,31 @@ export type ImageGenerationUpstream =
   | "ithnik_openai"
   | "justicewonderful"
 export type GenerationStatus = "queued" | "processing" | "success" | "failed"
+export type GenerationVariantGroupStatus =
+  | "queued"
+  | "processing"
+  | "partial_success"
+  | "success"
+  | "failed"
+export type GenerationBillingMode = "normal" | "quality_compensation"
+export type GenerationQualityStatus =
+  | "normal"
+  | "reported"
+  | "replaced"
+  | "followup_pending"
+export type GenerationFeedbackCaseStatus =
+  | "auto_regenerating"
+  | "waiting_generation"
+  | "needs_followup"
+  | "resolved"
+  | "closed"
+export type GenerationFeedbackProblemType =
+  | "label_error"
+  | "spelling_error"
+  | "translation_error"
+  | "scene_mismatch"
+  | "layout_issue"
+  | "other"
 export type GenerationBatchStatus =
   | "queued"
   | "processing"
@@ -33,6 +58,12 @@ export type GenerationBatchExportStatus =
   | "success"
   | "failed"
   | "expired"
+export type GenerationBatchExportMode = "selected" | "all_success"
+export type GenerationBatchRetryMode =
+  | "retry_failed_variants"
+  | "retry_unavailable_topics"
+  | "failed_variants"
+  | "unavailable_topics"
 
 export function isImageProvider(value: unknown): value is ImageProvider {
   return value === "gemini" || value === "openai"
@@ -70,6 +101,8 @@ export interface GenerateImageAttempt {
   error?: string | null
   durationMs?: number
   endpoint?: string
+  requestedCount?: number
+  returnedCount?: number
 }
 
 export interface GenerateImageResponse {
@@ -85,6 +118,27 @@ export interface GenerateImageResponse {
   attempts?: GenerateImageAttempt[]
 }
 
+export interface GeneratedImageItem {
+  imageUrl: string
+  upstreamImageIndex: number
+  revisedPrompt?: string | null
+}
+
+export interface GenerateImagesResponse {
+  images: GeneratedImageItem[]
+  requestId?: string | null
+  provider: ImageProvider
+  model: string
+  prompt?: string
+  aspectRatio?: ImageAspectRatio
+  requestedSize?: string | null
+  requestedCount: number
+  returnedCount: number
+  warning?: string | null
+  upstream?: ImageGenerationUpstream
+  attempts?: GenerateImageAttempt[]
+}
+
 export interface GenerationBatchCreateItem {
   topic: string
   style?: CardStyle
@@ -92,11 +146,53 @@ export interface GenerationBatchCreateItem {
   aspectRatio?: ImageAspectRatio
 }
 
+export interface GenerationVariantItemPayload {
+  id: string
+  generationNo: string
+  variantGroupNo?: string | null
+  variantIndex: number
+  variantCount: number
+  topic: string
+  style: CardStyle | string
+  provider?: StoredImageProvider
+  imageUrl: string | null
+  cost: number
+  status: GenerationStatus
+  watermarkEnabled: boolean
+  qualityStatus?: GenerationQualityStatus | string
+  billingMode?: GenerationBillingMode | string
+  regenerationIndex?: number
+  errorMessage?: string | null
+  downloadFileName?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GenerationVariantGroupPayload {
+  id: string
+  variantGroupNo: string
+  topic: string
+  style: CardStyle | string
+  provider?: StoredImageProvider
+  status: GenerationVariantGroupStatus
+  variantCount: number
+  successCount: number
+  failedCount: number
+  processingCount: number
+  queuedCount: number
+  totalCostCredits: number
+  refundedCredits: number
+  createdAt: string
+  updatedAt: string
+  items: GenerationVariantItemPayload[]
+}
+
 export interface GenerationBatchExportPayload {
   id: string
   exportNo: string
   batchNo?: string
   status: GenerationBatchExportStatus
+  mode?: GenerationBatchExportMode | string
   fileUrl?: string | null
   fileSize?: number | null
   itemCount: number
@@ -111,6 +207,10 @@ export interface GenerationBatchItemPayload {
   id: string
   generationNo: string
   batchIndex: number
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number | null
+  variantTotalCostCredits?: number | null
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -121,10 +221,84 @@ export interface GenerationBatchItemPayload {
   cost: number
   status: GenerationStatus
   watermarkEnabled: boolean
+  qualityStatus?: GenerationQualityStatus | string
+  billingMode?: GenerationBillingMode | string
+  regenerationIndex?: number
   errorMessage?: string | null
   downloadFileName?: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface GenerationBatchTopicGroupPayload {
+  id: string
+  batchIndex: number
+  topic: string
+  style: CardStyle | string
+  provider?: StoredImageProvider
+  status: GenerationVariantGroupStatus
+  variantGroupNo: string
+  variantCount: number
+  selectedGenerationNo?: string | null
+  successCount: number
+  failedCount: number
+  processingCount: number
+  queuedCount: number
+  totalCostCredits: number
+  refundedCredits: number
+  items: GenerationVariantItemPayload[]
+}
+
+export interface GenerationFeedbackCasePayload {
+  id: string
+  caseNo: string
+  rootGenerationId: string
+  latestGenerationId?: string | null
+  topic: string
+  normalizedTopic: string
+  sceneKey: string
+  promptHash?: string | null
+  style: string
+  provider: StoredImageProvider | string
+  aspectRatio: string
+  status: GenerationFeedbackCaseStatus | string
+  autoRegenerationAttemptCount: number
+  autoRegenerationSuccessCount: number
+  maxAutoRegenerations: number
+  refundedCredits: number
+  refundedAt?: string | null
+  contactEmail?: string | null
+  contactPhone?: string | null
+  notifyChannel?: string | null
+  notifyStatus?: string | null
+  followupNote?: string | null
+  createdAt: string
+  updatedAt: string
+  lastReportedAt?: string | null
+  resolvedAt?: string | null
+  closedAt?: string | null
+}
+
+export interface GenerationFeedbackEventPayload {
+  id: string
+  eventNo: string
+  caseNo?: string
+  caseId: string
+  reportedGenerationId: string
+  createdGenerationId?: string | null
+  eventType: string
+  feedbackRound: number
+  problemType?: GenerationFeedbackProblemType | string | null
+  problemNote?: string | null
+  imageUrlSnapshot?: string | null
+  topicSnapshot: string
+  promptSnapshot?: string | null
+  generateResultSummary?: Record<string, unknown> | null
+  provider?: StoredImageProvider | string | null
+  model?: string | null
+  upstream?: ImageGenerationUpstream | string | null
+  requestId?: string | null
+  createdAt: string
 }
 
 export interface GenerationBatchPayload {
@@ -135,6 +309,12 @@ export interface GenerationBatchPayload {
   provider?: StoredImageProvider
   watermarkEnabled: boolean
   status: GenerationBatchStatus
+  topicCount?: number
+  variantCount?: number
+  totalVariantCount?: number
+  availableTopicCount?: number
+  unavailableTopicCount?: number
+  selectedImageCount?: number
   totalCount: number
   queuedCount: number
   processingCount: number
@@ -148,4 +328,5 @@ export interface GenerationBatchPayload {
   completedAt?: string | null
   latestExport?: GenerationBatchExportPayload | null
   items: GenerationBatchItemPayload[]
+  topicGroups?: GenerationBatchTopicGroupPayload[]
 }

@@ -1,7 +1,7 @@
 import {
   IthnikError,
   createIthnikImageCompletion,
-  extractImageUrl,
+  extractImageUrls,
   getIthnikImageModel,
   getIthnikImageTimeoutMs,
 } from "@/lib/ithnik"
@@ -17,6 +17,7 @@ import type {
   ExpandedScene,
   GenerateImageAttempt,
   GenerateImageResponse,
+  GenerateImagesResponse,
   ImageAspectRatio,
   ImageGenerationUpstream,
   ImageProvider,
@@ -36,10 +37,11 @@ const WEBP_SIGNATURE = "WEBP"
 type ImagePipelineInput = {
   prompt: string
   aspectRatio: ImageAspectRatio
+  count?: number
 }
 
 type ImagePipelineResult = {
-  imageUrl: string
+  imageUrls: string[]
   requestId: string | null
   model: string
   contentType?: string | null
@@ -51,8 +53,13 @@ type ImagePipelineCandidate = {
   upstream: ImageGenerationUpstream
   model: string
   endpoint?: string
+  supportsMultiImageCount?: boolean
   run: (input: ImagePipelineInput) => Promise<ImagePipelineResult>
 }
+
+type ImageMultiNMode = "off" | "probe" | "force"
+
+const MULTI_N_DISABLED_UPSTREAMS = new Set<ImageGenerationUpstream>()
 
 export class ImageGenerationError extends Error {
   status: number
@@ -137,6 +144,65 @@ function parseTimeoutMs(value: string | null | undefined, fallback: number) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
+function normalizeImageCount(value: unknown) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return 1
+  return Math.max(1, Math.min(4, Math.trunc(parsed)))
+}
+
+export function getImageMultiNMode(): ImageMultiNMode {
+  const value = readEnv("OPENAI_IMAGE_MULTI_N_MODE")?.toLowerCase()
+  if (value === "probe" || value === "force") return value
+  return "off"
+}
+
+function getImageMultiNAllowedUpstreams() {
+  const raw = readEnv("OPENAI_IMAGE_MULTI_N_UPSTREAMS")
+  if (!raw) return new Set<ImageGenerationUpstream>()
+
+  return new Set(
+    raw
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item): item is ImageGenerationUpstream =>
+        item === "openai_1024" ||
+        item === "ithnik_gemini" ||
+        item === "ithnik_openai" ||
+        item === "justicewonderful",
+      ),
+  )
+}
+
+function isMultiNAllowedForUpstream(upstream: ImageGenerationUpstream) {
+  return (
+    getImageMultiNMode() !== "off" &&
+    getImageMultiNAllowedUpstreams().has(upstream) &&
+    !MULTI_N_DISABLED_UPSTREAMS.has(upstream)
+  )
+}
+
+export function shouldAttemptVocabularyCardMultiImageGeneration() {
+  return isMultiNAllowedForUpstream("openai_1024")
+}
+
+export function isVocabularyCardMultiImageForceMode() {
+  return getImageMultiNMode() === "force"
+}
+
+function disableMultiNForUpstream(
+  upstream: ImageGenerationUpstream,
+  reason: string,
+) {
+  if (getImageMultiNMode() !== "probe") return
+  if (MULTI_N_DISABLED_UPSTREAMS.has(upstream)) return
+
+  MULTI_N_DISABLED_UPSTREAMS.add(upstream)
+  console.warn("[generate] multi-image upstream disabled for this process:", {
+    upstream,
+    reason,
+  })
+}
+
 function getOpenAi1024ApiKey(endpoint: string) {
   const apiKey = readEnv("OPENAI_IMAGE_API_KEY", "GPT_IMAGE_API_KEY")
   if (!apiKey) {
@@ -170,6 +236,13 @@ function getOpenAi1024TimeoutMs() {
   return parseTimeoutMs(
     readEnv("OPENAI_IMAGE_TIMEOUT_MS", "GPT_IMAGE_TIMEOUT_MS"),
     OPENAI_1024_IMAGE_TIMEOUT_MS,
+  )
+}
+
+function getOpenAi1024MultiNTimeoutMs() {
+  return parseTimeoutMs(
+    readEnv("OPENAI_IMAGE_MULTI_N_TIMEOUT_MS"),
+    getOpenAi1024TimeoutMs(),
   )
 }
 
@@ -299,10 +372,14 @@ function getResponseRequestId(response: Response) {
 async function generateImageWithOpenAi1024({
   prompt,
   aspectRatio,
+  count,
 }: ImagePipelineInput): Promise<ImagePipelineResult> {
   const endpoint = buildOpenAi1024ImageGenerationsUrl()
   const apiKey = getOpenAi1024ApiKey(endpoint)
   const model = getOpenAi1024ImageModel()
+  const requestedCount = normalizeImageCount(count)
+  const requestMultiN =
+    requestedCount > 1 && isMultiNAllowedForUpstream("openai_1024")
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -314,8 +391,11 @@ async function generateImageWithOpenAi1024({
       model,
       prompt,
       ...getOpenAi1024ImageNativeParams(aspectRatio),
+      ...(requestMultiN ? { n: requestedCount } : {}),
     }),
-    signal: AbortSignal.timeout(getOpenAi1024TimeoutMs()),
+    signal: AbortSignal.timeout(
+      requestMultiN ? getOpenAi1024MultiNTimeoutMs() : getOpenAi1024TimeoutMs(),
+    ),
   }).catch((error: unknown) => {
     if (
       error instanceof DOMException &&
@@ -347,8 +427,15 @@ async function generateImageWithOpenAi1024({
     )
   }
 
-  const imageUrl = extractImageUrl(parsed)
-  if (!imageUrl) {
+  const imageUrls = extractImageUrls(parsed)
+  if (!imageUrls.length) {
+    if (requestMultiN) {
+      disableMultiNForUpstream(
+        "openai_1024",
+        `requested ${requestedCount}, returned 0`,
+      )
+    }
+
     throw new OpenAi1024ImageApiError(
       "1024Token 图片接口已响应，但没有返回图片",
       {
@@ -360,8 +447,15 @@ async function generateImageWithOpenAi1024({
     )
   }
 
+  if (requestMultiN && imageUrls.length < requestedCount) {
+    disableMultiNForUpstream(
+      "openai_1024",
+      `requested ${requestedCount}, returned ${imageUrls.length}`,
+    )
+  }
+
   return {
-    imageUrl,
+    imageUrls,
     requestId,
     model,
     contentType,
@@ -385,8 +479,8 @@ async function generateImageWithIthnikProvider(input: {
     timeoutMs: Math.max(getIthnikImageTimeoutMs(), ITHNIK_IMAGE_PIPELINE_TIMEOUT_MS),
   })
 
-  const imageUrl = extractImageUrl(data)
-  if (!imageUrl) {
+  const imageUrls = extractImageUrls(data)
+  if (!imageUrls.length) {
     throw new IthnikError("模型已响应，但没有返回图片链接", {
       status: 502,
       requestId,
@@ -395,7 +489,7 @@ async function generateImageWithIthnikProvider(input: {
   }
 
   return {
-    imageUrl,
+    imageUrls,
     requestId,
     model,
     upstream: input.upstream,
@@ -485,7 +579,7 @@ async function generateImageWithFreeFallbackApi({
   }
 
   return {
-    imageUrl: `data:${mediaType};base64,${buffer.toString("base64")}`,
+    imageUrls: [`data:${mediaType};base64,${buffer.toString("base64")}`],
     requestId,
     model,
     contentType: mediaType,
@@ -500,6 +594,7 @@ function getPipelineCandidates(): ImagePipelineCandidate[] {
       upstream: "openai_1024",
       model: getOpenAi1024ImageModel(),
       endpoint: buildOpenAi1024ImageGenerationsUrl(),
+      supportsMultiImageCount: true,
       run: generateImageWithOpenAi1024,
     },
     {
@@ -585,12 +680,58 @@ function getAttemptStatus(attempt: GenerateImageAttempt) {
   return typeof attempt.status === "number" ? attempt.status : 502
 }
 
+function shouldRunCandidateForRequestedCount(
+  candidate: ImagePipelineCandidate,
+  requestedCount: number,
+) {
+  if (requestedCount <= 1) return true
+
+  return (
+    candidate.supportsMultiImageCount === true &&
+    isMultiNAllowedForUpstream(candidate.upstream)
+  )
+}
+
 export async function generateVocabularyCardImage(input: {
   scene: ExpandedScene
   style: CardStyle
   provider: ImageProvider
   aspectRatio: ImageAspectRatio
 }): Promise<GenerateImageResponse> {
+  const result = await generateVocabularyCardImages({
+    ...input,
+    count: 1,
+  })
+  const firstImage = result.images[0]
+  if (!firstImage) {
+    throw new ImageGenerationError("生成失败", {
+      upstream: result.upstream ?? "justicewonderful",
+      attempts: result.attempts ?? [],
+      status: 502,
+    })
+  }
+
+  return {
+    imageUrl: firstImage.imageUrl,
+    requestId: result.requestId,
+    provider: result.provider,
+    model: result.model,
+    prompt: result.prompt,
+    aspectRatio: result.aspectRatio,
+    requestedSize: result.requestedSize,
+    warning: result.warning,
+    upstream: result.upstream,
+    attempts: result.attempts,
+  }
+}
+
+export async function generateVocabularyCardImages(input: {
+  scene: ExpandedScene
+  style: CardStyle
+  provider: ImageProvider
+  aspectRatio: ImageAspectRatio
+  count?: number
+}): Promise<GenerateImagesResponse> {
   const prompt = buildVocabularyCardImagePrompt(
     input.scene,
     input.style,
@@ -598,17 +739,24 @@ export async function generateVocabularyCardImage(input: {
   )
   const attempts: GenerateImageAttempt[] = []
   const requestedSize = getImageGenerationSize(input.aspectRatio)
+  const requestedCount = normalizeImageCount(input.count)
   let lastErrorStatus = 502
 
-  for (const candidate of getPipelineCandidates()) {
+  const candidates = getPipelineCandidates().filter((candidate) =>
+    shouldRunCandidateForRequestedCount(candidate, requestedCount),
+  )
+
+  for (const candidate of candidates) {
     const startedAt = Date.now()
 
     try {
       const result = await candidate.run({
         prompt,
         aspectRatio: input.aspectRatio,
+        count: requestedCount,
       })
       const durationMs = Date.now() - startedAt
+      const returnedCount = result.imageUrls.length
 
       attempts.push({
         upstream: result.upstream,
@@ -619,17 +767,40 @@ export async function generateVocabularyCardImage(input: {
         contentType: result.contentType,
         durationMs,
         endpoint: result.endpoint ?? candidate.endpoint,
+        requestedCount,
+        returnedCount,
+      })
+
+      console.info("[generate] image pipeline attempt completed:", {
+        upstream: result.upstream,
+        model: result.model,
+        requestId: result.requestId,
+        multiImageRequest: requestedCount > 1,
+        requestedCount,
+        returnedCount,
+        fallbackUsed: false,
+        durationMs,
       })
 
       return {
-        imageUrl: result.imageUrl,
+        images: result.imageUrls.map((imageUrl, index) => ({
+          imageUrl,
+          upstreamImageIndex: index + 1,
+        })),
         requestId: result.requestId,
         provider: input.provider,
         model: result.model,
         prompt,
         aspectRatio: input.aspectRatio,
         requestedSize,
-        warning: attempts.length > 1 ? "已自动切换备用生成线路" : null,
+        requestedCount,
+        returnedCount,
+        warning:
+          attempts.length > 1
+            ? "已自动切换备用生成线路"
+            : returnedCount < requestedCount
+              ? "上游返回图片数量不足，后续将自动补齐候选图"
+              : null,
         upstream: result.upstream,
         attempts,
       }
@@ -639,6 +810,8 @@ export async function generateVocabularyCardImage(input: {
         candidate,
         Date.now() - startedAt,
       )
+      failedAttempt.requestedCount = requestedCount
+      failedAttempt.returnedCount = 0
       attempts.push(failedAttempt)
       lastErrorStatus = getAttemptStatus(failedAttempt)
 
@@ -647,6 +820,7 @@ export async function generateVocabularyCardImage(input: {
         model: failedAttempt.model,
         status: failedAttempt.status,
         requestId: failedAttempt.requestId,
+        multiImageRequest: requestedCount > 1,
         durationMs: failedAttempt.durationMs,
         message: failedAttempt.error,
       })
@@ -656,7 +830,7 @@ export async function generateVocabularyCardImage(input: {
   const lastAttempt = attempts[attempts.length - 1]
 
   throw new ImageGenerationError("生成失败", {
-    upstream: lastAttempt?.upstream ?? "justicewonderful",
+    upstream: lastAttempt?.upstream ?? "openai_1024",
     attempts,
     status: lastErrorStatus,
   })

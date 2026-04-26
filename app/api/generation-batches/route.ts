@@ -13,6 +13,7 @@ import {
 } from "@/src/server/services/generation-batch-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
+import type { GenerationVariantCount } from "@/lib/packages"
 
 const styleSchema = z.enum(["scene", "cross-section", "cartoon"])
 
@@ -30,6 +31,7 @@ const createBatchSchema = z
     style: styleSchema,
     provider: z.enum(IMAGE_PROVIDER_VALUES).optional(),
     aspectRatio: z.enum(IMAGE_ASPECT_RATIO_VALUES).optional(),
+    variantCount: z.coerce.number().int().min(1).max(4).optional().default(1),
     requestId: z.string().trim().min(6).max(48),
     watermarkEnabled: z.boolean().optional().default(false),
   })
@@ -59,6 +61,7 @@ export async function POST(request: Request) {
       style: body.style,
       provider: body.provider,
       aspectRatio: body.aspectRatio,
+      variantCount: body.variantCount as GenerationVariantCount,
       requestId: body.requestId,
       watermarkEnabled: body.watermarkEnabled,
     })
@@ -95,6 +98,7 @@ export async function POST(request: Request) {
         error.message.includes("余额不足") ||
         error.message.includes("批量生成") ||
         error.message.includes("主题") ||
+        error.message.includes("候选图") ||
         error.message.includes("水印") ||
         error.message.includes("Logo") ||
         error.message.includes("VIP")

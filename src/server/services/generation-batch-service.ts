@@ -2,7 +2,18 @@ import "server-only"
 
 import { and, asc, desc, eq, inArray, like, lte, type SQL } from "drizzle-orm"
 
-import { getGenerationCost } from "@/lib/packages"
+import {
+  BATCH_MAX_TOPICS,
+  BATCH_MAX_TOTAL_VARIANTS,
+  BATCH_MIN_TOPICS,
+  getBatchMaxTopicsForVariantCount,
+  getGenerationCost,
+  getGenerationVariantTotalCost,
+  getGenerationVariantUnitCosts,
+  isGenerationVariantCount,
+  toGenerationVariantCount,
+  type GenerationVariantCount,
+} from "@/lib/packages"
 import { DEFAULT_PROVIDER } from "@/src/server/config/business"
 import { db } from "@/src/server/db"
 import { ensureDatabaseSchema } from "@/src/server/db/bootstrap"
@@ -21,10 +32,15 @@ import {
   buildGenerationDownloadFileName,
   getSanitizedGenerationResultSummary,
   processGeneration,
+  processGenerationVariantGroup,
   serializeGenerationRecord,
 } from "@/src/server/services/generation-service"
-import { createGenerationBatchNo, createGenerationNo } from "@/src/server/utils/id"
-import { nowIso } from "@/src/server/utils/time"
+import {
+  createGenerationBatchNo,
+  createGenerationNo,
+  createGenerationVariantGroupNo,
+} from "@/src/server/utils/id"
+import { nowIso, toBeijingSqlDateTime } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
   isImageAspectRatio,
@@ -32,13 +48,14 @@ import {
   type CardStyle,
   type GenerationBatchCreateItem,
   type GenerationBatchExportPayload,
+  type GenerationBatchRetryMode,
   type GenerationBatchStatus,
+  type GenerationVariantGroupStatus,
   type ImageAspectRatio,
   type ImageProvider,
+  type StoredImageProvider,
 } from "@/types/generator"
 
-const BATCH_MAX_TOPICS = 20
-const BATCH_MIN_TOPICS = 2
 const BATCH_TOPIC_MAX_LENGTH = 120
 const DEFAULT_BATCH_PROCESSING_CONCURRENCY = 2
 const STALE_PROCESSING_MINUTES = 20
@@ -47,6 +64,119 @@ const activeGenerationBatchIds = new Set<number>()
 type BatchRow = typeof generationBatches.$inferSelect
 type GenerationRow = typeof generationRecords.$inferSelect
 type BatchExportRow = typeof generationBatchExports.$inferSelect
+
+function asNumber(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function asString(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
+function getInputPayload(input?: Record<string, unknown> | null) {
+  return input && typeof input === "object" ? input : {}
+}
+
+function getSelectedVariants(batch: BatchRow) {
+  const payload = getInputPayload(batch.inputPayload)
+  const raw = payload.selectedVariants
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {} as Record<string, string>
+  }
+
+  return Object.fromEntries(
+    Object.entries(raw)
+      .map(([key, value]) => [key, asString(value)] as const)
+      .filter((entry): entry is [string, string] => Boolean(entry[1])),
+  )
+}
+
+function getBatchVariantCount(batch: BatchRow, items: GenerationRow[]) {
+  const payloadCount = asNumber(getInputPayload(batch.inputPayload).variantCount)
+  const recordCount = items.find((item) => item.variantCount > 1)?.variantCount
+  const parsed = payloadCount ?? recordCount ?? 1
+  return isGenerationVariantCount(parsed) ? parsed : 1
+}
+
+function getRecordVariantIndex(item: GenerationRow) {
+  return (
+    item.variantIndex ??
+    asNumber(getInputPayload(item.inputPayload).variantIndex) ??
+    1
+  )
+}
+
+function getRecordVariantCount(item: GenerationRow) {
+  return (
+    item.variantCount ??
+    asNumber(getInputPayload(item.inputPayload).variantCount) ??
+    1
+  )
+}
+
+function getRecordVariantGroupNo(item: GenerationRow, batchNo?: string) {
+  return (
+    item.variantGroupNo ||
+    asString(getInputPayload(item.inputPayload).variantGroupNo) ||
+    `${batchNo ?? "batch"}-${String(item.batchIndex ?? 1).padStart(2, "0")}`
+  )
+}
+
+function getRecordVariantTotalCost(item: GenerationRow, groupItems: GenerationRow[]) {
+  return (
+    item.variantTotalCostCredits ??
+    asNumber(getInputPayload(item.inputPayload).variantTotalCostCredits) ??
+    groupItems.reduce((sum, record) => sum + record.costCredits, 0)
+  )
+}
+
+function getVariantGroupStatus(counts: {
+  total: number
+  queued: number
+  processing: number
+  success: number
+  failed: number
+}): GenerationVariantGroupStatus {
+  if (counts.total <= 0) return "failed"
+  if (counts.success === counts.total) return "success"
+  if (counts.failed === counts.total) return "failed"
+  if (counts.queued === counts.total) return "queued"
+  if (counts.queued + counts.processing > 0) return "processing"
+  if (counts.success > 0 && counts.failed > 0) return "partial_success"
+  return "failed"
+}
+
+function buildBatchVariantRequestId(
+  requestId: string,
+  batchIndex: number,
+  variantIndex: number,
+) {
+  return `${requestId}-${String(batchIndex).padStart(2, "0")}-${String(
+    variantIndex,
+  ).padStart(2, "0")}`
+}
+
+function assertBatchVariantLimit(
+  itemCount: number,
+  variantCount: GenerationVariantCount,
+) {
+  const maxTopics = getBatchMaxTopicsForVariantCount(variantCount)
+  if (itemCount > maxTopics) {
+    throw new Error(
+      `当前选择 ${variantCount}x 候选图，一次最多支持 ${maxTopics} 个主题`,
+    )
+  }
+  if (itemCount * variantCount > BATCH_MAX_TOTAL_VARIANTS) {
+    throw new Error(
+      `批量生成一次最多支持 ${BATCH_MAX_TOTAL_VARIANTS} 张候选图`,
+    )
+  }
+}
 
 function isTerminalBatchStatus(status: string) {
   return (
@@ -195,6 +325,7 @@ function serializeBatchExport(
     exportNo: row.exportNo,
     batchNo,
     status: row.status as GenerationBatchExportPayload["status"],
+    mode: row.exportMode,
     fileUrl: row.fileUrl,
     fileSize: row.fileSize,
     itemCount: row.itemCount,
@@ -206,6 +337,109 @@ function serializeBatchExport(
   }
 }
 
+function serializeBatchTopicGroups(batch: BatchRow, items: GenerationRow[]) {
+  const selectedVariants = getSelectedVariants(batch)
+  const groups = new Map<number, GenerationRow[]>()
+
+  for (const item of items) {
+    const batchIndex =
+      item.batchIndex ??
+      asNumber(getInputPayload(item.inputPayload).batchIndex) ??
+      groups.size + 1
+    const current = groups.get(batchIndex)
+    if (current) {
+      current.push(item)
+    } else {
+      groups.set(batchIndex, [item])
+    }
+  }
+
+  return Array.from(groups.entries())
+    .sort(([left], [right]) => left - right)
+    .map(([batchIndex, groupItems]) => {
+      const sortedItems = [...groupItems].sort(
+        (left, right) =>
+          getRecordVariantIndex(left) - getRecordVariantIndex(right),
+      )
+      const first = sortedItems[0]!
+      const counts = sortedItems.reduce(
+        (acc, item) => {
+          if (item.status === "queued") acc.queued += 1
+          else if (item.status === "processing") acc.processing += 1
+          else if (item.status === "success") acc.success += 1
+          else if (item.status === "failed") acc.failed += 1
+          return acc
+        },
+        {
+          queued: 0,
+          processing: 0,
+          success: 0,
+          failed: 0,
+        },
+      )
+      const total = Math.max(getRecordVariantCount(first), sortedItems.length)
+      const selectedGenerationNo = selectedVariants[String(batchIndex)] ?? null
+      const successfulItems = sortedItems.filter(
+        (item) => item.status === "success" && item.imageUrl,
+      )
+      const validSelected = selectedGenerationNo
+        ? successfulItems.some((item) => item.generationNo === selectedGenerationNo)
+        : false
+      const fallbackSelected = successfulItems[0]?.generationNo ?? null
+      const refundedCredits = sortedItems
+        .filter((item) => item.status === "failed")
+        .reduce((sum, item) => sum + item.costCredits, 0)
+      const updatedAt = sortedItems.reduce(
+        (latest, item) => (item.updatedAt > latest ? item.updatedAt : latest),
+        first.updatedAt,
+      )
+      const variantGroupNo = getRecordVariantGroupNo(first, batch.batchNo)
+
+      return {
+        id: variantGroupNo,
+        batchIndex,
+        topic: first.topic,
+        style: first.style,
+        provider: first.provider as StoredImageProvider,
+        status: getVariantGroupStatus({
+          ...counts,
+          total,
+        }),
+        variantGroupNo,
+        variantCount: total,
+        selectedGenerationNo: validSelected ? selectedGenerationNo : fallbackSelected,
+        successCount: counts.success,
+        failedCount: counts.failed,
+        processingCount: counts.processing,
+        queuedCount: counts.queued,
+        totalCostCredits: getRecordVariantTotalCost(first, sortedItems),
+        refundedCredits,
+        items: sortedItems.map((item) => ({
+          id: String(item.id),
+          generationNo: item.generationNo,
+          variantGroupNo: getRecordVariantGroupNo(item, batch.batchNo),
+          variantIndex: getRecordVariantIndex(item),
+          variantCount: getRecordVariantCount(item),
+          topic: item.topic,
+          style: item.style,
+          provider: item.provider as StoredImageProvider,
+          imageUrl: item.imageUrl,
+          cost: item.costCredits,
+          status: item.status as "queued" | "processing" | "success" | "failed",
+          watermarkEnabled: Boolean(item.watermarkEnabled),
+          qualityStatus: item.qualityStatus,
+          billingMode: item.billingMode,
+          regenerationIndex: item.regenerationIndex,
+          errorMessage: item.errorMessage,
+          downloadFileName: item.downloadFileName,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        })),
+        updatedAt,
+      }
+    })
+}
+
 function serializeBatch(
   batch: BatchRow,
   items: GenerationRow[],
@@ -215,6 +449,24 @@ function serializeBatch(
   },
 ) {
   const liveCounts = items.length ? countBatchItems(items) : null
+  const topicGroups = items.length ? serializeBatchTopicGroups(batch, items) : []
+  const payload = getInputPayload(batch.inputPayload)
+  const variantCount = getBatchVariantCount(batch, items)
+  const topicCount =
+    asNumber(payload.topicCount) ??
+    (topicGroups.length > 0 ? topicGroups.length : batch.totalCount)
+  const totalVariantCount =
+    asNumber(payload.totalVariantCount) ??
+    (items.length > 0 ? items.length : batch.totalCount)
+  const availableTopicCount = topicGroups.filter(
+    (group) => group.successCount > 0,
+  ).length
+  const unavailableTopicCount = topicGroups.filter(
+    (group) => group.items.length > 0 && group.failedCount === group.items.length,
+  ).length
+  const selectedImageCount = topicGroups.filter((group) =>
+    Boolean(group.selectedGenerationNo),
+  ).length
   const totalCount = liveCounts
     ? Math.max(batch.totalCount, liveCounts.total)
     : batch.totalCount
@@ -233,6 +485,12 @@ function serializeBatch(
     provider: batch.provider,
     watermarkEnabled: Boolean(batch.watermarkEnabled),
     status,
+    topicCount,
+    variantCount,
+    totalVariantCount,
+    availableTopicCount,
+    unavailableTopicCount,
+    selectedImageCount,
     totalCount,
     queuedCount: liveCounts?.queued ?? batch.queuedCount,
     processingCount: liveCounts?.processing ?? batch.processingCount,
@@ -253,6 +511,7 @@ function serializeBatch(
       generationNo: item.generationNo,
       batchIndex: item.batchIndex ?? 0,
     })),
+    topicGroups,
   }
 }
 
@@ -276,7 +535,7 @@ async function getBatchRows(batchId: number) {
     .select()
     .from(generationRecords)
     .where(eq(generationRecords.batchId, batch.id))
-    .orderBy(asc(generationRecords.batchIndex))
+    .orderBy(asc(generationRecords.batchIndex), asc(generationRecords.variantIndex))
 
   return { batch, items }
 }
@@ -301,6 +560,7 @@ export async function createGenerationBatch(input: {
   aspectRatio?: ImageAspectRatio
   requestId: string
   watermarkEnabled?: boolean
+  variantCount?: GenerationVariantCount
 }) {
   await ensureDatabaseSchema()
 
@@ -316,8 +576,10 @@ export async function createGenerationBatch(input: {
     defaultProvider: normalizedProvider,
     defaultAspectRatio: aspectRatio,
   })
+  const variantCount = toGenerationVariantCount(input.variantCount)
+  assertBatchVariantLimit(items.length, variantCount)
   const totalCostCredits = items.reduce(
-    (sum, item) => sum + getGenerationCost(item.provider),
+    (sum, item) => sum + getGenerationVariantTotalCost(item.provider, variantCount),
     0,
   )
   const [user] = await db
@@ -377,8 +639,8 @@ export async function createGenerationBatch(input: {
       style: input.style,
       provider: normalizedProvider,
       watermarkEnabled: watermarkEnabled ? 1 : 0,
-      totalCount: items.length,
-      queuedCount: items.length,
+      totalCount: items.length * variantCount,
+      queuedCount: items.length * variantCount,
       processingCount: 0,
       successCount: 0,
       failedCount: 0,
@@ -392,6 +654,10 @@ export async function createGenerationBatch(input: {
         provider: normalizedProvider,
         aspectRatio,
         watermarkEnabled,
+        variantCount,
+        topicCount: items.length,
+        totalVariantCount: items.length * variantCount,
+        selectedVariants: {},
       },
       startedAt: null,
       completedAt: null,
@@ -411,69 +677,111 @@ export async function createGenerationBatch(input: {
 
     for (const [index, batchItem] of items.entries()) {
       const batchIndex = index + 1
-      const generationNo = createGenerationNo()
-      const itemRequestId = `${input.requestId}-${String(batchIndex).padStart(2, "0")}`
-      const costCredits = getGenerationCost(batchItem.provider)
+      const variantGroupNo = createGenerationVariantGroupNo()
+      const variantTotalCostCredits = getGenerationVariantTotalCost(
+        batchItem.provider,
+        variantCount,
+      )
+      const unitCosts = getGenerationVariantUnitCosts(
+        batchItem.provider,
+        variantCount,
+      )
 
-      await tx.insert(generationRecords).values({
-        generationNo,
-        requestId: itemRequestId,
-        userId: input.userId,
-        batchId: batch.id,
-        batchIndex,
-        topic: batchItem.topic,
-        style: batchItem.style,
-        provider: batchItem.provider,
-        costCredits,
-        status: "queued",
-        imageUrl: null,
-        watermarkEnabled: watermarkEnabled ? 1 : 0,
-        watermarkedImageUrl: null,
-        watermarkRenderVersion: null,
-        watermarkRenderedAt: null,
-        inputPayload: {
+      for (let variantOffset = 0; variantOffset < variantCount; variantOffset += 1) {
+        const variantIndex = variantOffset + 1
+        const generationNo = createGenerationNo()
+        const itemRequestId = buildBatchVariantRequestId(
+          input.requestId,
+          batchIndex,
+          variantIndex,
+        )
+        const costCredits =
+          unitCosts[variantOffset] ?? getGenerationCost(batchItem.provider)
+
+        if (itemRequestId.length > 64) {
+          throw new Error("请求参数不合法")
+        }
+
+        await tx.insert(generationRecords).values({
+          generationNo,
+          requestId: itemRequestId,
+          userId: input.userId,
+          batchId: batch.id,
+          batchIndex,
+          variantGroupNo,
+          variantIndex,
+          variantCount,
+          variantTotalCostCredits,
+          sourceGenerationId: null,
+          rootGenerationId: null,
+          feedbackCaseId: null,
+          regenerationIndex: 0,
+          billingMode: "normal",
+          qualityStatus: "normal",
           topic: batchItem.topic,
           style: batchItem.style,
           provider: batchItem.provider,
-          aspectRatio: batchItem.aspectRatio,
-          batchNo,
-          batchIndex,
-          watermarkEnabled,
-        },
-        expandResult: null,
-        generateResult: null,
-        errorMessage: null,
-        downloadFileName: buildGenerationDownloadFileName({
-          topic: batchItem.topic,
-          provider: batchItem.provider,
+          costCredits,
+          status: "queued",
+          imageUrl: null,
+          watermarkEnabled: watermarkEnabled ? 1 : 0,
+          watermarkedImageUrl: null,
+          watermarkRenderVersion: null,
+          watermarkRenderedAt: null,
+          inputPayload: {
+            topic: batchItem.topic,
+            style: batchItem.style,
+            provider: batchItem.provider,
+            aspectRatio: batchItem.aspectRatio,
+            batchNo,
+            batchIndex,
+            watermarkEnabled,
+            variantGroupNo,
+            variantIndex,
+            variantCount,
+            variantTotalCostCredits,
+          },
+          expandResult: null,
+          generateResult: null,
+          errorMessage: null,
+          downloadFileName: buildGenerationDownloadFileName({
+            topic: batchItem.topic,
+            provider: batchItem.provider,
+            createdAt: now,
+            batchIndex:
+              variantCount > 1
+                ? Number(`${batchIndex}${String(variantIndex).padStart(2, "0")}`)
+                : batchIndex,
+          }),
+          queuedAt: now,
+          startedAt: null,
+          completedAt: null,
           createdAt: now,
-          batchIndex,
-        }),
-        queuedAt: now,
-        startedAt: null,
-        completedAt: null,
-        createdAt: now,
-        updatedAt: now,
-      })
+          updatedAt: now,
+        })
 
-      const [item] = await tx
-        .select()
-        .from(generationRecords)
-        .where(eq(generationRecords.generationNo, generationNo))
-        .limit(1)
+        const [item] = await tx
+          .select()
+          .from(generationRecords)
+          .where(eq(generationRecords.generationNo, generationNo))
+          .limit(1)
 
-      if (!item) {
-        throw new Error("批量生成任务创建失败")
+        if (!item) {
+          throw new Error("批量生成任务创建失败")
+        }
+
+        await applyWalletChange(tx, {
+          userId: input.userId,
+          changeType: "generation_consume",
+          direction: "out",
+          credits: costCredits,
+          relatedGenerationId: item.id,
+          remark:
+            variantCount > 1
+              ? `批量生成 ${batchNo} 第 ${batchIndex} 个主题候选 ${variantIndex}/${variantCount}：${batchItem.topic}`
+              : `批量生成 ${batchNo} 第 ${batchIndex} 张：${batchItem.topic}`,
+        })
       }
-
-      await applyWalletChange(tx, {
-        userId: input.userId,
-        changeType: "generation_consume",
-        direction: "out",
-        credits: costCredits,
-        relatedGenerationId: item.id,
-        remark: `批量生成 ${batchNo} 第 ${batchIndex} 张：${batchItem.topic}`,
-      })
     }
 
     return {
@@ -556,6 +864,63 @@ function getBatchProcessingConcurrency(itemCount: number, override?: number) {
   return Math.max(1, Math.min(concurrency, itemCount || 1, BATCH_MAX_TOPICS))
 }
 
+function getBatchGroupProcessingConcurrency(
+  groupCount: number,
+  variantCount: GenerationVariantCount,
+  override?: number,
+) {
+  const concurrency = getBatchProcessingConcurrency(groupCount, override)
+  if (!override && variantCount >= 3) {
+    return Math.max(1, Math.min(concurrency, 1))
+  }
+
+  return concurrency
+}
+
+function groupBatchGenerationRecords(items: GenerationRow[], batchNo: string) {
+  const groups = new Map<
+    string,
+    {
+      variantGroupNo: string | null
+      items: GenerationRow[]
+    }
+  >()
+
+  for (const item of items) {
+    const fallbackKey = `${batchNo}-${String(item.batchIndex ?? item.id).padStart(2, "0")}`
+    const key = item.variantGroupNo ?? fallbackKey
+    const current = groups.get(key)
+    if (current) {
+      current.items.push(item)
+    } else {
+      groups.set(key, {
+        variantGroupNo: item.variantGroupNo,
+        items: [item],
+      })
+    }
+  }
+
+  return Array.from(groups.values()).map((group) => ({
+    ...group,
+    items: [...group.items].sort(
+      (left, right) => getRecordVariantIndex(left) - getRecordVariantIndex(right),
+    ),
+  }))
+}
+
+async function processGenerationRecordsInBatchGroup(items: GenerationRow[]) {
+  for (const item of items) {
+    try {
+      await processGeneration(item.id)
+    } catch (error) {
+      console.error("[generation-batch] legacy item failed:", {
+        generationNo: item.generationNo,
+        error,
+      })
+    }
+  }
+}
+
 export async function processGenerationBatch(
   batchId: number,
   options?: {
@@ -600,18 +965,32 @@ export async function processGenerationBatch(
           eq(generationRecords.status, "queued"),
         ),
       )
-      .orderBy(asc(generationRecords.batchIndex))
+      .orderBy(asc(generationRecords.batchIndex), asc(generationRecords.variantIndex))
+
+    const groups = groupBatchGenerationRecords(items, batch.batchNo)
+    const variantCount = getBatchVariantCount(batch, items)
 
     await runWithConcurrency(
-      items,
-      getBatchProcessingConcurrency(items.length, options?.concurrency),
-      async (item) => {
+      groups,
+      getBatchGroupProcessingConcurrency(
+        groups.length,
+        variantCount,
+        options?.concurrency,
+      ),
+      async (group) => {
         try {
-          await processGeneration(item.id)
+          if (group.variantGroupNo) {
+            await processGenerationVariantGroup({
+              variantGroupNo: group.variantGroupNo,
+            })
+          } else {
+            await processGenerationRecordsInBatchGroup(group.items)
+          }
         } catch (error) {
-          console.error("[generation-batch] item failed:", {
+          console.error("[generation-batch] group failed:", {
             batchId,
-            generationNo: item.generationNo,
+            variantGroupNo: group.variantGroupNo,
+            generationNos: group.items.map((item) => item.generationNo),
             error,
           })
         } finally {
@@ -627,10 +1006,7 @@ export async function processGenerationBatch(
 }
 
 function minutesAgo(minutes: number) {
-  return new Date(Date.now() - minutes * 60 * 1000)
-    .toISOString()
-    .slice(0, 23)
-    .replace("T", " ")
+  return toBeijingSqlDateTime(new Date(Date.now() - minutes * 60 * 1000))
 }
 
 export async function reconcileStaleBatchItems(batchId: number) {
@@ -654,6 +1030,21 @@ export async function reconcileStaleBatchItems(batchId: number) {
 
   for (const item of staleItems) {
     await db.transaction(async (tx) => {
+      const [lockedItem] = await tx
+        .select()
+        .from(generationRecords)
+        .where(
+          and(
+            eq(generationRecords.id, item.id),
+            eq(generationRecords.status, "processing"),
+            lte(generationRecords.startedAt, cutoff),
+          ),
+        )
+        .limit(1)
+        .for("update")
+
+      if (!lockedItem) return
+
       const now = nowIso()
       await tx
         .update(generationRecords)
@@ -671,12 +1062,12 @@ export async function reconcileStaleBatchItems(batchId: number) {
         )
 
       await applyWalletChange(tx, {
-        userId: item.userId,
+        userId: lockedItem.userId,
         changeType: "generation_refund",
         direction: "in",
-        credits: item.costCredits,
-        relatedGenerationId: item.id,
-        remark: `生成超时退回：${item.topic}`,
+        credits: lockedItem.costCredits,
+        relatedGenerationId: lockedItem.id,
+        remark: `生成超时退回：${lockedItem.topic}`,
       })
     })
   }
@@ -712,6 +1103,81 @@ export async function getGenerationBatchByNo(
   return serializeBatch(rows.batch, rows.items, latestExport)
 }
 
+export async function updateGenerationBatchSelectedVariant(input: {
+  batchNo: string
+  userId: number
+  batchIndex: number
+  generationNo: string
+}) {
+  await ensureDatabaseSchema()
+
+  const result = await db.transaction(async (tx) => {
+    const [batch] = await tx
+      .select()
+      .from(generationBatches)
+      .where(
+        and(
+          eq(generationBatches.batchNo, input.batchNo),
+          eq(generationBatches.userId, input.userId),
+        ),
+      )
+      .limit(1)
+      .for("update")
+
+    if (!batch) {
+      throw new Error("批次不存在")
+    }
+
+    const [record] = await tx
+      .select()
+      .from(generationRecords)
+      .where(
+        and(
+          eq(generationRecords.batchId, batch.id),
+          eq(generationRecords.batchIndex, input.batchIndex),
+          eq(generationRecords.generationNo, input.generationNo),
+        ),
+      )
+      .limit(1)
+
+    if (!record) {
+      throw new Error("候选图不存在")
+    }
+    if (record.status !== "success" || !record.imageUrl) {
+      throw new Error("只能选择已完成的候选图")
+    }
+
+    const payload = getInputPayload(batch.inputPayload)
+    const selectedVariants = {
+      ...getSelectedVariants(batch),
+      [String(input.batchIndex)]: input.generationNo,
+    }
+    const now = nowIso()
+
+    await tx
+      .update(generationBatches)
+      .set({
+        inputPayload: {
+          ...payload,
+          selectedVariants,
+        },
+        updatedAt: now,
+      })
+      .where(eq(generationBatches.id, batch.id))
+
+    return batch.id
+  })
+
+  const batch = await getGenerationBatchByNo(input.batchNo, input.userId, {
+    reconcileStale: false,
+  })
+  if (!batch) {
+    throw new Error("批次读取失败")
+  }
+
+  return batch
+}
+
 export async function listGenerationBatchesByUser(input: {
   userId: number
   page?: number
@@ -733,8 +1199,11 @@ export async function listGenerationBatchesByUser(input: {
 
   return Promise.all(
     batches.map(async (batch) => {
-      const latestExport = await getLatestBatchExport(batch.id)
-      return serializeBatch(batch, [], latestExport)
+      const [rows, latestExport] = await Promise.all([
+        getBatchRows(batch.id),
+        getLatestBatchExport(batch.id),
+      ])
+      return serializeBatch(batch, rows?.items ?? [], latestExport)
     }),
   )
 }
@@ -742,8 +1211,14 @@ export async function listGenerationBatchesByUser(input: {
 export async function retryFailedGenerationBatchItems(input: {
   batchNo: string
   userId: number
+  mode?: GenerationBatchRetryMode
 }) {
   await ensureDatabaseSchema()
+  const mode =
+    input.mode === "retry_unavailable_topics" ||
+    input.mode === "unavailable_topics"
+      ? "unavailable_topics"
+      : "failed_variants"
 
   const result = await db.transaction(async (tx) => {
     const [batch] = await tx
@@ -765,17 +1240,29 @@ export async function retryFailedGenerationBatchItems(input: {
     const retryCandidateItems = await tx
       .select()
       .from(generationRecords)
-      .where(
-        and(
-          eq(generationRecords.batchId, batch.id),
-          inArray(generationRecords.status, ["failed", "queued", "processing"]),
-        ),
-      )
-      .orderBy(asc(generationRecords.batchIndex))
+      .where(eq(generationRecords.batchId, batch.id))
+      .orderBy(asc(generationRecords.batchIndex), asc(generationRecords.variantIndex))
 
-    const failedItems = retryCandidateItems.filter(
-      (item) => item.status === "failed",
-    )
+    const failedItems =
+      mode === "unavailable_topics"
+        ? Array.from(
+            retryCandidateItems
+              .reduce((groups, item) => {
+                const batchIndex = item.batchIndex ?? 0
+                const current = groups.get(batchIndex)
+                if (current) current.push(item)
+                else groups.set(batchIndex, [item])
+                return groups
+              }, new Map<number, GenerationRow[]>())
+              .values(),
+          )
+            .filter(
+              (groupItems) =>
+                groupItems.length > 0 &&
+                groupItems.every((item) => item.status === "failed"),
+            )
+            .flat()
+        : retryCandidateItems.filter((item) => item.status === "failed")
 
     if (!failedItems.length) {
       return {
@@ -792,7 +1279,14 @@ export async function retryFailedGenerationBatchItems(input: {
         direction: "out",
         credits: item.costCredits,
         relatedGenerationId: item.id,
-        remark: `批量重试 ${batch.batchNo} 第 ${item.batchIndex ?? "-"} 张：${item.topic}`,
+        remark:
+          item.variantCount && item.variantCount > 1
+            ? `批量重试 ${batch.batchNo} 第 ${
+                item.batchIndex ?? "-"
+              } 个主题候选 ${item.variantIndex ?? "-"}/${
+                item.variantCount
+              }：${item.topic}`
+            : `批量重试 ${batch.batchNo} 第 ${item.batchIndex ?? "-"} 张：${item.topic}`,
       })
 
       await tx
@@ -890,9 +1384,12 @@ export async function listAdminGenerationBatches(filters?: {
 
   return Promise.all(
     rows.map(async (row) => {
-      const latestExport = await getLatestBatchExport(row.batch.id)
+      const [rows, latestExport] = await Promise.all([
+        getBatchRows(row.batch.id),
+        getLatestBatchExport(row.batch.id),
+      ])
       return {
-        ...serializeBatch(row.batch, [], latestExport),
+        ...serializeBatch(row.batch, rows?.items ?? [], latestExport),
         userId: String(row.batch.userId),
         email: row.email,
       }

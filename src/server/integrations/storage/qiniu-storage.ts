@@ -10,6 +10,7 @@ import {
   type ImageAsset,
   resolveImageAsset,
 } from "@/src/server/integrations/storage/image-asset"
+import { beijingYearMonth } from "@/src/server/utils/time"
 
 function ensureQiniuStorageConfig() {
   if (!env.STORAGE_BUCKET?.trim()) {
@@ -96,7 +97,7 @@ export async function persistGeneratedImageToQiniu(
   ensureQiniuStorageConfig()
 
   const asset = await resolveImageAsset(imageUrl)
-  const now = new Date()
+  const { year, month } = beijingYearMonth()
 
   return persistImageBufferToQiniu({
     buffer: asset.buffer,
@@ -104,8 +105,8 @@ export async function persistGeneratedImageToQiniu(
     directorySegments: [
       "uploads",
       "generated",
-      String(now.getFullYear()),
-      String(now.getMonth() + 1).padStart(2, "0"),
+      year,
+      month,
     ],
     fileName,
   })

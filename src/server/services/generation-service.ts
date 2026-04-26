@@ -1,8 +1,14 @@
 import "server-only"
 
-import { and, desc, eq, like } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, like } from "drizzle-orm"
 
-import { getGenerationCost } from "@/lib/packages"
+import {
+  getGenerationCost,
+  getGenerationVariantTotalCost,
+  getGenerationVariantUnitCosts,
+  isGenerationVariantCount,
+  type GenerationVariantCount,
+} from "@/lib/packages"
 import { DEFAULT_PROVIDER } from "@/src/server/config/business"
 import { db } from "@/src/server/db"
 import { ensureDatabaseSchema } from "@/src/server/db/bootstrap"
@@ -10,7 +16,10 @@ import { generationRecords, users } from "@/src/server/db/schema"
 import { expandSceneTopic } from "@/src/server/integrations/ai/expand-scene"
 import {
   ImageGenerationError,
+  generateVocabularyCardImages,
   generateVocabularyCardImage,
+  isVocabularyCardMultiImageForceMode,
+  shouldAttemptVocabularyCardMultiImageGeneration,
 } from "@/src/server/integrations/ai/generate-vocab-card"
 import {
   getPublicGenerationErrorMessage,
@@ -19,14 +28,20 @@ import {
 import { persistGeneratedImage } from "@/src/server/integrations/storage"
 import { normalizeVipState } from "@/src/server/services/membership-service"
 import { applyWalletChange, getWalletByUserId } from "@/src/server/services/wallet-service"
-import { createGenerationNo } from "@/src/server/utils/id"
-import { nowIso } from "@/src/server/utils/time"
+import { syncFeedbackCaseAfterGenerationProcessed } from "@/src/server/services/generation-feedback-service"
+import {
+  createGenerationNo,
+  createGenerationVariantGroupNo,
+} from "@/src/server/utils/id"
+import { compactBeijingDate, nowIso } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
   type GenerateImageAttempt,
+  type GenerateImagesResponse,
   isImageAspectRatio,
   isImageProvider,
   type CardStyle,
+  type GenerationVariantGroupStatus,
   type GenerationStatus,
   type ImageAspectRatio,
   type ImageGenerationUpstream,
@@ -35,12 +50,23 @@ import {
 } from "@/types/generator"
 
 export type GenerationRecordRow = typeof generationRecords.$inferSelect
+type UserRow = typeof users.$inferSelect
 type GenerationRecordPublicRow = Pick<
   GenerationRecordRow,
   | "id"
   | "generationNo"
   | "batchId"
   | "batchIndex"
+  | "variantGroupNo"
+  | "variantIndex"
+  | "variantCount"
+  | "variantTotalCostCredits"
+  | "sourceGenerationId"
+  | "rootGenerationId"
+  | "feedbackCaseId"
+  | "regenerationIndex"
+  | "billingMode"
+  | "qualityStatus"
   | "topic"
   | "style"
   | "provider"
@@ -48,6 +74,7 @@ type GenerationRecordPublicRow = Pick<
   | "costCredits"
   | "status"
   | "watermarkEnabled"
+  | "inputPayload"
   | "errorMessage"
   | "downloadFileName"
   | "createdAt"
@@ -75,11 +102,37 @@ function sanitizeDownloadTopic(topic: string) {
 
 function formatDownloadDate(value?: string | null) {
   if (!value) {
-    return new Date().toISOString().slice(0, 10).replace(/-/g, "")
+    return compactBeijingDate()
   }
 
   const compact = value.slice(0, 10).replace(/\D/g, "")
-  return compact || new Date().toISOString().slice(0, 10).replace(/-/g, "")
+  return compact || compactBeijingDate()
+}
+
+function resolveGenerationWatermark(input: {
+  watermarkEnabled?: boolean
+  user: UserRow
+  isVipActive: boolean
+}) {
+  if (input.watermarkEnabled === undefined) {
+    return Boolean(
+      input.user.watermarkEnabled &&
+        input.isVipActive &&
+        input.user.watermarkLogoUrl,
+    )
+  }
+
+  if (!input.watermarkEnabled) return false
+
+  if (!input.isVipActive) {
+    throw new Error("开通 VIP 后可启用机构水印")
+  }
+
+  if (!input.user.watermarkLogoUrl) {
+    throw new Error("请先到设置里上传机构 Logo")
+  }
+
+  return true
 }
 
 export function buildGenerationDownloadFileName(input: {
@@ -195,6 +248,20 @@ export function serializeGenerationRecord(record: GenerationRecordPublicRow) {
     generationNo: record.generationNo,
     batchId: record.batchId ? String(record.batchId) : null,
     batchIndex: record.batchIndex,
+    variantGroupNo: record.variantGroupNo,
+    variantIndex: record.variantIndex,
+    variantCount: record.variantCount,
+    variantTotalCostCredits: record.variantTotalCostCredits,
+    sourceGenerationId: record.sourceGenerationId
+      ? String(record.sourceGenerationId)
+      : null,
+    rootGenerationId: record.rootGenerationId
+      ? String(record.rootGenerationId)
+      : null,
+    feedbackCaseId: record.feedbackCaseId ? String(record.feedbackCaseId) : null,
+    regenerationIndex: record.regenerationIndex,
+    billingMode: record.billingMode,
+    qualityStatus: record.qualityStatus,
     topic: record.topic,
     style: record.style,
     provider: record.provider,
@@ -209,11 +276,421 @@ export function serializeGenerationRecord(record: GenerationRecordPublicRow) {
   }
 }
 
+function getVariantGroupNo(record: GenerationRecordPublicRow) {
+  return (
+    record.variantGroupNo ||
+    asString(record.inputPayload?.variantGroupNo) ||
+    record.generationNo
+  )
+}
+
+function getVariantIndex(record: GenerationRecordPublicRow) {
+  return (
+    record.variantIndex ??
+    asNumber(record.inputPayload?.variantIndex) ??
+    record.batchIndex ??
+    1
+  )
+}
+
+function getVariantCount(record: GenerationRecordPublicRow) {
+  return (
+    record.variantCount ??
+    asNumber(record.inputPayload?.variantCount) ??
+    1
+  )
+}
+
+function getVariantTotalCostCredits(
+  record: GenerationRecordPublicRow,
+  groupItems: GenerationRecordPublicRow[],
+) {
+  return (
+    record.variantTotalCostCredits ??
+    asNumber(record.inputPayload?.variantTotalCostCredits) ??
+    groupItems.reduce((sum, item) => sum + item.costCredits, 0)
+  )
+}
+
+function getVariantGroupStatus(counts: {
+  total: number
+  queued: number
+  processing: number
+  success: number
+  failed: number
+}): GenerationVariantGroupStatus {
+  if (counts.total <= 0) return "failed"
+  if (counts.success === counts.total) return "success"
+  if (counts.failed === counts.total) return "failed"
+  if (counts.queued === counts.total) return "queued"
+  if (counts.queued + counts.processing > 0) return "processing"
+  if (counts.success > 0 && counts.failed > 0) return "partial_success"
+  return "failed"
+}
+
+function serializeGenerationVariantGroup(items: GenerationRecordPublicRow[]) {
+  const sortedItems = [...items].sort(
+    (left, right) => getVariantIndex(left) - getVariantIndex(right),
+  )
+  const first = sortedItems[0]
+  if (!first) return null
+
+  const counts = sortedItems.reduce(
+    (acc, item) => {
+      if (item.status === "queued") acc.queued += 1
+      else if (item.status === "processing") acc.processing += 1
+      else if (item.status === "success") acc.success += 1
+      else if (item.status === "failed") acc.failed += 1
+      return acc
+    },
+    {
+      queued: 0,
+      processing: 0,
+      success: 0,
+      failed: 0,
+    },
+  )
+  const total = Math.max(getVariantCount(first), sortedItems.length)
+  const totalCostCredits = getVariantTotalCostCredits(first, sortedItems)
+  const refundedCredits = sortedItems
+    .filter((item) => item.status === "failed")
+    .reduce((sum, item) => sum + item.costCredits, 0)
+  const updatedAt = sortedItems.reduce(
+    (latest, item) => (item.updatedAt > latest ? item.updatedAt : latest),
+    first.updatedAt,
+  )
+
+  return {
+    id: getVariantGroupNo(first),
+    variantGroupNo: getVariantGroupNo(first),
+    topic: first.topic,
+    style: first.style,
+    provider: first.provider as StoredImageProvider,
+    status: getVariantGroupStatus({
+      ...counts,
+      total,
+    }),
+    variantCount: total,
+    successCount: counts.success,
+    failedCount: counts.failed,
+    processingCount: counts.processing,
+    queuedCount: counts.queued,
+    totalCostCredits,
+    refundedCredits,
+    createdAt: first.createdAt,
+    updatedAt,
+    items: sortedItems.map((item) => ({
+      id: String(item.id),
+      generationNo: item.generationNo,
+      variantGroupNo: getVariantGroupNo(item),
+      variantIndex: getVariantIndex(item),
+      variantCount: getVariantCount(item),
+      topic: item.topic,
+      style: item.style,
+      provider: item.provider as StoredImageProvider,
+      imageUrl: item.imageUrl,
+      cost: item.costCredits,
+      status: item.status as GenerationStatus,
+      watermarkEnabled: Boolean(item.watermarkEnabled),
+      qualityStatus: item.qualityStatus,
+      billingMode: item.billingMode,
+      regenerationIndex: item.regenerationIndex,
+      errorMessage: sanitizePublicGenerationErrorMessage(item.errorMessage),
+      downloadFileName: item.downloadFileName,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    })),
+  }
+}
+
+function buildVariantRequestIds(requestId: string, count: GenerationVariantCount) {
+  return Array.from({ length: count }, (_, index) =>
+    `${requestId}-${String(index + 1).padStart(2, "0")}`,
+  )
+}
+
+function sortRecordsByRequestId<T extends { requestId: string }>(
+  records: T[],
+  requestIds: string[],
+) {
+  const order = new Map(requestIds.map((requestId, index) => [requestId, index]))
+  return [...records].sort(
+    (left, right) =>
+      (order.get(left.requestId) ?? Number.MAX_SAFE_INTEGER) -
+      (order.get(right.requestId) ?? Number.MAX_SAFE_INTEGER),
+  )
+}
+
 function getStoredAspectRatio(
   inputPayload?: Record<string, unknown> | null,
 ): ImageAspectRatio {
   const value = inputPayload?.aspectRatio
   return isImageAspectRatio(value) ? value : DEFAULT_IMAGE_ASPECT_RATIO
+}
+
+function getRefundRemark(record: GenerationRecordRow) {
+  const variantIndex =
+    record.variantIndex ?? asNumber(record.inputPayload?.variantIndex)
+  const variantCount =
+    record.variantCount ?? asNumber(record.inputPayload?.variantCount)
+
+  if (
+    record.batchId &&
+    record.batchIndex &&
+    variantIndex &&
+    variantCount &&
+    variantCount > 1
+  ) {
+    return `批量候选图生成失败退回 第 ${record.batchIndex} 个主题候选 ${variantIndex}/${variantCount}：${record.topic}`
+  }
+
+  if (variantIndex && variantCount && variantCount > 1) {
+    return `候选图生成失败退回 ${variantIndex}/${variantCount}：${record.topic}`
+  }
+
+  return `生成失败退回：${record.topic}`
+}
+
+function isPendingGenerationRecord(record: GenerationRecordRow) {
+  return (
+    record.status === "queued" ||
+    (record.status === "processing" && !record.startedAt)
+  )
+}
+
+function sortGenerationRecordsByVariantIndex<T extends GenerationRecordRow>(
+  records: T[],
+) {
+  return [...records].sort(
+    (left, right) =>
+      (left.variantIndex ?? asNumber(left.inputPayload?.variantIndex) ?? 1) -
+      (right.variantIndex ?? asNumber(right.inputPayload?.variantIndex) ?? 1),
+  )
+}
+
+function getRecordAspectRatio(record: GenerationRecordRow) {
+  return getStoredAspectRatio(record.inputPayload)
+}
+
+function canUseSingleMultiImageRequest(records: GenerationRecordRow[]) {
+  const first = records[0]
+  if (!first || records.length <= 1) return false
+
+  const provider = isImageProvider(first.provider) ? first.provider : DEFAULT_PROVIDER
+  const aspectRatio = getRecordAspectRatio(first)
+
+  return records.every(
+    (record) =>
+      record.userId === first.userId &&
+      record.topic === first.topic &&
+      record.style === first.style &&
+      (isImageProvider(record.provider) ? record.provider : DEFAULT_PROVIDER) ===
+        provider &&
+      getRecordAspectRatio(record) === aspectRatio,
+  )
+}
+
+async function getGenerationRecordsByVariantGroupNo(variantGroupNo: string) {
+  return db
+    .select()
+    .from(generationRecords)
+    .where(eq(generationRecords.variantGroupNo, variantGroupNo))
+    .orderBy(asc(generationRecords.variantIndex))
+}
+
+async function claimGenerationVariantGroup(variantGroupNo: string) {
+  const now = nowIso()
+
+  return db.transaction(async (tx) => {
+    const lockedRecords = await tx
+      .select()
+      .from(generationRecords)
+      .where(eq(generationRecords.variantGroupNo, variantGroupNo))
+      .orderBy(asc(generationRecords.variantIndex))
+      .for("update")
+
+    const claimableRecords = lockedRecords.filter(isPendingGenerationRecord)
+    if (!claimableRecords.length) return []
+
+    await tx
+      .update(generationRecords)
+      .set({
+        status: "processing",
+        startedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        inArray(
+          generationRecords.id,
+          claimableRecords.map((record) => record.id),
+        ),
+      )
+
+    return sortGenerationRecordsByVariantIndex(
+      claimableRecords.map((record) => ({
+        ...record,
+        status: "processing",
+        startedAt: now,
+        updatedAt: now,
+      })),
+    )
+  })
+}
+
+async function resetGenerationRecordsForFallback(records: GenerationRecordRow[]) {
+  if (!records.length) return
+
+  const now = nowIso()
+  await db
+    .update(generationRecords)
+    .set({
+      status: "queued",
+      queuedAt: now,
+      startedAt: null,
+      completedAt: null,
+      updatedAt: now,
+    })
+    .where(
+      inArray(
+        generationRecords.id,
+        records.map((record) => record.id),
+      ),
+    )
+}
+
+async function markGenerationRecordFailed(
+  record: GenerationRecordRow,
+  error: unknown,
+  generateResult?: Record<string, unknown>,
+) {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(generationRecords)
+      .set({
+        status: "failed",
+        generateResult:
+          generateResult ??
+          (error instanceof ImageGenerationError
+            ? ({
+                upstream: error.upstream,
+                attempts: error.attempts,
+              } as Record<string, unknown>)
+            : null),
+        errorMessage: getPublicGenerationErrorMessage(error),
+        completedAt: nowIso(),
+        updatedAt: nowIso(),
+      })
+      .where(eq(generationRecords.id, record.id))
+
+    if (record.costCredits > 0) {
+      await applyWalletChange(tx, {
+        userId: record.userId,
+        changeType: "generation_refund",
+        direction: "in",
+        credits: record.costCredits,
+        relatedGenerationId: record.id,
+        remark: getRefundRemark(record),
+      })
+    }
+  })
+
+  await syncFeedbackCaseAfterGenerationProcessed(record.id)
+}
+
+async function annotateFallbackGenerateResult(
+  recordId: number,
+  options: {
+    fallbackReason: string
+  },
+) {
+  const [record] = await db
+    .select()
+    .from(generationRecords)
+    .where(eq(generationRecords.id, recordId))
+    .limit(1)
+
+  if (!record) return null
+
+  const generateResult = {
+    ...(sanitizeGenerationDetailPayload(record.generateResult) ?? {}),
+    fallbackUsed: true,
+    fallbackReason: options.fallbackReason,
+  }
+
+  await db
+    .update(generationRecords)
+    .set({
+      generateResult,
+      updatedAt: nowIso(),
+    })
+    .where(eq(generationRecords.id, record.id))
+
+  await syncFeedbackCaseAfterGenerationProcessed(record.id)
+
+  return {
+    ...record,
+    generateResult,
+  }
+}
+
+async function processGenerationRecordsIndividually(
+  records: GenerationRecordRow[],
+  options?: {
+    fallbackReason?: string
+  },
+) {
+  const results = await Promise.all(
+    records.map(async (record) => {
+      try {
+        const processed = await processGeneration(record.id)
+        if (options?.fallbackReason) {
+          return await annotateFallbackGenerateResult(processed.id, {
+            fallbackReason: options.fallbackReason,
+          })
+        }
+
+        return processed
+      } catch (error) {
+        if (options?.fallbackReason) {
+          await annotateFallbackGenerateResult(record.id, {
+            fallbackReason: options.fallbackReason,
+          })
+        }
+
+        console.error("[generation] fallback record failed:", {
+          generationNo: record.generationNo,
+          variantGroupNo: record.variantGroupNo,
+          error,
+        })
+        return null
+      }
+    }),
+  )
+
+  return results.filter((record): record is GenerationRecordRow => Boolean(record))
+}
+
+function buildSharedMultiImageGenerateResult(
+  generated: GenerateImagesResponse,
+  options: {
+    upstreamImageIndex?: number
+    fallbackUsed: boolean
+    fallbackReason?: string
+    timings: Record<string, number | null>
+  },
+) {
+  const { images: _images, ...detail } = generated
+  return {
+    ...(sanitizeGenerationDetailPayload(detail) ?? {}),
+    multiImageRequest: true,
+    requestedCount: generated.requestedCount,
+    returnedCount: generated.returnedCount,
+    upstreamImageIndex: options.upstreamImageIndex,
+    sharedRequestId: generated.requestId ?? null,
+    fallbackUsed: options.fallbackUsed,
+    fallbackReason: options.fallbackReason,
+    timings: options.timings,
+  }
 }
 
 export async function createGeneration(input: {
@@ -223,6 +700,7 @@ export async function createGeneration(input: {
   requestId: string
   provider?: ImageProvider
   aspectRatio?: ImageAspectRatio
+  watermarkEnabled?: boolean
 }) {
   await ensureDatabaseSchema()
 
@@ -272,12 +750,15 @@ export async function createGeneration(input: {
     vipTier: user.vipTier,
     vipExpireAt: user.vipExpireAt,
   })
-  const watermarkEnabled = Boolean(
-    user.watermarkEnabled && membership.isVipActive && user.watermarkLogoUrl,
-  )
+  const watermarkEnabled = resolveGenerationWatermark({
+    watermarkEnabled: input.watermarkEnabled,
+    user,
+    isVipActive: membership.isVipActive,
+  })
 
   const now = nowIso()
   const generationNo = createGenerationNo()
+  const variantGroupNo = createGenerationVariantGroupNo()
 
   const created = await db.transaction(async (tx) => {
     await tx.insert(generationRecords).values({
@@ -286,6 +767,16 @@ export async function createGeneration(input: {
       userId: input.userId,
       batchId: null,
       batchIndex: null,
+      variantGroupNo,
+      variantIndex: 1,
+      variantCount: 1,
+      variantTotalCostCredits: costCredits,
+      sourceGenerationId: null,
+      rootGenerationId: null,
+      feedbackCaseId: null,
+      regenerationIndex: 0,
+      billingMode: "normal",
+      qualityStatus: "normal",
       topic,
       style: input.style,
       provider,
@@ -302,6 +793,10 @@ export async function createGeneration(input: {
         provider,
         aspectRatio,
         watermarkEnabled,
+        variantGroupNo,
+        variantIndex: 1,
+        variantCount: 1,
+        variantTotalCostCredits: costCredits,
       },
       expandResult: null,
       generateResult: null,
@@ -343,6 +838,183 @@ export async function createGeneration(input: {
   return {
     record: created,
     shouldProcess: true,
+  }
+}
+
+export async function createGenerationVariants(input: {
+  userId: number
+  topic: string
+  style: CardStyle
+  requestId: string
+  provider?: ImageProvider
+  aspectRatio?: ImageAspectRatio
+  variantCount: GenerationVariantCount
+  watermarkEnabled?: boolean
+}) {
+  await ensureDatabaseSchema()
+
+  const provider = input.provider ?? DEFAULT_PROVIDER
+  const aspectRatio = isImageAspectRatio(input.aspectRatio)
+    ? input.aspectRatio
+    : DEFAULT_IMAGE_ASPECT_RATIO
+  const topic = input.topic.trim()
+
+  if (!topic) {
+    throw new Error("请输入场景或主题")
+  }
+
+  if (!isGenerationVariantCount(input.variantCount)) {
+    throw new Error("请求参数不合法")
+  }
+
+  if (input.requestId.length + "-01".length > 64) {
+    throw new Error("请求参数不合法")
+  }
+
+  const requestIds = buildVariantRequestIds(input.requestId, input.variantCount)
+  const existing = await db
+    .select()
+    .from(generationRecords)
+    .where(
+      and(
+        eq(generationRecords.userId, input.userId),
+        inArray(generationRecords.requestId, requestIds),
+      ),
+    )
+
+  if (existing.length > 0) {
+    if (existing.length !== input.variantCount) {
+      throw new Error("生成任务已存在，请刷新后重试")
+    }
+
+    return {
+      records: sortRecordsByRequestId(existing, requestIds),
+      shouldProcessRecordIds: [],
+      variantGroupNo: existing[0]?.variantGroupNo ?? null,
+    }
+  }
+
+  const totalCostCredits = getGenerationVariantTotalCost(
+    provider,
+    input.variantCount,
+  )
+  const wallet = await getWalletByUserId(input.userId)
+  if (wallet.availableCredits < totalCostCredits) {
+    throw new Error(`余额不足，本次生成需要 ${totalCostCredits} credits`)
+  }
+
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1)
+  if (!user) {
+    throw new Error("用户不存在")
+  }
+  const membership = normalizeVipState({
+    vipTier: user.vipTier,
+    vipExpireAt: user.vipExpireAt,
+  })
+  const watermarkEnabled = resolveGenerationWatermark({
+    watermarkEnabled: input.watermarkEnabled,
+    user,
+    isVipActive: membership.isVipActive,
+  })
+
+  const costs = getGenerationVariantUnitCosts(provider, input.variantCount)
+  const now = nowIso()
+  const variantGroupNo = createGenerationVariantGroupNo()
+  const created = await db.transaction(async (tx) => {
+    const insertedRecords: GenerationRecordRow[] = []
+
+    for (let index = 0; index < input.variantCount; index += 1) {
+      const generationNo = createGenerationNo()
+      const variantIndex = index + 1
+      const costCredits = costs[index] ?? getGenerationCost(provider)
+
+      await tx.insert(generationRecords).values({
+        generationNo,
+        requestId: requestIds[index]!,
+        userId: input.userId,
+        batchId: null,
+        batchIndex: null,
+        variantGroupNo,
+        variantIndex,
+        variantCount: input.variantCount,
+        variantTotalCostCredits: totalCostCredits,
+        sourceGenerationId: null,
+        rootGenerationId: null,
+        feedbackCaseId: null,
+        regenerationIndex: 0,
+        billingMode: "normal",
+        qualityStatus: "normal",
+        topic,
+        style: input.style,
+        provider,
+        costCredits,
+        status: "processing",
+        imageUrl: null,
+        watermarkEnabled: watermarkEnabled ? 1 : 0,
+        watermarkedImageUrl: null,
+        watermarkRenderVersion: null,
+        watermarkRenderedAt: null,
+        inputPayload: {
+          topic,
+          style: input.style,
+          provider,
+          aspectRatio,
+          watermarkEnabled,
+          variantCount: input.variantCount,
+          variantIndex,
+          variantGroupNo,
+          variantRequestId: input.requestId,
+          variantTotalCostCredits: totalCostCredits,
+        },
+        expandResult: null,
+        generateResult: null,
+        errorMessage: null,
+        downloadFileName: buildGenerationDownloadFileName({
+          topic,
+          provider,
+          createdAt: now,
+          batchIndex: variantIndex,
+        }),
+        queuedAt: null,
+        startedAt: null,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+
+      const [inserted] = await tx
+        .select()
+        .from(generationRecords)
+        .where(eq(generationRecords.generationNo, generationNo))
+        .limit(1)
+
+      if (!inserted) {
+        throw new Error("生成记录创建失败")
+      }
+
+      await applyWalletChange(tx, {
+        userId: input.userId,
+        changeType: "generation_consume",
+        direction: "out",
+        credits: costCredits,
+        relatedGenerationId: inserted.id,
+        remark: `多图生成 ${variantIndex}/${input.variantCount}：${topic}`,
+      })
+
+      insertedRecords.push(inserted)
+    }
+
+    return insertedRecords
+  })
+
+  return {
+    records: created,
+    shouldProcessRecordIds: created.map((record) => record.id),
+    variantGroupNo,
   }
 }
 
@@ -458,6 +1130,8 @@ export async function processGeneration(recordId: number) {
       })
       .where(eq(generationRecords.id, processingRecord.id))
 
+    await syncFeedbackCaseAfterGenerationProcessed(processingRecord.id)
+
     const [finalRecord] = await db
       .select()
       .from(generationRecords)
@@ -493,18 +1167,270 @@ export async function processGeneration(recordId: number) {
         })
         .where(eq(generationRecords.id, processingRecord.id))
 
-      await applyWalletChange(tx, {
-        userId: processingRecord.userId,
-        changeType: "generation_refund",
-        direction: "in",
-        credits: processingRecord.costCredits,
-        relatedGenerationId: processingRecord.id,
-        remark: `生成失败退回：${processingRecord.topic}`,
-      })
+      if (processingRecord.costCredits > 0) {
+        await applyWalletChange(tx, {
+          userId: processingRecord.userId,
+          changeType: "generation_refund",
+          direction: "in",
+          credits: processingRecord.costCredits,
+          relatedGenerationId: processingRecord.id,
+          remark: getRefundRemark(processingRecord),
+        })
+      }
     })
+
+    await syncFeedbackCaseAfterGenerationProcessed(processingRecord.id)
 
     throw error
   }
+}
+
+export async function processGenerationVariantGroup(input: {
+  variantGroupNo: string
+}) {
+  await ensureDatabaseSchema()
+
+  const initialRecords = await getGenerationRecordsByVariantGroupNo(
+    input.variantGroupNo,
+  )
+  if (!initialRecords.length) return []
+
+  const pendingRecords = sortGenerationRecordsByVariantIndex(
+    initialRecords.filter(isPendingGenerationRecord),
+  )
+  if (!pendingRecords.length) {
+    return initialRecords
+  }
+
+  const shouldUseMultiImageRequest =
+    pendingRecords.length > 1 &&
+    shouldAttemptVocabularyCardMultiImageGeneration() &&
+    canUseSingleMultiImageRequest(pendingRecords)
+
+  if (!shouldUseMultiImageRequest) {
+    await processGenerationRecordsIndividually(pendingRecords)
+    return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
+  }
+
+  const claimedRecords = await claimGenerationVariantGroup(input.variantGroupNo)
+  if (!claimedRecords.length) {
+    return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
+  }
+
+  if (
+    claimedRecords.length <= 1 ||
+    !canUseSingleMultiImageRequest(claimedRecords)
+  ) {
+    await resetGenerationRecordsForFallback(claimedRecords)
+    await processGenerationRecordsIndividually(claimedRecords, {
+      fallbackReason: "multi_image_request_failed",
+    })
+    return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
+  }
+
+  const firstRecord = claimedRecords[0]!
+  const provider = isImageProvider(firstRecord.provider)
+    ? firstRecord.provider
+    : DEFAULT_PROVIDER
+  const aspectRatio = getStoredAspectRatio(firstRecord.inputPayload)
+  const totalStartedAt = Date.now()
+  const timings: {
+    expandMs: number | null
+    generateMs: number | null
+    persistMs: number | null
+    totalMs: number | null
+  } = {
+    expandMs: null,
+    generateMs: null,
+    persistMs: null,
+    totalMs: null,
+  }
+
+  let generated: GenerateImagesResponse | null = null
+  let expanded: Awaited<ReturnType<typeof expandSceneTopic>> | null = null
+
+  try {
+    const expandStartedAt = Date.now()
+    expanded = await expandSceneTopic(firstRecord.topic)
+    timings.expandMs = Date.now() - expandStartedAt
+
+    const generateStartedAt = Date.now()
+    generated = await generateVocabularyCardImages({
+      scene: expanded,
+      style: firstRecord.style as CardStyle,
+      provider,
+      aspectRatio,
+      count: claimedRecords.length,
+    })
+    timings.generateMs = Date.now() - generateStartedAt
+  } catch (error) {
+    timings.totalMs = Date.now() - totalStartedAt
+
+    if (isVocabularyCardMultiImageForceMode()) {
+      console.warn("[generation] multi-image request failed in force mode:", {
+        variantGroupNo: input.variantGroupNo,
+        multiImageRequest: true,
+        requestedCount: claimedRecords.length,
+        returnedCount: 0,
+        fallbackUsed: false,
+        fallbackReason: "multi_image_request_failed",
+        error: getPublicGenerationErrorMessage(error),
+      })
+
+      await Promise.all(
+        claimedRecords.map((record) =>
+          markGenerationRecordFailed(record, error, {
+            ...(error instanceof ImageGenerationError
+              ? {
+                  upstream: error.upstream,
+                  attempts: error.attempts,
+                }
+              : {}),
+            multiImageRequest: true,
+            requestedCount: claimedRecords.length,
+            returnedCount: 0,
+            fallbackUsed: false,
+            fallbackReason: "multi_image_request_failed",
+            timings,
+          }),
+        ),
+      )
+      return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
+    }
+
+    console.warn("[generation] multi-image request failed; fallback:", {
+      variantGroupNo: input.variantGroupNo,
+      multiImageRequest: true,
+      requestedCount: claimedRecords.length,
+      returnedCount: 0,
+      fallbackUsed: true,
+      fallbackReason: "multi_image_request_failed",
+      error: getPublicGenerationErrorMessage(error),
+    })
+
+    await resetGenerationRecordsForFallback(claimedRecords)
+    await processGenerationRecordsIndividually(claimedRecords, {
+      fallbackReason: "multi_image_request_failed",
+    })
+    return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
+  }
+
+  const returnedCount = generated.images.length
+  const usableCount = Math.min(returnedCount, claimedRecords.length)
+  let persistMs = 0
+
+  console.info("[generation] multi-image request completed:", {
+    variantGroupNo: input.variantGroupNo,
+    upstream: generated.upstream,
+    model: generated.model,
+    requestId: generated.requestId,
+    multiImageRequest: true,
+    requestedCount: claimedRecords.length,
+    returnedCount,
+    fallbackUsed: false,
+    durationMs: timings.generateMs,
+  })
+
+  for (let index = 0; index < usableCount; index += 1) {
+    const record = claimedRecords[index]!
+    const image = generated.images[index]!
+
+    try {
+      const persistStartedAt = Date.now()
+      const imageUrl = await persistGeneratedImage(
+        image.imageUrl,
+        record.generationNo,
+      )
+      persistMs += Date.now() - persistStartedAt
+      timings.persistMs = persistMs
+      timings.totalMs = Date.now() - totalStartedAt
+
+      await db
+        .update(generationRecords)
+        .set({
+          provider: generated.provider,
+          status: "success",
+          imageUrl,
+          expandResult: expanded as unknown as Record<string, unknown>,
+          generateResult: buildSharedMultiImageGenerateResult(generated, {
+            upstreamImageIndex: image.upstreamImageIndex,
+            fallbackUsed: false,
+            timings: { ...timings },
+          }),
+          errorMessage: null,
+          completedAt: nowIso(),
+          updatedAt: nowIso(),
+        })
+        .where(eq(generationRecords.id, record.id))
+
+      await syncFeedbackCaseAfterGenerationProcessed(record.id)
+    } catch (error) {
+      timings.totalMs = Date.now() - totalStartedAt
+      await markGenerationRecordFailed(
+        record,
+        error,
+        buildSharedMultiImageGenerateResult(generated, {
+          upstreamImageIndex: image.upstreamImageIndex,
+          fallbackUsed: false,
+          fallbackReason: "persist_failed",
+          timings: { ...timings },
+        }),
+      )
+    }
+  }
+
+  const missingRecords = claimedRecords.slice(usableCount)
+  if (missingRecords.length > 0) {
+    const reason = `requested ${claimedRecords.length}, returned ${returnedCount}`
+
+    if (isVocabularyCardMultiImageForceMode()) {
+      const error = new Error(`上游返回图片数量不足：${reason}`)
+      timings.totalMs = Date.now() - totalStartedAt
+      console.warn("[generation] multi-image returned fewer images in force mode:", {
+        variantGroupNo: input.variantGroupNo,
+        upstream: generated.upstream,
+        model: generated.model,
+        requestId: generated.requestId,
+        multiImageRequest: true,
+        requestedCount: claimedRecords.length,
+        returnedCount,
+        fallbackUsed: false,
+        fallbackReason: "insufficient_images",
+      })
+
+      await Promise.all(
+        missingRecords.map((record) =>
+          markGenerationRecordFailed(
+            record,
+            error,
+            buildSharedMultiImageGenerateResult(generated, {
+              fallbackUsed: false,
+              fallbackReason: "insufficient_images",
+              timings: { ...timings },
+            }),
+          ),
+        ),
+      )
+    } else {
+      console.warn("[generation] multi-image returned fewer images; fallback:", {
+        variantGroupNo: input.variantGroupNo,
+        upstream: generated.upstream,
+        model: generated.model,
+        requestId: generated.requestId,
+        multiImageRequest: true,
+        requestedCount: claimedRecords.length,
+        returnedCount,
+        fallbackUsed: true,
+        fallbackReason: "insufficient_images",
+      })
+      await resetGenerationRecordsForFallback(missingRecords)
+      await processGenerationRecordsIndividually(missingRecords, {
+        fallbackReason: "insufficient_images",
+      })
+    }
+  }
+
+  return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
 }
 
 export async function listGenerationsByUser(userId: number, page = 1, pageSize = 20) {
@@ -517,6 +1443,16 @@ export async function listGenerationsByUser(userId: number, page = 1, pageSize =
       generationNo: generationRecords.generationNo,
       batchId: generationRecords.batchId,
       batchIndex: generationRecords.batchIndex,
+      variantGroupNo: generationRecords.variantGroupNo,
+      variantIndex: generationRecords.variantIndex,
+      variantCount: generationRecords.variantCount,
+      variantTotalCostCredits: generationRecords.variantTotalCostCredits,
+      sourceGenerationId: generationRecords.sourceGenerationId,
+      rootGenerationId: generationRecords.rootGenerationId,
+      feedbackCaseId: generationRecords.feedbackCaseId,
+      regenerationIndex: generationRecords.regenerationIndex,
+      billingMode: generationRecords.billingMode,
+      qualityStatus: generationRecords.qualityStatus,
       topic: generationRecords.topic,
       style: generationRecords.style,
       provider: generationRecords.provider,
@@ -524,16 +1460,85 @@ export async function listGenerationsByUser(userId: number, page = 1, pageSize =
       costCredits: generationRecords.costCredits,
       status: generationRecords.status,
       watermarkEnabled: generationRecords.watermarkEnabled,
+      inputPayload: generationRecords.inputPayload,
       errorMessage: generationRecords.errorMessage,
       downloadFileName: generationRecords.downloadFileName,
       createdAt: generationRecords.createdAt,
       updatedAt: generationRecords.updatedAt,
     })
     .from(generationRecords)
-    .where(eq(generationRecords.userId, userId))
+    .where(
+      and(
+        eq(generationRecords.userId, userId),
+        isNull(generationRecords.batchId),
+      ),
+    )
     .orderBy(desc(generationRecords.createdAt))
     .limit(pageSize)
     .offset(offset)
+}
+
+export async function listGenerationVariantGroupsByUser(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+) {
+  await ensureDatabaseSchema()
+
+  const rows = await db
+    .select({
+      id: generationRecords.id,
+      generationNo: generationRecords.generationNo,
+      batchId: generationRecords.batchId,
+      batchIndex: generationRecords.batchIndex,
+      variantGroupNo: generationRecords.variantGroupNo,
+      variantIndex: generationRecords.variantIndex,
+      variantCount: generationRecords.variantCount,
+      variantTotalCostCredits: generationRecords.variantTotalCostCredits,
+      sourceGenerationId: generationRecords.sourceGenerationId,
+      rootGenerationId: generationRecords.rootGenerationId,
+      feedbackCaseId: generationRecords.feedbackCaseId,
+      regenerationIndex: generationRecords.regenerationIndex,
+      billingMode: generationRecords.billingMode,
+      qualityStatus: generationRecords.qualityStatus,
+      topic: generationRecords.topic,
+      style: generationRecords.style,
+      provider: generationRecords.provider,
+      imageUrl: generationRecords.imageUrl,
+      costCredits: generationRecords.costCredits,
+      status: generationRecords.status,
+      watermarkEnabled: generationRecords.watermarkEnabled,
+      inputPayload: generationRecords.inputPayload,
+      errorMessage: generationRecords.errorMessage,
+      downloadFileName: generationRecords.downloadFileName,
+      createdAt: generationRecords.createdAt,
+      updatedAt: generationRecords.updatedAt,
+    })
+    .from(generationRecords)
+    .where(
+      and(
+        eq(generationRecords.userId, userId),
+        isNull(generationRecords.batchId),
+      ),
+    )
+    .orderBy(desc(generationRecords.createdAt))
+
+  const groups = new Map<string, GenerationRecordPublicRow[]>()
+  for (const row of rows) {
+    const groupNo = getVariantGroupNo(row)
+    const current = groups.get(groupNo)
+    if (current) {
+      current.push(row)
+    } else {
+      groups.set(groupNo, [row])
+    }
+  }
+
+  const offset = (page - 1) * pageSize
+  return Array.from(groups.values())
+    .map((items) => serializeGenerationVariantGroup(items))
+    .filter((group): group is NonNullable<typeof group> => Boolean(group))
+    .slice(offset, offset + pageSize)
 }
 
 export async function getGenerationByNo(generationNo: string, userId?: number) {
@@ -557,6 +1562,8 @@ export async function listAdminGenerations(filters?: {
   userId?: number
   email?: string
   status?: string
+  generationNo?: string
+  groupNo?: string
   page?: number
   pageSize?: number
 }) {
@@ -575,6 +1582,16 @@ export async function listAdminGenerations(filters?: {
   if (filters?.status) {
     conditions.push(eq(generationRecords.status, filters.status))
   }
+  if (filters?.generationNo?.trim()) {
+    conditions.push(
+      eq(generationRecords.generationNo, filters.generationNo.trim()),
+    )
+  }
+  if (filters?.groupNo?.trim()) {
+    conditions.push(
+      eq(generationRecords.variantGroupNo, filters.groupNo.trim()),
+    )
+  }
 
   const rows = await db
     .select({
@@ -582,6 +1599,11 @@ export async function listAdminGenerations(filters?: {
       generationNo: generationRecords.generationNo,
       userId: generationRecords.userId,
       email: users.email,
+      batchIndex: generationRecords.batchIndex,
+      variantGroupNo: generationRecords.variantGroupNo,
+      variantIndex: generationRecords.variantIndex,
+      variantCount: generationRecords.variantCount,
+      variantTotalCostCredits: generationRecords.variantTotalCostCredits,
       topic: generationRecords.topic,
       style: generationRecords.style,
       provider: generationRecords.provider,

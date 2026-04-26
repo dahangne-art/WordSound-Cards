@@ -8,19 +8,25 @@ import {
 import { requireUser } from "@/src/server/auth/session"
 import {
   createGeneration,
+  createGenerationVariants,
   listGenerationsByUser,
+  listGenerationVariantGroupsByUser,
   processGeneration,
+  processGenerationVariantGroup,
   serializeGenerationRecord,
 } from "@/src/server/services/generation-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
+import type { GenerationVariantCount } from "@/lib/packages"
 
 const createSchema = z.object({
   topic: z.string().trim().min(1),
   style: z.enum(["scene", "cross-section", "cartoon"]),
-  requestId: z.string().trim().min(6),
+  requestId: z.string().trim().min(6).max(64),
   provider: z.enum(IMAGE_PROVIDER_VALUES).optional(),
   aspectRatio: z.enum(IMAGE_ASPECT_RATIO_VALUES).optional(),
+  variantCount: z.coerce.number().int().min(1).max(4).optional().default(1),
+  watermarkEnabled: z.boolean().optional(),
 })
 
 function isClientAbortError(error: unknown) {
@@ -38,6 +44,50 @@ export async function POST(request: Request) {
   try {
     const user = await requireUser()
     const body = createSchema.parse(await request.json())
+    const variantCount = body.variantCount as GenerationVariantCount
+
+    if (variantCount > 1) {
+      const { records, shouldProcessRecordIds, variantGroupNo } =
+        await createGenerationVariants({
+          userId: user.id,
+          topic: body.topic,
+          style: body.style,
+          requestId: body.requestId,
+          provider: body.provider,
+          aspectRatio: body.aspectRatio,
+          variantCount,
+          watermarkEnabled: body.watermarkEnabled,
+        })
+
+      if (shouldProcessRecordIds.length > 0) {
+        after(async () => {
+          try {
+            const groupNo = variantGroupNo ?? records[0]?.variantGroupNo
+            if (groupNo) {
+              await processGenerationVariantGroup({ variantGroupNo: groupNo })
+              return
+            }
+
+            await Promise.all(
+              shouldProcessRecordIds.map((recordId) => processGeneration(recordId)),
+            )
+          } catch (error) {
+            console.error("[api/generations] background variant group failed:", {
+              variantGroupNo,
+              recordIds: shouldProcessRecordIds,
+              error,
+            })
+          }
+        })
+      }
+
+      const generations = records.map((record) => serializeGenerationRecord(record))
+      return ok({
+        generation: generations[0],
+        generations,
+      })
+    }
+
     const { record, shouldProcess } = await createGeneration({
       userId: user.id,
       topic: body.topic,
@@ -45,6 +95,7 @@ export async function POST(request: Request) {
       requestId: body.requestId,
       provider: body.provider,
       aspectRatio: body.aspectRatio,
+      watermarkEnabled: body.watermarkEnabled,
     })
 
     if (shouldProcess) {
@@ -59,6 +110,7 @@ export async function POST(request: Request) {
 
     return ok({
       generation: serializeGenerationRecord(record),
+      generations: [serializeGenerationRecord(record)],
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -76,7 +128,12 @@ export async function POST(request: Request) {
 
       if (
         error.message.includes("余额不足") ||
-        error.message === "请输入场景或主题"
+        error.message === "请输入场景或主题" ||
+        error.message === "请求参数不合法" ||
+        error.message === "生成任务已存在，请刷新后重试" ||
+        error.message.includes("水印") ||
+        error.message.includes("Logo") ||
+        error.message.includes("VIP")
       ) {
         return fail(error.message, 400)
       }
@@ -98,11 +155,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const page = Number(searchParams.get("page") || "1")
     const pageSize = Number(searchParams.get("pageSize") || "20")
-    const rows = await listGenerationsByUser(user.id, page, pageSize)
+    const [rows, generationGroups] = await Promise.all([
+      listGenerationsByUser(user.id, page, pageSize),
+      listGenerationVariantGroupsByUser(user.id, page, pageSize),
+    ])
 
     return ok(
       {
         generations: rows.map((record) => serializeGenerationRecord(record)),
+        generationGroups,
       },
       { headers: { "Cache-Control": "no-store" } },
     )

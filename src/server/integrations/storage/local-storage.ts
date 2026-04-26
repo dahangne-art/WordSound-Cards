@@ -9,6 +9,7 @@ import {
   type ImageAsset,
   resolveImageAsset,
 } from "@/src/server/integrations/storage/image-asset"
+import { beijingYearMonth } from "@/src/server/utils/time"
 
 type PersistImageBufferToLocalInput = ImageAsset & {
   directorySegments: string[]
@@ -44,15 +45,15 @@ export async function persistGeneratedImageToLocal(
 ) {
   const parsed = await resolveImageAsset(imageUrl)
 
-  const now = new Date()
+  const { year, month } = beijingYearMonth()
   return persistImageBufferToLocal({
     buffer: parsed.buffer,
     mediaType: parsed.mediaType,
     directorySegments: [
       "uploads",
       "generated",
-      String(now.getFullYear()),
-      String(now.getMonth() + 1).padStart(2, "0"),
+      year,
+      month,
     ],
     fileName,
   })

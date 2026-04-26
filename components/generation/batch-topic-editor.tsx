@@ -12,9 +12,9 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { STYLE_OPTIONS } from "@/lib/data"
+import { BATCH_MAX_TOPICS, BATCH_MIN_TOPICS } from "@/lib/packages"
 import type { CardStyle, ImageProvider } from "@/types/generator"
 
-export const BATCH_MAX_TOPICS = 20
 export const BATCH_TOPIC_MAX_LENGTH = 120
 
 export type ParsedBatchTopic = {
@@ -60,14 +60,24 @@ export function parseBatchTopics(input: string): ParsedBatchTopic[] {
   }))
 }
 
-export function getBatchTopicValidation(parsed: ParsedBatchTopic[]) {
+export function getBatchTopicValidation(
+  parsed: ParsedBatchTopic[],
+  maxTopics = BATCH_MAX_TOPICS,
+  variantCount?: number,
+) {
   const tooLong = parsed.find((item) => item.tooLong)
   if (tooLong) {
     return `第 ${tooLong.line} 行过长，最多 ${BATCH_TOPIC_MAX_LENGTH} 个字符`
   }
 
-  if (parsed.length > BATCH_MAX_TOPICS) {
-    return `一次最多生成 ${BATCH_MAX_TOPICS} 张`
+  if (parsed.length > maxTopics) {
+    return variantCount
+      ? `当前选择 ${variantCount}x，一次最多支持 ${maxTopics} 个主题`
+      : `当前选择下一次最多支持 ${maxTopics} 个主题`
+  }
+
+  if (parsed.length > 0 && parsed.length < BATCH_MIN_TOPICS) {
+    return `批量生成至少需要 ${BATCH_MIN_TOPICS} 个主题`
   }
 
   return null
@@ -82,6 +92,8 @@ export function BatchTopicEditor({
   onMoveItem,
   onDragItem,
   onRemoveItem,
+  maxTopics,
+  variantCount,
 }: {
   value: string
   onChange: (value: string) => void
@@ -91,10 +103,12 @@ export function BatchTopicEditor({
   onMoveItem?: (index: number, direction: -1 | 1) => void
   onDragItem?: (fromIndex: number, toIndex: number) => void
   onRemoveItem?: (index: number) => void
+  maxTopics?: number
+  variantCount?: number
 }) {
   const parsed = parseBatchTopics(value)
   const duplicateCount = parsed.filter((item) => item.duplicate).length
-  const validation = getBatchTopicValidation(parsed)
+  const validation = getBatchTopicValidation(parsed, maxTopics, variantCount)
   const visibleItems = items ?? []
 
   return (

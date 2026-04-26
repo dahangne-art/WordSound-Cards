@@ -21,7 +21,8 @@ import {
   serializeGenerationBatchExport,
 } from "@/src/server/services/generation-batch-service"
 import { createGenerationBatchExportNo } from "@/src/server/utils/id"
-import { nowIso } from "@/src/server/utils/time"
+import { compactBeijingDate, nowIso, toBeijingSqlDateTime } from "@/src/server/utils/time"
+import type { GenerationBatchExportMode } from "@/types/generator"
 
 type GenerationRow = typeof generationRecords.$inferSelect
 type UserRow = typeof users.$inferSelect
@@ -29,6 +30,30 @@ type BatchExportRow = typeof generationBatchExports.$inferSelect
 
 const ZIP_UTF8_FLAG = 0x0800
 const EXPORT_EXPIRE_DAYS = 7
+
+function normalizeExportMode(mode?: string | null): GenerationBatchExportMode {
+  return mode === "selected" ? "selected" : "all_success"
+}
+
+function asString(value: unknown) {
+  return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
+function getSelectedVariants(batch: typeof generationBatches.$inferSelect) {
+  const payload =
+    batch.inputPayload && typeof batch.inputPayload === "object"
+      ? batch.inputPayload
+      : {}
+  const raw = payload.selectedVariants
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {} as Record<string, string>
+  }
+  return Object.fromEntries(
+    Object.entries(raw)
+      .map(([key, value]) => [key, asString(value)] as const)
+      .filter((entry): entry is [string, string] => Boolean(entry[1])),
+  )
+}
 
 function buildCrc32Table() {
   const table = new Uint32Array(256)
@@ -161,10 +186,9 @@ function createZip(files: Array<{ name: string; buffer: Buffer }>) {
 }
 
 function daysAgoSql(days: number) {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 23)
-    .replace("T", " ")
+  return toBeijingSqlDateTime(
+    new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+  )
 }
 
 async function getExportRows(input: {
@@ -193,9 +217,63 @@ async function getExportRows(input: {
   return row ?? null
 }
 
+async function listBatchExportItems(
+  batch: typeof generationBatches.$inferSelect,
+  mode: GenerationBatchExportMode,
+) {
+  const items = await db
+    .select()
+    .from(generationRecords)
+    .where(
+      and(
+        eq(generationRecords.batchId, batch.id),
+        eq(generationRecords.status, "success"),
+      ),
+    )
+    .orderBy(asc(generationRecords.batchIndex), asc(generationRecords.variantIndex))
+
+  if (mode === "all_success") {
+    return items
+  }
+
+  const selectedVariants = getSelectedVariants(batch)
+  const groups = new Map<number, GenerationRow[]>()
+  for (const item of items) {
+    const batchIndex = item.batchIndex ?? 0
+    const current = groups.get(batchIndex)
+    if (current) current.push(item)
+    else groups.set(batchIndex, [item])
+  }
+
+  return Array.from(groups.entries())
+    .sort(([left], [right]) => left - right)
+    .map(([batchIndex, groupItems]) => {
+      const selectedGenerationNo = selectedVariants[String(batchIndex)]
+      return (
+        groupItems.find((item) => item.generationNo === selectedGenerationNo) ??
+        groupItems[0]!
+      )
+    })
+    .filter(Boolean)
+}
+
+function getExportEntryBaseName(
+  item: GenerationRow,
+  mode: GenerationBatchExportMode,
+) {
+  const batchIndex = String(item.batchIndex ?? 0).padStart(2, "0")
+  if (mode === "selected") {
+    return `${batchIndex}-${item.topic}`
+  }
+
+  const variantIndex = String(item.variantIndex ?? 1).padStart(2, "0")
+  return `${batchIndex}-${variantIndex}-${item.topic}`
+}
+
 export async function createGenerationBatchExport(input: {
   batchNo: string
   user: UserRow
+  mode?: GenerationBatchExportMode
 }) {
   await ensureDatabaseSchema()
 
@@ -214,19 +292,15 @@ export async function createGenerationBatchExport(input: {
     throw new Error("批次不存在")
   }
 
-  const successItems = await db
-    .select({ id: generationRecords.id })
-    .from(generationRecords)
-    .where(
-      and(
-        eq(generationRecords.batchId, batch.id),
-        eq(generationRecords.status, "success"),
-      ),
-    )
-
-  const successItemCount = successItems.length
+  const mode = input.mode ? normalizeExportMode(input.mode) : "selected"
+  const exportItems = await listBatchExportItems(batch, mode)
+  const successItemCount = exportItems.length
   if (successItemCount <= 0) {
-    throw new Error("当前批次还没有可导出的完成图片")
+    throw new Error(
+      mode === "selected"
+        ? "当前批次还没有可导出的已选图片"
+        : "当前批次还没有可导出的完成图片",
+    )
   }
 
   const watermarkEnabled = Boolean(batch.watermarkEnabled)
@@ -248,12 +322,14 @@ export async function createGenerationBatchExport(input: {
         eq(generationBatchExports.watermarkEnabled, watermarkEnabled ? 1 : 0),
         eq(generationBatchExports.watermarkVersion, watermarkVersion),
         eq(generationBatchExports.itemCount, successItemCount),
+        eq(generationBatchExports.exportMode, mode),
       ),
     )
     .orderBy(desc(generationBatchExports.createdAt))
     .limit(1)
 
   if (
+    mode === "all_success" &&
     existing &&
     (existing.status === "success" || existing.status === "processing") &&
     (existing.status === "processing" || existing.fileUrl)
@@ -271,6 +347,7 @@ export async function createGenerationBatchExport(input: {
     batchId: batch.id,
     userId: input.user.id,
     status: "processing",
+    exportMode: mode,
     fileUrl: null,
     fileSize: null,
     itemCount: successItemCount,
@@ -354,16 +431,8 @@ export async function processGenerationBatchExport(exportNo: string) {
       throw new Error("导出上下文不存在")
     }
 
-    const items = await db
-      .select()
-      .from(generationRecords)
-      .where(
-        and(
-          eq(generationRecords.batchId, batch.id),
-          eq(generationRecords.status, "success"),
-        ),
-      )
-      .orderBy(asc(generationRecords.batchIndex))
+    const mode = normalizeExportMode(exportRow.exportMode)
+    const items = await listBatchExportItems(batch, mode)
 
     if (!items.length) {
       throw new Error("当前批次没有可导出的完成图片")
@@ -379,7 +448,7 @@ export async function processGenerationBatchExport(exportNo: string) {
       )
       const entryName = buildUniqueEntryName(
         usedNames,
-        item.downloadFileName || fileName,
+        getExportEntryBaseName(item, mode) || item.downloadFileName || fileName,
         asset.mediaType,
       )
       files.push({
@@ -545,10 +614,12 @@ export async function cleanupExpiredGenerationBatchExports(
 export function buildBatchExportDownloadFileName(input: {
   batchNo: string
   exportNo: string
+  mode?: string | null
   createdAt?: string | null
 }) {
-  const date = (input.createdAt || new Date().toISOString())
-    .slice(0, 10)
-    .replace(/\D/g, "")
-  return `${input.batchNo}-${date}-${input.exportNo}.zip`
+  const date = input.createdAt
+    ? input.createdAt.slice(0, 10).replace(/\D/g, "")
+    : compactBeijingDate()
+  const mode = input.mode === "selected" ? "selected" : "all"
+  return `${input.batchNo}-${mode}-${date}-${input.exportNo}.zip`
 }
