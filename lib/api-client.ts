@@ -1,10 +1,12 @@
 export class ApiError extends Error {
   status: number
+  data: unknown
 
-  constructor(message: string, status = 500) {
+  constructor(message: string, status = 500, data?: unknown) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    this.data = data
   }
 }
 
@@ -28,6 +30,7 @@ export async function apiFetch<T>(
     throw new ApiError(
       data?.message || `请求失败 (${response.status})`,
       response.status,
+      data,
     )
   }
 

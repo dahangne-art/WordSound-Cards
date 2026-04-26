@@ -9,7 +9,11 @@ import { ensureDatabaseSchema } from "@/src/server/db/bootstrap"
 import { users, verificationCodes } from "@/src/server/db/schema"
 import { env } from "@/src/server/env"
 import { sendAliyunSmsCode } from "@/src/server/integrations/aliyun/sms"
-import { nowIso, parseStoredUtcDateTime } from "@/src/server/utils/time"
+import {
+  nowIso,
+  parseStoredDateTime,
+  toBeijingSqlDateTime,
+} from "@/src/server/utils/time"
 
 export class VerificationCodeRateLimitError extends Error {
   retryAfterSeconds: number
@@ -26,7 +30,7 @@ export type VerificationPurpose = "register"
 const TARGET_TYPE_SMS = "sms"
 
 function dateTimeFromMs(value: number) {
-  return new Date(value).toISOString().slice(0, 23).replace("T", " ")
+  return toBeijingSqlDateTime(new Date(value))
 }
 
 function normalizePhone(phone: string) {
@@ -104,7 +108,7 @@ async function assertCanSend(input: {
     .limit(1)
 
   if (recent) {
-    const recentCreatedAt = parseStoredUtcDateTime(recent.createdAt).getTime()
+    const recentCreatedAt = parseStoredDateTime(recent.createdAt).getTime()
     const retryAfterSeconds = Number.isFinite(recentCreatedAt)
       ? Math.max(
           1,

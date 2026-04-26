@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, desc, eq, like } from "drizzle-orm"
+import { and, desc, eq, like, sql } from "drizzle-orm"
 
 import { REGISTER_GIFT_CREDITS } from "@/src/server/config/business"
 import { hashPassword, verifyPassword } from "@/src/server/auth/password"
@@ -10,11 +10,55 @@ import { createUserNo } from "@/src/server/utils/id"
 import { nowIso } from "@/src/server/utils/time"
 import { applyWalletChange, ensureWallet, getWalletSummary } from "@/src/server/services/wallet-service"
 import { normalizeVipState } from "@/src/server/services/membership-service"
+import {
+  applyInvitationOnRegister,
+  createOwnedInvitationCode,
+  createUniqueInviteCode,
+} from "@/src/server/services/invitation-service"
+
+const userReadColumns = {
+  id: users.id,
+  userNo: users.userNo,
+  inviteCode: sql<string | null>`null`,
+  invitedByUserId: sql<number | null>`null`,
+  invitedByInviteCodeId: sql<number | null>`null`,
+  email: users.email,
+  phone: users.phone,
+  passwordHash: users.passwordHash,
+  name: users.name,
+  avatarUrl: users.avatarUrl,
+  role: users.role,
+  status: users.status,
+  institutionName: users.institutionName,
+  watermarkLogoUrl: users.watermarkLogoUrl,
+  watermarkEnabled: users.watermarkEnabled,
+  watermarkOpacity: users.watermarkOpacity,
+  watermarkVersion: users.watermarkVersion,
+  watermarkUpdatedAt: users.watermarkUpdatedAt,
+  vipTier: users.vipTier,
+  vipExpireAt: users.vipExpireAt,
+  lastLoginAt: users.lastLoginAt,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+}
+
+function normalizePhone(phone: string) {
+  return phone.trim().replace(/[\s-]/g, "")
+}
+
+export function normalizeLoginIdentifier(identifier: string) {
+  const normalized = identifier.trim()
+  if (normalized.includes("@")) {
+    return normalized.toLowerCase()
+  }
+
+  return normalizePhone(normalized)
+}
 
 export async function getUserByEmail(email: string) {
   const normalized = email.trim().toLowerCase()
   const [user] = await db
-    .select()
+    .select(userReadColumns)
     .from(users)
     .where(eq(users.email, normalized))
     .limit(1)
@@ -22,17 +66,32 @@ export async function getUserByEmail(email: string) {
 }
 
 export async function getUserByPhone(phone: string) {
-  const normalized = phone.trim()
+  const normalized = normalizePhone(phone)
   const [user] = await db
-    .select()
+    .select(userReadColumns)
     .from(users)
     .where(eq(users.phone, normalized))
     .limit(1)
   return user ?? null
 }
 
+export async function getUserByLoginIdentifier(identifier: string) {
+  const normalized = normalizeLoginIdentifier(identifier)
+  if (!normalized) return null
+
+  if (normalized.includes("@")) {
+    return getUserByEmail(normalized)
+  }
+
+  return getUserByPhone(normalized)
+}
+
 export async function getUserById(userId: number) {
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
+  const [user] = await db
+    .select(userReadColumns)
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
   return user ?? null
 }
 
@@ -41,9 +100,11 @@ export async function createUser(input: {
   phone?: string | null
   password: string
   name?: string | null
+  inviteCode?: string | null
+  clientIp?: string | null
 }) {
   const normalizedEmail = input.email.trim().toLowerCase()
-  const normalizedPhone = input.phone?.trim() || null
+  const normalizedPhone = input.phone ? normalizePhone(input.phone) || null : null
   const existing = await getUserByEmail(normalizedEmail)
   if (existing) {
     throw new Error("邮箱已注册，请直接登录")
@@ -58,8 +119,11 @@ export async function createUser(input: {
   const now = nowIso()
 
   const result = await db.transaction(async (tx) => {
+    const ownedInviteCode = await createUniqueInviteCode(tx)
+
     await tx.insert(users).values({
       userNo: createUserNo(),
+      inviteCode: ownedInviteCode,
       email: normalizedEmail,
       phone: normalizedPhone,
       passwordHash: hashPassword(input.password),
@@ -90,6 +154,12 @@ export async function createUser(input: {
       throw new Error("注册失败")
     }
 
+    await createOwnedInvitationCode(tx, {
+      ownerUserId: created.id,
+      code: ownedInviteCode,
+      now,
+    })
+
     await ensureWallet(created.id, tx)
     await applyWalletChange(tx, {
       userId: created.id,
@@ -99,17 +169,28 @@ export async function createUser(input: {
       remark: "注册赠送积分",
     })
 
-    return created
+    const invitationResult = await applyInvitationOnRegister(tx, {
+      inviteCode: input.inviteCode,
+      inviteeUserId: created.id,
+      inviteeEmail: normalizedEmail,
+      clientIp: input.clientIp ?? null,
+    })
+
+    return {
+      ...created,
+      inviteCode: ownedInviteCode,
+      invitationResult,
+    }
   })
 
   return result
 }
 
 export async function authenticateUser(input: {
-  email: string
+  account: string
   password: string
 }) {
-  const user = await getUserByEmail(input.email)
+  const user = await getUserByLoginIdentifier(input.account)
   if (!user || !verifyPassword(input.password, user.passwordHash)) {
     throw new Error("账号或密码不正确")
   }
@@ -157,6 +238,9 @@ export async function getSafeUserProfile(userId: number) {
     id: String(user.id),
     email: user.email,
     phone: user.phone ?? null,
+    inviteCode: user.inviteCode ?? null,
+    invitedByUserId:
+      user.invitedByUserId === null ? null : String(user.invitedByUserId),
     name: user.name ?? user.email.split("@")[0] ?? "用户",
     role: user.role,
     status: user.status,

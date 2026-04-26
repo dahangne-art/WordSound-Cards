@@ -14,11 +14,13 @@ const schema = z.object({
   password: z.string().min(6),
   name: z.string().trim().max(100).optional(),
   verificationCode: z.string().min(1),
+  inviteCode: z.string().trim().max(32).optional(),
 })
 
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await request.json())
+    const ip = getRequestIp(request)
     const verified = await verifyRegisterSmsCode({
       phone: body.phone,
       code: body.verificationCode,
@@ -28,10 +30,12 @@ export async function POST(request: Request) {
       phone: verified.phone,
       password: body.password,
       name: body.name,
+      inviteCode: body.inviteCode,
+      clientIp: ip,
     })
 
     await createSession(user.id, {
-      ip: getRequestIp(request),
+      ip,
       userAgent: request.headers.get("user-agent"),
       ttlDays: SESSION_TTL_DAYS,
     })
@@ -39,6 +43,7 @@ export async function POST(request: Request) {
     const profile = await getSafeUserProfile(user.id)
     return ok({
       user: profile,
+      invitation: user.invitationResult ?? null,
     })
   } catch (error) {
     return errorToResponse(error)

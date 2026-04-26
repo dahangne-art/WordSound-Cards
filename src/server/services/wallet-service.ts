@@ -106,8 +106,9 @@ export async function applyWalletChange(
     })
     .where(eq(wallets.userId, input.userId))
 
+  const ledgerNo = createLedgerNo()
   await executor.insert(creditLedger).values({
-    ledgerNo: createLedgerNo(),
+    ledgerNo,
     userId: input.userId,
     changeType: input.changeType,
     direction: input.direction,
@@ -121,7 +122,22 @@ export async function applyWalletChange(
     createdAt: nowIso(),
   })
 
+  const [ledger] = await executor
+    .select({
+      id: creditLedger.id,
+      ledgerNo: creditLedger.ledgerNo,
+    })
+    .from(creditLedger)
+    .where(eq(creditLedger.ledgerNo, ledgerNo))
+    .limit(1)
+
+  if (!ledger) {
+    throw new Error("账本记录创建失败")
+  }
+
   return {
+    ledgerId: ledger.id,
+    ledgerNo: ledger.ledgerNo,
     balanceBefore,
     balanceAfter: nextBalance,
   }

@@ -10,12 +10,42 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { apiFetch } from "@/lib/api-client"
+import { ApiError, apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import {
   GENERATION_COST_CREDITS,
   REGISTER_GIFT_CREDITS,
 } from "@/lib/pricing"
+
+type LoginCaptcha = {
+  question: string
+  token: string
+}
+
+function readLoginCaptcha(data: unknown): LoginCaptcha | null {
+  if (!data || typeof data !== "object") return null
+
+  const payload = data as {
+    captchaRequired?: unknown
+    captcha?: {
+      question?: unknown
+      token?: unknown
+    }
+  }
+
+  if (
+    payload.captchaRequired !== true ||
+    typeof payload.captcha?.question !== "string" ||
+    typeof payload.captcha.token !== "string"
+  ) {
+    return null
+  }
+
+  return {
+    question: payload.captcha.question,
+    token: payload.captcha.token,
+  }
+}
 
 function LoginForm() {
   const router = useRouter()
@@ -23,18 +53,42 @@ function LoginForm() {
   const { login, register } = useAuth()
 
   const [mode, setMode] = useState<"login" | "register">("login")
+  const [loginAccount, setLoginAccount] = useState("")
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
   const [verificationCode, setVerificationCode] = useState("")
+  const [inviteCode, setInviteCode] = useState("")
+  const [inviteCodeInitialized, setInviteCodeInitialized] = useState(false)
   const [loading, setLoading] = useState(false)
   const [sendingCode, setSendingCode] = useState(false)
   const [codeCountdown, setCodeCountdown] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loginCaptcha, setLoginCaptcha] = useState<LoginCaptcha | null>(null)
+  const [captchaAnswer, setCaptchaAnswer] = useState("")
 
   const next = searchParams.get("next") || "/dashboard"
+
+  useEffect(() => {
+    if (inviteCodeInitialized) return
+
+    const modeParam = searchParams.get("mode")
+    const inviteParam =
+      searchParams.get("invite") ||
+      searchParams.get("inviter") ||
+      searchParams.get("ref")
+
+    if (modeParam === "register" || inviteParam) {
+      setMode("register")
+    }
+    if (inviteParam?.trim()) {
+      setInviteCode(inviteParam.trim().toUpperCase())
+    }
+
+    setInviteCodeInitialized(true)
+  }, [searchParams, inviteCodeInitialized])
 
   useEffect(() => {
     if (codeCountdown <= 0) return
@@ -45,6 +99,13 @@ function LoginForm() {
 
     return () => window.clearTimeout(timer)
   }, [codeCountdown])
+
+  useEffect(() => {
+    if (mode !== "login") {
+      setLoginCaptcha(null)
+      setCaptchaAnswer("")
+    }
+  }, [mode])
 
   async function sendVerificationCode() {
     setError(null)
@@ -81,7 +142,13 @@ function LoginForm() {
     e.preventDefault()
     setError(null)
     setNotice(null)
-    if (!email.trim() || !password) {
+    const trimmedLoginAccount = loginAccount.trim()
+    const trimmedEmail = email.trim()
+    if (mode === "login" && (!trimmedLoginAccount || !password)) {
+      setError("请填写邮箱或手机号和密码")
+      return
+    }
+    if (mode === "register" && (!trimmedEmail || !password)) {
       setError("请填写邮箱和密码")
       return
     }
@@ -89,21 +156,48 @@ function LoginForm() {
       setError("请填写手机号和验证码")
       return
     }
+    if (mode === "login" && loginCaptcha && !captchaAnswer.trim()) {
+      setError("请填写验证码")
+      return
+    }
     setLoading(true)
     try {
       if (mode === "login") {
-        await login(email.trim(), password)
+        await login(
+          trimmedLoginAccount,
+          password,
+          loginCaptcha
+            ? {
+                token: loginCaptcha.token,
+                answer: captchaAnswer.trim(),
+              }
+            : undefined,
+        )
+        setLoginCaptcha(null)
+        setCaptchaAnswer("")
       } else {
         await register({
-          email: email.trim(),
+          email: trimmedEmail,
           phone: phone.trim(),
           password,
           verificationCode: verificationCode.trim(),
           name: name.trim() || undefined,
+          inviteCode: inviteCode.trim() || undefined,
         })
       }
       router.push(next)
     } catch (err) {
+      if (mode === "login" && err instanceof ApiError) {
+        const captcha = readLoginCaptcha(err.data)
+        if (captcha) {
+          setLoginCaptcha(captcha)
+          setCaptchaAnswer("")
+        } else if (err.status === 429) {
+          setLoginCaptcha(null)
+          setCaptchaAnswer("")
+        }
+      }
+
       setError(err instanceof Error ? err.message : "操作失败")
     } finally {
       setLoading(false)
@@ -179,15 +273,25 @@ function LoginForm() {
             ) : null}
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="email">邮箱</Label>
+              <Label htmlFor={mode === "login" ? "account" : "email"}>
+                {mode === "login" ? "邮箱或手机号" : "邮箱"}
+              </Label>
               <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                id={mode === "login" ? "account" : "email"}
+                type={mode === "login" ? "text" : "email"}
+                value={mode === "login" ? loginAccount : email}
+                onChange={(e) => {
+                  if (mode === "login") {
+                    setLoginAccount(e.target.value)
+                    setLoginCaptcha(null)
+                    setCaptchaAnswer("")
+                  } else {
+                    setEmail(e.target.value)
+                  }
+                }}
+                placeholder={mode === "login" ? "邮箱或手机号" : "you@example.com"}
                 disabled={loading}
-                autoComplete="email"
+                autoComplete={mode === "login" ? "username" : "email"}
                 required
               />
             </div>
@@ -207,6 +311,27 @@ function LoginForm() {
                 required
               />
             </div>
+
+            {mode === "login" && loginCaptcha ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="login-captcha">验证码</Label>
+                <div className="flex gap-2">
+                  <div className="flex h-10 w-28 shrink-0 items-center justify-center rounded-md border border-border bg-muted font-mono text-sm text-foreground">
+                    {loginCaptcha.question}
+                  </div>
+                  <Input
+                    id="login-captcha"
+                    inputMode="numeric"
+                    value={captchaAnswer}
+                    onChange={(e) => setCaptchaAnswer(e.target.value)}
+                    placeholder="答案"
+                    disabled={loading}
+                    autoComplete="off"
+                    required={mode === "login" && Boolean(loginCaptcha)}
+                  />
+                </div>
+              </div>
+            ) : null}
 
             {mode === "register" ? (
               <div className="flex flex-col gap-2">
@@ -242,6 +367,23 @@ function LoginForm() {
                     )}
                   </Button>
                 </div>
+              </div>
+            ) : null}
+
+            {mode === "register" ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="invite-code">邀请码（选填）</Label>
+                <Input
+                  id="invite-code"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  placeholder="朋友分享的邀请码"
+                  disabled={loading}
+                  autoComplete="off"
+                />
+                <p className="text-xs text-muted-foreground">
+                  如果朋友或老师分享了邀请链接，这里会自动填写。
+                </p>
               </div>
             ) : null}
 

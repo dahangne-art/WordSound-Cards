@@ -8,6 +8,15 @@ import {
   getIthnikTextTimeoutMs,
   IthnikError,
 } from "@/lib/ithnik"
+import { getRequestIp } from "@/src/server/auth/request"
+import { requireUser } from "@/src/server/auth/session"
+import {
+  ApiRateLimitError,
+  recordApiRateLimitedEvent,
+} from "@/src/server/services/api-rate-limit-service"
+import { errorToResponse } from "@/src/server/utils/error-response"
+
+const TOPIC_MAX_LENGTH = 120
 
 const schema = z.object({
   scene: z.object({
@@ -50,12 +59,29 @@ function buildExpandPrompt(topic: string) {
 
 export async function POST(req: Request) {
   try {
+    const user = await requireUser()
     const { input } = (await req.json()) as { input?: string }
     const topic = (input ?? "").trim()
 
     if (!topic) {
       return Response.json({ error: "请输入场景或主题" }, { status: 400 })
     }
+
+    if (topic.length > TOPIC_MAX_LENGTH) {
+      return Response.json(
+        { error: `主题最多 ${TOPIC_MAX_LENGTH} 个字符` },
+        { status: 400 },
+      )
+    }
+
+    await recordApiRateLimitedEvent({
+      scope: "expand_scene",
+      identifier: String(user.id),
+      clientIp: getRequestIp(req),
+      windowSeconds: 10 * 60,
+      maxPerIdentifier: 20,
+      maxPerIp: 60,
+    })
 
     const { data, requestId } = await createIthnikChatCompletion({
       model: getIthnikTextModel(),
@@ -124,6 +150,25 @@ export async function POST(req: Request) {
         : "场景拆解失败，请稍后再试"
 
       return Response.json({ error: message }, { status: 502 })
+    }
+
+    if (err instanceof ApiRateLimitError) {
+      return Response.json(
+        {
+          error: err.message,
+          retryAfterSeconds: err.retryAfterSeconds,
+        },
+        { status: 429 },
+      )
+    }
+
+    if (
+      err instanceof Error &&
+      (err.message === "UNAUTHORIZED" ||
+        err.message === "FORBIDDEN" ||
+        err.message === "ACCOUNT_DISABLED")
+    ) {
+      return errorToResponse(err)
     }
 
     console.error("[ithnik] expand error:", err)

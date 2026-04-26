@@ -1,4 +1,10 @@
-import type { GenerationStatus, StoredImageProvider } from "@/types/generator"
+import type {
+  GenerationBillingMode,
+  GenerationQualityStatus,
+  GenerationStatus,
+  GenerationVariantGroupPayload,
+  StoredImageProvider,
+} from "@/types/generator"
 
 export type WatermarkSettings = {
   institutionName: string
@@ -13,6 +19,8 @@ export type User = {
   id: string
   email: string
   phone?: string | null
+  inviteCode?: string | null
+  invitedByUserId?: string | null
   name: string
   role: "user" | "admin"
   status: "active" | "disabled"
@@ -38,8 +46,21 @@ export type GenerationRecord = {
   errorMessage?: string | null
   batchNo?: string | null
   batchIndex?: number | null
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number
+  variantTotalCostCredits?: number | null
+  sourceGenerationId?: string | null
+  rootGenerationId?: string | null
+  feedbackCaseId?: string | null
+  feedbackCaseNo?: string | null
+  regenerationIndex?: number
+  billingMode?: GenerationBillingMode | string
+  qualityStatus?: GenerationQualityStatus | string
   createdAt: string
 }
+
+export type GenerationVariantGroup = GenerationVariantGroupPayload
 
 export type RechargeRecord = {
   id: string

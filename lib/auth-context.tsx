@@ -11,9 +11,15 @@ import {
 } from "react"
 
 import { ApiError, apiFetch } from "@/lib/api-client"
-import type { StoredImageProvider } from "@/types/generator"
+import type {
+  GenerationBillingMode,
+  GenerationQualityStatus,
+  GenerationVariantGroupPayload,
+  StoredImageProvider,
+} from "@/types/generator"
 import type {
   GenerationRecord,
+  GenerationVariantGroup,
   RechargeRecord,
   User,
   WatermarkSettings,
@@ -23,18 +29,24 @@ type AuthState = {
   user: User | null
   balance: number
   generations: GenerationRecord[]
+  generationGroups: GenerationVariantGroup[]
   recharges: RechargeRecord[]
   ready: boolean
 }
 
 type AuthContextValue = AuthState & {
-  login: (email: string, password: string) => Promise<User>
+  login: (
+    account: string,
+    password: string,
+    captcha?: { token: string; answer: string },
+  ) => Promise<User>
   register: (input: {
     email: string
     phone: string
     password: string
     verificationCode: string
     name?: string
+    inviteCode?: string
   }) => Promise<User>
   logout: () => Promise<void>
   refreshAccount: () => Promise<void>
@@ -49,6 +61,8 @@ type ApiUserPayload = {
   id: string
   email: string
   phone?: string | null
+  inviteCode?: string | null
+  invitedByUserId?: string | null
   name: string
   role: string
   status: string
@@ -68,6 +82,33 @@ type ApiUserPayload = {
   wallet: {
     availableCredits: number
   }
+}
+
+type GenerationRecordApiPayload = {
+  id: string
+  generationNo?: string
+  topic: string
+  style: string
+  provider?: StoredImageProvider
+  imageUrl: string | null
+  cost: number
+  status: string
+  watermarkEnabled?: boolean
+  errorMessage?: string | null
+  batchNo?: string | null
+  batchIndex?: number | null
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number
+  variantTotalCostCredits?: number | null
+  sourceGenerationId?: string | null
+  rootGenerationId?: string | null
+  feedbackCaseId?: string | null
+  feedbackCaseNo?: string | null
+  regenerationIndex?: number
+  billingMode?: GenerationBillingMode | string
+  qualityStatus?: GenerationQualityStatus | string
+  createdAt: string
 }
 
 function mapWatermarkSettings(
@@ -90,6 +131,8 @@ function mapUser(user: ApiUserPayload | null): User | null {
     id: user.id,
     email: user.email,
     phone: user.phone ?? null,
+    inviteCode: user.inviteCode ?? null,
+    invitedByUserId: user.invitedByUserId ?? null,
     name: user.name,
     role: user.role === "admin" ? "admin" : "user",
     status: user.status === "disabled" ? "disabled" : "active",
@@ -157,6 +200,17 @@ function mapGenerationRecord(
     errorMessage?: string | null
     batchNo?: string | null
     batchIndex?: number | null
+    variantGroupNo?: string | null
+    variantIndex?: number | null
+    variantCount?: number
+    variantTotalCostCredits?: number | null
+    sourceGenerationId?: string | null
+    rootGenerationId?: string | null
+    feedbackCaseId?: string | null
+    feedbackCaseNo?: string | null
+    regenerationIndex?: number
+    billingMode?: GenerationBillingMode | string
+    qualityStatus?: GenerationQualityStatus | string
     createdAt: string
   },
   userId: string,
@@ -182,6 +236,17 @@ function mapGenerationRecord(
     errorMessage: input.errorMessage ?? null,
     batchNo: input.batchNo ?? null,
     batchIndex: input.batchIndex ?? null,
+    variantGroupNo: input.variantGroupNo ?? null,
+    variantIndex: input.variantIndex ?? null,
+    variantCount: input.variantCount ?? 1,
+    variantTotalCostCredits: input.variantTotalCostCredits ?? null,
+    sourceGenerationId: input.sourceGenerationId ?? null,
+    rootGenerationId: input.rootGenerationId ?? null,
+    feedbackCaseId: input.feedbackCaseId ?? null,
+    feedbackCaseNo: input.feedbackCaseNo ?? null,
+    regenerationIndex: input.regenerationIndex ?? 0,
+    billingMode: input.billingMode ?? "normal",
+    qualityStatus: input.qualityStatus ?? "normal",
     createdAt: input.createdAt,
   }
 }
@@ -190,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [balance, setBalance] = useState<number>(0)
   const [generations, setGenerations] = useState<GenerationRecord[]>([])
+  const [generationGroups, setGenerationGroups] = useState<GenerationVariantGroup[]>([])
   const [recharges, setRecharges] = useState<RechargeRecord[]>([])
   const [ready, setReady] = useState(false)
 
@@ -213,6 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setBalance(0)
         setRecharges([])
         setGenerations([])
+        setGenerationGroups([])
         setReady(true)
         return
       }
@@ -249,30 +316,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshGenerations = useCallback(async () => {
     if (!user) {
       setGenerations([])
+      setGenerationGroups([])
       return
     }
 
     const data = await apiFetch<{
-      generations: Array<{
-        id: string
-        generationNo?: string
-        topic: string
-        style: string
-        provider?: StoredImageProvider
-        imageUrl: string | null
-        cost: number
-        status: string
-        watermarkEnabled?: boolean
-        errorMessage?: string | null
-        batchNo?: string | null
-        batchIndex?: number | null
-        createdAt: string
-      }>
+      generations: GenerationRecordApiPayload[]
+      generationGroups?: GenerationVariantGroupPayload[]
     }>("/api/generations")
 
     setGenerations(
       data.generations.map((item) => mapGenerationRecord(item, user.id)),
     )
+    setGenerationGroups(data.generationGroups ?? [])
   }, [user])
 
   const refresh = useCallback(async () => {
@@ -307,21 +363,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }>
         }>("/api/orders"),
         apiFetch<{
-          generations: Array<{
-            id: string
-            generationNo?: string
-            topic: string
-            style: string
-            provider?: StoredImageProvider
-            imageUrl: string | null
-            cost: number
-            status: string
-            watermarkEnabled?: boolean
-            errorMessage?: string | null
-            batchNo?: string | null
-            batchIndex?: number | null
-            createdAt: string
-          }>
+          generations: GenerationRecordApiPayload[]
+          generationGroups?: GenerationVariantGroupPayload[]
         }>("/api/generations"),
       ])
 
@@ -349,26 +392,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (generationsResult.status === "fulfilled") {
         setGenerations(
-          generationsResult.value.generations.map((item: {
-            id: string
-            generationNo?: string
-            topic: string
-            style: string
-            provider?: StoredImageProvider
-            imageUrl: string | null
-            cost: number
-            status: string
-            watermarkEnabled?: boolean
-            errorMessage?: string | null
-            batchNo?: string | null
-            batchIndex?: number | null
-            createdAt: string
-          }) =>
+          generationsResult.value.generations.map((item) =>
             mapGenerationRecord(item, mapped.id),
           ),
         )
+        setGenerationGroups(generationsResult.value.generationGroups ?? [])
       } else {
         setGenerations([])
+        setGenerationGroups([])
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -376,6 +407,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setBalance(0)
         setRecharges([])
         setGenerations([])
+        setGenerationGroups([])
         setReady(true)
         return
       }
@@ -385,14 +417,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (
+      account: string,
+      password: string,
+      captcha?: { token: string; answer: string },
+    ) => {
       const data = await apiFetch<{
         user: ApiUserPayload
       }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
-          email,
+          account,
           password,
+          captchaToken: captcha?.token,
+          captchaAnswer: captcha?.answer,
         }),
       })
 
@@ -416,6 +454,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string
       verificationCode: string
       name?: string
+      inviteCode?: string
     }) => {
       const data = await apiFetch<{
         user: ApiUserPayload
@@ -427,6 +466,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           password: input.password,
           verificationCode: input.verificationCode,
           name: input.name,
+          inviteCode: input.inviteCode,
         }),
       })
 
@@ -439,6 +479,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBalance(data.user.wallet.availableCredits)
       setRecharges([])
       setGenerations([])
+      setGenerationGroups([])
       await refresh()
       return mapped
     },
@@ -454,6 +495,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBalance(0)
     setRecharges([])
     setGenerations([])
+    setGenerationGroups([])
   }, [])
 
   useEffect(() => {
@@ -471,6 +513,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       balance,
       generations,
+      generationGroups,
       recharges,
       ready,
       login,
@@ -485,6 +528,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       balance,
       generations,
+      generationGroups,
       recharges,
       ready,
       login,
