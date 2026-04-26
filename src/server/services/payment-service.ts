@@ -5,6 +5,7 @@ import { and, desc, eq, sql } from "drizzle-orm"
 import { db } from "@/src/server/db"
 import { orders, paymentCallbacks, paymentTransactions } from "@/src/server/db/schema"
 import {
+  createWechatJsapiOrder,
   createWechatNativeOrder,
   isWechatV2XmlPayload,
   parseWechatV2Notify,
@@ -15,6 +16,7 @@ import { isPastTime, nowIso, toClientDateTime } from "@/src/server/utils/time"
 import { applyWalletChange } from "@/src/server/services/wallet-service"
 import { getMembershipPlanById } from "@/src/server/services/membership-plan-service"
 import { applyMembershipGrant } from "@/src/server/services/membership-service"
+import { applyRechargeRebateOnPaidOrder } from "@/src/server/services/invitation-service"
 
 const CALLBACK_ERROR_MESSAGE_MAX_LENGTH = 500
 
@@ -34,6 +36,47 @@ async function markOrderClosedIfExpired(orderId: number) {
       updatedAt: now,
     })
     .where(and(eq(orders.id, orderId), eq(orders.status, "pending")))
+}
+
+function getPaymentDescription(order: typeof orders.$inferSelect) {
+  return order.orderType === "vip_upgrade"
+    ? `会员开通 ${order.packageNameSnapshot}`
+    : `单词卡片 ${order.packageNameSnapshot}`
+}
+
+async function getPayableOrder(input: { userId: number; orderNo: string }) {
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.orderNo, input.orderNo), eq(orders.userId, input.userId)))
+    .limit(1)
+
+  if (!order) {
+    throw new Error("订单不存在")
+  }
+
+  if (order.status !== "pending") {
+    throw new Error("当前订单状态不允许支付")
+  }
+
+  if (isPastTime(order.expiredAt)) {
+    await markOrderClosedIfExpired(order.id)
+    throw new Error("订单已过期，请重新发起支付")
+  }
+
+  return order
+}
+
+async function getNextPaymentAttempt(orderId: number) {
+  const [{ maxAttempt }] = await db
+    .select({
+      maxAttempt:
+        sql<number>`coalesce(max(${paymentTransactions.attemptNo}), 0)`.as("max_attempt"),
+    })
+    .from(paymentTransactions)
+    .where(eq(paymentTransactions.orderId, orderId))
+
+  return Number(maxAttempt ?? 0) + 1
 }
 
 async function persistCallbackFailure(input: {
@@ -149,47 +192,20 @@ export async function fulfillPaidOrder(
     relatedOrderId: input.order.id,
     remark: `订单 ${input.order.orderNo} 充值到账`,
   })
+
+  await applyRechargeRebateOnPaidOrder(executor, input.order)
 }
 
 export async function createWechatPaymentForOrder(input: {
   userId: number
   orderNo: string
 }) {
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.orderNo, input.orderNo), eq(orders.userId, input.userId)))
-    .limit(1)
-
-  if (!order) {
-    throw new Error("订单不存在")
-  }
-
-  if (order.status !== "pending") {
-    throw new Error("当前订单状态不允许支付")
-  }
-
-  if (isPastTime(order.expiredAt)) {
-    await markOrderClosedIfExpired(order.id)
-    throw new Error("订单已过期，请重新发起支付")
-  }
-
-  const [{ maxAttempt }] = await db
-    .select({
-      maxAttempt:
-        sql<number>`coalesce(max(${paymentTransactions.attemptNo}), 0)`.as("max_attempt"),
-    })
-    .from(paymentTransactions)
-    .where(eq(paymentTransactions.orderId, order.id))
-
-  const attemptNo = Number(maxAttempt ?? 0) + 1
+  const order = await getPayableOrder(input)
+  const attemptNo = await getNextPaymentAttempt(order.id)
   const paymentNo = createPaymentNo()
   const outTradeNo = `${paymentNo}${attemptNo}`
   const payment = await createWechatNativeOrder({
-    description:
-      order.orderType === "vip_upgrade"
-        ? `会员开通 ${order.packageNameSnapshot}`
-        : `单词卡片 ${order.packageNameSnapshot}`,
+    description: getPaymentDescription(order),
     outTradeNo,
     amountFen: order.amountFen,
     clientIp: order.clientIp || "127.0.0.1",
@@ -230,6 +246,72 @@ export async function createWechatPaymentForOrder(input: {
   }
 }
 
+export async function createWechatJsapiPaymentForOrder(input: {
+  userId: number
+  orderNo: string
+  openid: string
+}) {
+  const order = await getPayableOrder(input)
+  const attemptNo = await getNextPaymentAttempt(order.id)
+  const paymentNo = createPaymentNo()
+  const outTradeNo = `${paymentNo}${attemptNo}`
+  const payment = await createWechatJsapiOrder({
+    description: getPaymentDescription(order),
+    outTradeNo,
+    amountFen: order.amountFen,
+    clientIp: order.clientIp || "127.0.0.1",
+    timeExpire: order.expiredAt,
+    attach: order.orderNo,
+    openid: input.openid,
+  })
+
+  const now = nowIso()
+
+  await db.transaction(async (tx) => {
+    await tx.insert(paymentTransactions).values({
+      paymentNo,
+      orderId: order.id,
+      attemptNo,
+      channel: "wechat_jsapi",
+      outTradeNo,
+      channelTransactionNo: null,
+      prepayId: payment.prepayId,
+      tradeType: "JSAPI",
+      qrCodeUrl: null,
+      channelStatus: "created",
+      expiredAt: order.expiredAt,
+      requestPayload: {
+        orderNo: order.orderNo,
+        amountFen: order.amountFen,
+        openid: input.openid,
+      },
+      responsePayload: payment.raw,
+      paidAt: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    await tx
+      .update(orders)
+      .set({
+        payChannel: "wechat_jsapi",
+        updatedAt: now,
+      })
+      .where(eq(orders.id, order.id))
+  })
+
+  return {
+    paymentNo,
+    orderNo: order.orderNo,
+    outTradeNo,
+    prepayId: payment.prepayId,
+    payParams: payment.payParams,
+    amountFen: order.amountFen,
+    mode: payment.mode,
+    expiredAt: toClientDateTime(order.expiredAt),
+  }
+}
+
 export async function handleWechatNotify(headers: Headers, rawBody: string) {
   if (isWechatV2XmlPayload(rawBody)) {
     return handleWechatNotifyV2(headers, rawBody)
@@ -240,6 +322,7 @@ export async function handleWechatNotify(headers: Headers, rawBody: string) {
   let verifyStatus: "verified" | "failed" = "failed"
   let callbackId: string | null = headers.get("wechatpay-request-id")
   let outTradeNo: string | null = null
+  let callbackChannel = "wechat"
 
   try {
     const { notify, resource } = verifyAndDecryptWechatNotify({
@@ -263,11 +346,12 @@ export async function handleWechatNotify(headers: Headers, rawBody: string) {
       .limit(1)
 
     const orderId = paymentTransaction?.orderId ?? null
+    callbackChannel = paymentTransaction?.channel ?? callbackChannel
 
     const insertResult = await db.insert(paymentCallbacks).values({
       orderId,
       paymentTransactionId: paymentTransaction?.id ?? null,
-      channel: "wechat_native",
+      channel: callbackChannel,
       callbackType: "pay_notify",
       callbackId: notify.id,
       outTradeNo: outTradeNo,
@@ -354,7 +438,7 @@ export async function handleWechatNotify(headers: Headers, rawBody: string) {
   } catch (error) {
     await persistCallbackFailure({
       callbackRecordId,
-      channel: "wechat_native",
+      channel: callbackChannel,
       callbackType: "pay_notify",
       callbackId,
       outTradeNo,
@@ -374,6 +458,7 @@ async function handleWechatNotifyV2(headers: Headers, rawBody: string) {
   let verifyStatus: "verified" | "failed" = "failed"
   let callbackId: string | null = null
   let outTradeNo: string | null = null
+  let callbackChannel = "wechat"
 
   try {
     const parsed = parseWechatV2Notify(rawBody)
@@ -394,11 +479,12 @@ async function handleWechatNotifyV2(headers: Headers, rawBody: string) {
       .limit(1)
 
     const orderId = paymentTransaction?.orderId ?? null
+    callbackChannel = paymentTransaction?.channel ?? callbackChannel
 
     const insertResult = await db.insert(paymentCallbacks).values({
       orderId,
       paymentTransactionId: paymentTransaction?.id ?? null,
-      channel: "wechat_native",
+      channel: callbackChannel,
       callbackType: "pay_notify_v2",
       callbackId: transactionId,
       outTradeNo: outTradeNo,
@@ -482,7 +568,7 @@ async function handleWechatNotifyV2(headers: Headers, rawBody: string) {
   } catch (error) {
     await persistCallbackFailure({
       callbackRecordId,
-      channel: "wechat_native",
+      channel: callbackChannel,
       callbackType: "pay_notify_v2",
       callbackId,
       outTradeNo,

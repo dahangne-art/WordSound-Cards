@@ -17,8 +17,19 @@ import {
   GENERATION_COST_CREDITS,
   creditsToGenerationCount,
 } from "@/lib/pricing"
+import {
+  cacheWechatPayOpenidFromUrl,
+  getWechatPayOpenidOrRedirect,
+  invokeWechatJsapiPay,
+  isWechatBrowser,
+  type WechatJsapiPayParams,
+} from "@/lib/wechat-jsapi-pay"
 
 type RechargeMode = "times" | "credits"
+
+function delay(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
 
 function parsePositiveInteger(input: string) {
   const trimmed = input.trim()
@@ -42,6 +53,7 @@ export default function RechargePage() {
   const [currentAmountFen, setCurrentAmountFen] = useState<number | null>(null)
   const [currentExpiredAt, setCurrentExpiredAt] = useState<string | null>(null)
   const [checkingStatus, setCheckingStatus] = useState(false)
+  const [wechatBrowser, setWechatBrowser] = useState(false)
 
   const estimate = useMemo(() => {
     const parsed = parsePositiveInteger(inputValue)
@@ -80,8 +92,9 @@ export default function RechargePage() {
     setCurrentExpiredAt(null)
   }
 
-  async function checkOrderStatus(options?: { withLoading?: boolean }) {
-    if (!currentOrderNo) return
+  async function checkOrderStatus(options?: { withLoading?: boolean; orderNo?: string }) {
+    const orderNo = options?.orderNo ?? currentOrderNo
+    if (!orderNo) return false
 
     if (options?.withLoading) {
       setCheckingStatus(true)
@@ -94,19 +107,20 @@ export default function RechargePage() {
           orderNo: string
           status: string
         }
-      }>(`/api/orders/${currentOrderNo}`)
+      }>(`/api/orders/${orderNo}`)
 
       if (data.order.status === "paid") {
         const successMessage = `充值成功：${currentCredits ?? estimate.credits} credits 已到账`
         clearPaymentDialogState()
         setSuccess(successMessage)
         await Promise.allSettled([refresh(), refreshOrders()])
-        return
+        return true
       }
 
       if (["closed", "failed"].includes(data.order.status)) {
         clearPaymentDialogState()
         setError("订单已关闭，请重新发起支付")
+        return true
       }
     } catch (err) {
       if (options?.withLoading) {
@@ -117,6 +131,18 @@ export default function RechargePage() {
         setCheckingStatus(false)
       }
     }
+
+    return false
+  }
+
+  async function waitForPaidOrder(orderNo: string) {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const settled = await checkOrderStatus({ orderNo })
+      if (settled) return
+      await delay(1500)
+    }
+
+    setSuccess("支付已提交，到账状态会在微信回调完成后刷新")
   }
 
   async function onBuy() {
@@ -127,6 +153,9 @@ export default function RechargePage() {
     setError(null)
 
     try {
+      const openid = isWechatBrowser() ? await getWechatPayOpenidOrRedirect() : null
+      if (isWechatBrowser() && !openid) return
+
       const orderData = await apiFetch<{
         order: {
           orderNo: string
@@ -137,6 +166,31 @@ export default function RechargePage() {
           credits: estimate.credits,
         }),
       })
+
+      if (openid) {
+        const paymentData = await apiFetch<{
+          payment: {
+            orderNo: string
+            payParams: WechatJsapiPayParams
+            amountFen: number
+            expiredAt?: string | null
+          }
+        }>("/api/payments/wechat/jsapi", {
+          method: "POST",
+          body: JSON.stringify({
+            orderNo: orderData.order.orderNo,
+            openid,
+          }),
+        })
+
+        setCurrentOrderNo(paymentData.payment.orderNo)
+        setCurrentCredits(estimate.credits)
+        setCurrentAmountFen(paymentData.payment.amountFen)
+        setCurrentExpiredAt(paymentData.payment.expiredAt ?? null)
+        await invokeWechatJsapiPay(paymentData.payment.payParams)
+        await waitForPaidOrder(paymentData.payment.orderNo)
+        return
+      }
 
       const paymentData = await apiFetch<{
         payment: {
@@ -170,6 +224,16 @@ export default function RechargePage() {
       setSubmitting(false)
     }
   }
+
+  useEffect(() => {
+    const inWechat = isWechatBrowser()
+    setWechatBrowser(inWechat)
+    if (!inWechat) return
+
+    void cacheWechatPayOpenidFromUrl().catch((err) => {
+      setError(err instanceof Error ? err.message : "微信授权失败，请重新打开页面")
+    })
+  }, [])
 
   useEffect(() => {
     if (!paymentDialogOpen || !currentOrderNo) return
@@ -273,7 +337,7 @@ export default function RechargePage() {
                 正在创建订单…
               </>
             ) : (
-              "生成微信支付码"
+              wechatBrowser ? "微信内支付" : "生成微信支付码"
             )}
           </Button>
         </section>

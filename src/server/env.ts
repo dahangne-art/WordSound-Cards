@@ -8,6 +8,7 @@ const envSchema = z.object({
   SESSION_COOKIE_NAME: z.string().default("word_cards_session"),
   SESSION_SECRET: z.string().min(16).default("dev-session-secret-change-me"),
   WX_APP_ID: z.string().optional(),
+  WX_APP_SECRET: z.string().optional(),
   WX_MCH_ID: z.string().optional(),
   WX_MCH_KEY: z.string().optional(),
   WX_API_V3_KEY: z.string().optional(),

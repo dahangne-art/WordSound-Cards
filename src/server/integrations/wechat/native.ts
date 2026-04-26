@@ -4,8 +4,10 @@ import crypto from "node:crypto"
 import https from "node:https"
 
 import { env, getWechatMode, isWechatPaymentConfigured } from "@/src/server/env"
+import { parseStoredDateTime } from "@/src/server/utils/time"
 
 const WECHAT_API_BASE = "https://api.mch.weixin.qq.com"
+const WECHAT_OAUTH_BASE = "https://api.weixin.qq.com"
 const WECHAT_REQUEST_TIMEOUT_MS = 15_000
 
 type NativeOrderInput = {
@@ -17,9 +19,29 @@ type NativeOrderInput = {
   attach?: string | null
 }
 
+type JsapiOrderInput = NativeOrderInput & {
+  openid: string
+}
+
 export type NativeOrderResult = {
   codeUrl: string
   prepayId: string | null
+  mode: "v2" | "v3"
+  raw: Record<string, unknown>
+}
+
+export type WechatJsapiPayParams = {
+  appId: string
+  timeStamp: string
+  nonceStr: string
+  package: string
+  signType: "MD5" | "RSA"
+  paySign: string
+}
+
+export type JsapiOrderResult = {
+  prepayId: string
+  payParams: WechatJsapiPayParams
   mode: "v2" | "v3"
   raw: Record<string, unknown>
 }
@@ -42,12 +64,24 @@ type DecryptedWechatNotify = {
 }
 
 function formatUtcTime(value: string) {
-  const date = new Date(value.replace(" ", "T") + "Z")
-  return date.toISOString()
+  return parseStoredDateTime(value).toISOString()
 }
 
 function buildNonceStr() {
   return crypto.randomBytes(16).toString("hex")
+}
+
+function buildV2TimeExpire(value: string) {
+  const date = new Date(parseStoredDateTime(value).getTime() + 8 * 60 * 60 * 1000)
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return [
+    date.getUTCFullYear(),
+    pad(date.getUTCMonth() + 1),
+    pad(date.getUTCDate()),
+    pad(date.getUTCHours()),
+    pad(date.getUTCMinutes()),
+    pad(date.getUTCSeconds()),
+  ].join("")
 }
 
 function buildMessage(method: string, urlPath: string, timestamp: string, nonce: string, body: string) {
@@ -191,6 +225,59 @@ export async function createWechatNativeOrder(
   }
 }
 
+export async function createWechatJsapiOrder(
+  input: JsapiOrderInput,
+): Promise<JsapiOrderResult> {
+  if (!isWechatPaymentConfigured()) {
+    throw new Error("微信支付参数未配置完整")
+  }
+
+  if (!input.openid.trim()) {
+    throw new Error("微信 JSAPI 支付缺少 openid")
+  }
+
+  if (getWechatMode() === "v2") {
+    return createWechatJsapiOrderV2(input)
+  }
+
+  const payload = {
+    appid: env.WX_APP_ID,
+    mchid: env.WX_MCH_ID,
+    description: input.description.slice(0, 127),
+    out_trade_no: input.outTradeNo,
+    notify_url: env.wxNotifyUrl,
+    ...(input.timeExpire ? { time_expire: formatUtcTime(input.timeExpire) } : {}),
+    ...(input.attach ? { attach: input.attach } : {}),
+    amount: {
+      total: input.amountFen,
+      currency: "CNY",
+    },
+    payer: {
+      openid: input.openid,
+    },
+    scene_info: {
+      payer_client_ip: input.clientIp || "127.0.0.1",
+    },
+  }
+
+  const result = await wechatFetch<{ prepay_id: string }>(
+    "POST",
+    "/v3/pay/transactions/jsapi",
+    payload,
+  )
+
+  if (!result.prepay_id) {
+    throw new Error("微信支付下单成功但未返回 prepay_id")
+  }
+
+  return {
+    prepayId: result.prepay_id,
+    payParams: buildJsapiPayParamsV3(result.prepay_id),
+    mode: "v3",
+    raw: result as Record<string, unknown>,
+  }
+}
+
 function verifyWechatSignature(input: {
   timestamp: string
   nonce: string
@@ -312,6 +399,9 @@ function postWechatV2UnifiedOrder(xml: string) {
       res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")))
     })
     req.on("error", reject)
+    req.setTimeout(WECHAT_REQUEST_TIMEOUT_MS, () => {
+      req.destroy(new Error(`微信支付请求超时 (${WECHAT_REQUEST_TIMEOUT_MS}ms)`))
+    })
     req.write(xml)
     req.end()
   })
@@ -342,6 +432,10 @@ async function createWechatNativeOrderV2(
     product_id: input.outTradeNo,
   }
 
+  if (input.timeExpire) {
+    params.time_expire = buildV2TimeExpire(input.timeExpire)
+  }
+
   if (input.attach) {
     params.attach = input.attach
   }
@@ -368,6 +462,159 @@ async function createWechatNativeOrderV2(
     prepayId: parsed.prepay_id || null,
     mode: "v2",
     raw: parsed,
+  }
+}
+
+async function createWechatJsapiOrderV2(
+  input: JsapiOrderInput,
+): Promise<JsapiOrderResult> {
+  if (!env.WX_APP_ID || !env.WX_MCH_ID || !env.WX_MCH_KEY) {
+    throw new Error("微信支付 v2 参数未配置完整")
+  }
+
+  const totalFee = input.amountFen
+  if (!totalFee || totalFee <= 0) {
+    throw new Error("支付金额不合法")
+  }
+
+  const params: Record<string, string> = {
+    appid: env.WX_APP_ID,
+    mch_id: env.WX_MCH_ID,
+    nonce_str: buildNonceStr(),
+    body: input.description.slice(0, 40),
+    out_trade_no: input.outTradeNo,
+    total_fee: String(totalFee),
+    spbill_create_ip: input.clientIp || "127.0.0.1",
+    notify_url: env.wxNotifyUrl,
+    trade_type: "JSAPI",
+    openid: input.openid,
+  }
+
+  if (input.timeExpire) {
+    params.time_expire = buildV2TimeExpire(input.timeExpire)
+  }
+
+  if (input.attach) {
+    params.attach = input.attach
+  }
+
+  params.sign = createV2Sign(params, env.WX_MCH_KEY)
+  const xml = buildXml(params)
+  const responseXml = await postWechatV2UnifiedOrder(xml)
+  const parsed = parseXml(responseXml)
+
+  if (parsed.return_code !== "SUCCESS") {
+    throw new Error(parsed.return_msg || "微信支付接口返回错误")
+  }
+
+  if (parsed.result_code !== "SUCCESS") {
+    throw new Error(parsed.err_code_des || parsed.err_code || "微信支付下单失败")
+  }
+
+  if (!parsed.prepay_id) {
+    throw new Error("微信支付下单成功但未返回 prepay_id")
+  }
+
+  return {
+    prepayId: parsed.prepay_id,
+    payParams: buildJsapiPayParamsV2(parsed.prepay_id),
+    mode: "v2",
+    raw: parsed,
+  }
+}
+
+function buildJsapiPayParamsV2(prepayId: string): WechatJsapiPayParams {
+  if (!env.WX_APP_ID || !env.WX_MCH_KEY) {
+    throw new Error("微信支付 v2 参数未配置完整")
+  }
+
+  const payParams = {
+    appId: env.WX_APP_ID,
+    timeStamp: Math.floor(Date.now() / 1000).toString(),
+    nonceStr: buildNonceStr(),
+    package: `prepay_id=${prepayId}`,
+    signType: "MD5" as const,
+  }
+
+  return {
+    ...payParams,
+    paySign: createV2Sign(payParams, env.WX_MCH_KEY),
+  }
+}
+
+function buildJsapiPayParamsV3(prepayId: string): WechatJsapiPayParams {
+  if (!env.WX_APP_ID) {
+    throw new Error("微信支付 AppID 未配置")
+  }
+
+  const packageValue = `prepay_id=${prepayId}`
+  const payParams = {
+    appId: env.WX_APP_ID,
+    timeStamp: Math.floor(Date.now() / 1000).toString(),
+    nonceStr: buildNonceStr(),
+    package: packageValue,
+    signType: "RSA" as const,
+  }
+
+  return {
+    ...payParams,
+    paySign: signMessage(
+      `${payParams.appId}\n${payParams.timeStamp}\n${payParams.nonceStr}\n${packageValue}\n`,
+    ),
+  }
+}
+
+export async function getWechatOauthOpenid(code: string) {
+  if (!env.WX_APP_ID || !env.WX_APP_SECRET) {
+    throw new Error("微信公众号网页授权参数未配置完整")
+  }
+
+  const params = new URLSearchParams({
+    appid: env.WX_APP_ID,
+    secret: env.WX_APP_SECRET,
+    code,
+    grant_type: "authorization_code",
+  })
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), WECHAT_REQUEST_TIMEOUT_MS)
+
+  let response: Response
+  try {
+    response = await fetch(`${WECHAT_OAUTH_BASE}/sns/oauth2/access_token?${params}`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`微信网页授权请求超时 (${WECHAT_REQUEST_TIMEOUT_MS}ms)`)
+    }
+
+    throw error
+  } finally {
+    clearTimeout(timeout)
+  }
+
+  const data = (await response.json().catch(() => null)) as
+    | {
+        openid?: string
+        scope?: string
+        errcode?: number
+        errmsg?: string
+      }
+    | null
+
+  if (!response.ok || !data || data.errcode || !data.openid) {
+    throw new Error(data?.errmsg || "微信网页授权获取 openid 失败")
+  }
+
+  return {
+    openid: data.openid,
+    scope: data.scope ?? null,
   }
 }
 

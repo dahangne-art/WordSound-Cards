@@ -13,7 +13,18 @@ import {
   VIP_MONTHLY_GENERATION_COUNT,
   VIP_MONTHLY_GIFT_CREDITS,
 } from "@/lib/pricing"
+import {
+  cacheWechatPayOpenidFromUrl,
+  getWechatPayOpenidOrRedirect,
+  invokeWechatJsapiPay,
+  isWechatBrowser,
+  type WechatJsapiPayParams,
+} from "@/lib/wechat-jsapi-pay"
 import type { MembershipPlan } from "@/types/user"
+
+function delay(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
 
 export default function MembershipPage() {
   const { user, refresh } = useAuth()
@@ -30,6 +41,7 @@ export default function MembershipPage() {
   const [currentAmountFen, setCurrentAmountFen] = useState<number | null>(null)
   const [currentExpiredAt, setCurrentExpiredAt] = useState<string | null>(null)
   const [checkingStatus, setCheckingStatus] = useState(false)
+  const [wechatBrowser, setWechatBrowser] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -44,6 +56,16 @@ export default function MembershipPage() {
     })()
   }, [])
 
+  useEffect(() => {
+    const inWechat = isWechatBrowser()
+    setWechatBrowser(inWechat)
+    if (!inWechat) return
+
+    void cacheWechatPayOpenidFromUrl().catch((err) => {
+      setError(err instanceof Error ? err.message : "微信授权失败，请重新打开页面")
+    })
+  }, [])
+
   function clearPaymentDialogState() {
     setPaymentDialogOpen(false)
     setPaymentQrDataUrl(null)
@@ -53,8 +75,9 @@ export default function MembershipPage() {
     setCurrentExpiredAt(null)
   }
 
-  async function checkOrderStatus(options?: { withLoading?: boolean }) {
-    if (!currentOrderNo) return
+  async function checkOrderStatus(options?: { withLoading?: boolean; orderNo?: string }) {
+    const orderNo = options?.orderNo ?? currentOrderNo
+    if (!orderNo) return false
 
     if (options?.withLoading) {
       setCheckingStatus(true)
@@ -66,19 +89,20 @@ export default function MembershipPage() {
         order: {
           status: string
         }
-      }>(`/api/orders/${currentOrderNo}`)
+      }>(`/api/orders/${orderNo}`)
 
       if (data.order.status === "paid") {
         const successMessage = `${currentPlanName ?? "VIP 月卡"} 已开通，赠送积分已到账`
         clearPaymentDialogState()
         setSuccess(successMessage)
         await refresh()
-        return
+        return true
       }
 
       if (["closed", "failed"].includes(data.order.status)) {
         clearPaymentDialogState()
         setError("会员订单已关闭，请重新发起支付")
+        return true
       }
     } catch (err) {
       if (options?.withLoading) {
@@ -89,6 +113,18 @@ export default function MembershipPage() {
         setCheckingStatus(false)
       }
     }
+
+    return false
+  }
+
+  async function waitForPaidOrder(orderNo: string) {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const settled = await checkOrderStatus({ orderNo })
+      if (settled) return
+      await delay(1500)
+    }
+
+    setSuccess("支付已提交，会员状态会在微信回调完成后刷新")
   }
 
   async function onBuy(plan: MembershipPlan) {
@@ -97,6 +133,9 @@ export default function MembershipPage() {
     setError(null)
 
     try {
+      const openid = isWechatBrowser() ? await getWechatPayOpenidOrRedirect() : null
+      if (isWechatBrowser() && !openid) return
+
       const orderData = await apiFetch<{
         order: {
           orderNo: string
@@ -107,6 +146,31 @@ export default function MembershipPage() {
           planId: plan.id,
         }),
       })
+
+      if (openid) {
+        const paymentData = await apiFetch<{
+          payment: {
+            orderNo: string
+            payParams: WechatJsapiPayParams
+            amountFen: number
+            expiredAt?: string | null
+          }
+        }>("/api/payments/wechat/jsapi", {
+          method: "POST",
+          body: JSON.stringify({
+            orderNo: orderData.order.orderNo,
+            openid,
+          }),
+        })
+
+        setCurrentOrderNo(paymentData.payment.orderNo)
+        setCurrentPlanName(plan.name)
+        setCurrentAmountFen(paymentData.payment.amountFen)
+        setCurrentExpiredAt(paymentData.payment.expiredAt ?? null)
+        await invokeWechatJsapiPay(paymentData.payment.payParams)
+        await waitForPaidOrder(paymentData.payment.orderNo)
+        return
+      }
 
       const paymentData = await apiFetch<{
         payment: {
@@ -234,6 +298,8 @@ export default function MembershipPage() {
                 </>
               ) : isCurrentTier ? (
                 "续费 VIP"
+              ) : wechatBrowser ? (
+                "微信内开通 VIP"
               ) : (
                 "开通 VIP"
               )}
