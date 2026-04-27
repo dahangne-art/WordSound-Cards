@@ -12,6 +12,9 @@ type IthnikChatOptions = {
   model: string
   messages: IthnikMessage[]
   gateway?: IthnikGatewayScope
+  imageProvider?: ImageProvider
+  apiKeyEnvNames?: string[]
+  baseUrl?: string
   timeoutMs?: number
   temperature?: number
   maxTokens?: number
@@ -29,6 +32,10 @@ type IthnikImageOptions = {
   prompt: string
   aspectRatio?: ImageAspectRatio
   size?: string
+  model?: string
+  endpointMode?: "chat" | "native"
+  apiKeyEnvNames?: string[]
+  baseUrl?: string
   extraBody?: Record<string, unknown>
   timeoutMs?: number
   retry?: IthnikRetryOptions
@@ -90,7 +97,14 @@ function readGatewayEnv(...names: string[]) {
   return null
 }
 
-export function getIthnikBaseUrl(scope: IthnikGatewayScope = "image") {
+export function getIthnikBaseUrl(
+  scope: IthnikGatewayScope = "image",
+  override?: string | null,
+) {
+  if (override?.trim()) {
+    return override.trim().replace(/\/+$/, "")
+  }
+
   const baseUrl =
     scope === "text"
       ? readGatewayEnv(
@@ -104,15 +118,21 @@ export function getIthnikBaseUrl(scope: IthnikGatewayScope = "image") {
   return (baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "")
 }
 
-function buildOpenAiCompatibleUrl(scope: IthnikGatewayScope = "image") {
-  const baseUrl = getIthnikBaseUrl(scope)
+function buildOpenAiCompatibleUrl(
+  scope: IthnikGatewayScope = "image",
+  baseUrlOverride?: string | null,
+) {
+  const baseUrl = getIthnikBaseUrl(scope, baseUrlOverride)
   return baseUrl.endsWith("/v1")
     ? `${baseUrl}/chat/completions`
     : `${baseUrl}/v1/chat/completions`
 }
 
-function buildGeminiGenerateContentUrl(model: string) {
-  const baseUrl = getIthnikBaseUrl("image")
+function buildGeminiGenerateContentUrl(
+  model: string,
+  baseUrlOverride?: string | null,
+) {
+  const baseUrl = getIthnikBaseUrl("image", baseUrlOverride)
   const origin = baseUrl.endsWith("/v1") ? baseUrl.slice(0, -3) : baseUrl
   return `${origin}/v1beta/models/${model}:generateContent`
 }
@@ -183,22 +203,53 @@ function getIthnikRetryMaxDelayMs(options?: IthnikRetryOptions) {
   )
 }
 
-function getGatewayApiKey(scope: IthnikGatewayScope = "image") {
+function getGatewayApiKey(
+  scope: IthnikGatewayScope = "image",
+  imageProvider?: ImageProvider,
+  apiKeyEnvNames?: string[],
+) {
+  const apiKeyOverride = apiKeyEnvNames?.length
+    ? readGatewayEnv(...apiKeyEnvNames)
+    : null
   const apiKey =
-    scope === "text"
+    apiKeyOverride ??
+    (scope === "text"
       ? readGatewayEnv(
           "ITHNIK_TEXT_API_KEY",
           "DEEPSEEK_API_KEY",
           "ITHNIK_API_KEY",
           "NEWAPI_API_KEY",
         )
-      : readGatewayEnv("ITHNIK_API_KEY", "NEWAPI_API_KEY")
+      : imageProvider === "gemini"
+        ? readGatewayEnv(
+            "ITHNIK_GEMINI_IMAGE_API_KEY",
+            "ITHNIK_IMAGE_API_KEY",
+            "ITHNIK_API_KEY",
+            "NEWAPI_API_KEY",
+          )
+        : imageProvider === "openai"
+          ? readGatewayEnv(
+              "ITHNIK_OPENAI_IMAGE_API_KEY",
+              "ITHNIK_IMAGE_API_KEY",
+              "ITHNIK_API_KEY",
+              "NEWAPI_API_KEY",
+            )
+          : readGatewayEnv(
+              "ITHNIK_IMAGE_API_KEY",
+              "ITHNIK_API_KEY",
+              "NEWAPI_API_KEY",
+            )
+      )
 
   if (!apiKey) {
     const message =
       scope === "text"
         ? "缺少环境变量 ITHNIK_TEXT_API_KEY（兼容回退 ITHNIK_API_KEY / NEWAPI_API_KEY）"
-        : "缺少环境变量 ITHNIK_API_KEY（兼容回退 NEWAPI_API_KEY）"
+        : imageProvider === "gemini"
+          ? "缺少环境变量 ITHNIK_GEMINI_IMAGE_API_KEY（兼容回退 ITHNIK_IMAGE_API_KEY / ITHNIK_API_KEY / NEWAPI_API_KEY）"
+          : imageProvider === "openai"
+            ? "缺少环境变量 ITHNIK_OPENAI_IMAGE_API_KEY（兼容回退 ITHNIK_IMAGE_API_KEY / ITHNIK_API_KEY / NEWAPI_API_KEY）"
+            : "缺少环境变量 ITHNIK_IMAGE_API_KEY（兼容回退 ITHNIK_API_KEY / NEWAPI_API_KEY）"
 
     throw new IthnikError(message)
   }
@@ -218,9 +269,13 @@ async function createIthnikChatCompletionOnce(
   options: IthnikChatOptions,
 ): Promise<IthnikChatResult> {
   const gateway = options.gateway ?? "text"
-  const apiKey = getGatewayApiKey(gateway)
+  const apiKey = getGatewayApiKey(
+    gateway,
+    options.imageProvider,
+    options.apiKeyEnvNames,
+  )
 
-  const response = await fetch(buildOpenAiCompatibleUrl(gateway), {
+  const response = await fetch(buildOpenAiCompatibleUrl(gateway, options.baseUrl), {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -276,7 +331,16 @@ async function createIthnikChatCompletionOnce(
 export async function createIthnikImageCompletion(
   options: IthnikImageOptions,
 ): Promise<IthnikChatResult> {
-  if (options.provider === "gemini") {
+  const endpointMode =
+    options.endpointMode ??
+    (readGatewayEnv("ITHNIK_GEMINI_IMAGE_ENDPOINT")?.toLowerCase() === "native"
+      ? "native"
+      : "chat")
+
+  if (
+    options.provider === "gemini" &&
+    endpointMode === "native"
+  ) {
     return createIthnikGeminiImageCompletion(options)
   }
 
@@ -286,9 +350,13 @@ export async function createIthnikImageCompletion(
 async function createIthnikOpenAiImageCompletion(
   options: IthnikImageOptions,
 ): Promise<IthnikChatResult> {
+  const model = options.model ?? getIthnikImageModel(options.provider)
   const { data, requestId } = await createIthnikChatCompletion({
-    model: getIthnikImageModel(options.provider),
+    model,
     gateway: "image",
+    imageProvider: options.provider,
+    apiKeyEnvNames: options.apiKeyEnvNames,
+    baseUrl: options.baseUrl,
     timeoutMs: options.timeoutMs ?? getIthnikImageTimeoutMs(),
     retry: options.retry,
     extraBody: options.extraBody,
@@ -317,10 +385,10 @@ async function createIthnikGeminiImageCompletion(
 async function createIthnikGeminiImageCompletionOnce(
   options: IthnikImageOptions,
 ): Promise<IthnikChatResult> {
-  const apiKey = getGatewayApiKey()
-  const model = getIthnikImageModel("gemini")
+  const apiKey = getGatewayApiKey("image", "gemini", options.apiKeyEnvNames)
+  const model = options.model ?? getIthnikImageModel("gemini")
   const response = await fetch(
-    buildGeminiGenerateContentUrl(model),
+    buildGeminiGenerateContentUrl(model, options.baseUrl),
     {
       method: "POST",
       headers: {
@@ -492,6 +560,13 @@ export function extractImageUrls(data: unknown): string[] {
   }
 
   for (const text of extractAssistantTexts(data)) {
+    const dataUrlMatches = text.matchAll(
+      /data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=_-]+/gi,
+    )
+    for (const match of dataUrlMatches) {
+      add(match[0])
+    }
+
     const markdownMatches = text.matchAll(/!\[[^\]]*]\((https?:\/\/[^)\s]+)\)/g)
     for (const match of markdownMatches) {
       add(match[1])

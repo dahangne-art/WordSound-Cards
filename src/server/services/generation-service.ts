@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, asc, desc, eq, inArray, isNull, like } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, isNull, like } from "drizzle-orm"
 
 import {
   getGenerationCost,
@@ -33,6 +33,10 @@ import {
   createGenerationNo,
   createGenerationVariantGroupNo,
 } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { compactBeijingDate, nowIso } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
@@ -1436,46 +1440,57 @@ export async function processGenerationVariantGroup(input: {
 export async function listGenerationsByUser(userId: number, page = 1, pageSize = 20) {
   await ensureDatabaseSchema()
 
-  const offset = (page - 1) * pageSize
-  return db
-    .select({
-      id: generationRecords.id,
-      generationNo: generationRecords.generationNo,
-      batchId: generationRecords.batchId,
-      batchIndex: generationRecords.batchIndex,
-      variantGroupNo: generationRecords.variantGroupNo,
-      variantIndex: generationRecords.variantIndex,
-      variantCount: generationRecords.variantCount,
-      variantTotalCostCredits: generationRecords.variantTotalCostCredits,
-      sourceGenerationId: generationRecords.sourceGenerationId,
-      rootGenerationId: generationRecords.rootGenerationId,
-      feedbackCaseId: generationRecords.feedbackCaseId,
-      regenerationIndex: generationRecords.regenerationIndex,
-      billingMode: generationRecords.billingMode,
-      qualityStatus: generationRecords.qualityStatus,
-      topic: generationRecords.topic,
-      style: generationRecords.style,
-      provider: generationRecords.provider,
-      imageUrl: generationRecords.imageUrl,
-      costCredits: generationRecords.costCredits,
-      status: generationRecords.status,
-      watermarkEnabled: generationRecords.watermarkEnabled,
-      inputPayload: generationRecords.inputPayload,
-      errorMessage: generationRecords.errorMessage,
-      downloadFileName: generationRecords.downloadFileName,
-      createdAt: generationRecords.createdAt,
-      updatedAt: generationRecords.updatedAt,
-    })
-    .from(generationRecords)
-    .where(
-      and(
-        eq(generationRecords.userId, userId),
-        isNull(generationRecords.batchId),
-      ),
-    )
-    .orderBy(desc(generationRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const pagination = normalizePagination({ page, pageSize })
+  const where = and(
+    eq(generationRecords.userId, userId),
+    isNull(generationRecords.batchId),
+  )
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: generationRecords.id,
+        generationNo: generationRecords.generationNo,
+        batchId: generationRecords.batchId,
+        batchIndex: generationRecords.batchIndex,
+        variantGroupNo: generationRecords.variantGroupNo,
+        variantIndex: generationRecords.variantIndex,
+        variantCount: generationRecords.variantCount,
+        variantTotalCostCredits: generationRecords.variantTotalCostCredits,
+        sourceGenerationId: generationRecords.sourceGenerationId,
+        rootGenerationId: generationRecords.rootGenerationId,
+        feedbackCaseId: generationRecords.feedbackCaseId,
+        regenerationIndex: generationRecords.regenerationIndex,
+        billingMode: generationRecords.billingMode,
+        qualityStatus: generationRecords.qualityStatus,
+        topic: generationRecords.topic,
+        style: generationRecords.style,
+        provider: generationRecords.provider,
+        imageUrl: generationRecords.imageUrl,
+        costCredits: generationRecords.costCredits,
+        status: generationRecords.status,
+        watermarkEnabled: generationRecords.watermarkEnabled,
+        inputPayload: generationRecords.inputPayload,
+        errorMessage: generationRecords.errorMessage,
+        downloadFileName: generationRecords.downloadFileName,
+        createdAt: generationRecords.createdAt,
+        updatedAt: generationRecords.updatedAt,
+      })
+      .from(generationRecords)
+      .where(where)
+      .orderBy(desc(generationRecords.createdAt))
+      .limit(pagination.pageSize)
+      .offset(pagination.offset),
+    db.select({ total: count() }).from(generationRecords).where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function listGenerationVariantGroupsByUser(
@@ -1484,6 +1499,7 @@ export async function listGenerationVariantGroupsByUser(
   pageSize = 20,
 ) {
   await ensureDatabaseSchema()
+  const pagination = normalizePagination({ page, pageSize })
 
   const rows = await db
     .select({
@@ -1534,11 +1550,21 @@ export async function listGenerationVariantGroupsByUser(
     }
   }
 
-  const offset = (page - 1) * pageSize
-  return Array.from(groups.values())
+  const allGroups = Array.from(groups.values())
     .map((items) => serializeGenerationVariantGroup(items))
     .filter((group): group is NonNullable<typeof group> => Boolean(group))
-    .slice(offset, offset + pageSize)
+
+  return {
+    items: allGroups.slice(
+      pagination.offset,
+      pagination.offset + pagination.pageSize,
+    ),
+    pagination: buildPaginationMeta({
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: allGroups.length,
+    }),
+  }
 }
 
 export async function getGenerationByNo(generationNo: string, userId?: number) {
@@ -1569,9 +1595,10 @@ export async function listAdminGenerations(filters?: {
 }) {
   await ensureDatabaseSchema()
 
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
   if (filters?.userId) {
     conditions.push(eq(generationRecords.userId, filters.userId))
@@ -1593,37 +1620,52 @@ export async function listAdminGenerations(filters?: {
     )
   }
 
-  const rows = await db
-    .select({
-      id: generationRecords.id,
-      generationNo: generationRecords.generationNo,
-      userId: generationRecords.userId,
-      email: users.email,
-      batchIndex: generationRecords.batchIndex,
-      variantGroupNo: generationRecords.variantGroupNo,
-      variantIndex: generationRecords.variantIndex,
-      variantCount: generationRecords.variantCount,
-      variantTotalCostCredits: generationRecords.variantTotalCostCredits,
-      topic: generationRecords.topic,
-      style: generationRecords.style,
-      provider: generationRecords.provider,
-      costCredits: generationRecords.costCredits,
-      status: generationRecords.status,
-      imageUrl: generationRecords.imageUrl,
-      generateResult: generationRecords.generateResult,
-      errorMessage: generationRecords.errorMessage,
-      createdAt: generationRecords.createdAt,
-    })
-    .from(generationRecords)
-    .innerJoin(users, eq(users.id, generationRecords.userId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(generationRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: generationRecords.id,
+        generationNo: generationRecords.generationNo,
+        userId: generationRecords.userId,
+        email: users.email,
+        batchIndex: generationRecords.batchIndex,
+        variantGroupNo: generationRecords.variantGroupNo,
+        variantIndex: generationRecords.variantIndex,
+        variantCount: generationRecords.variantCount,
+        variantTotalCostCredits: generationRecords.variantTotalCostCredits,
+        topic: generationRecords.topic,
+        style: generationRecords.style,
+        provider: generationRecords.provider,
+        costCredits: generationRecords.costCredits,
+        status: generationRecords.status,
+        imageUrl: generationRecords.imageUrl,
+        generateResult: generationRecords.generateResult,
+        errorMessage: generationRecords.errorMessage,
+        createdAt: generationRecords.createdAt,
+      })
+      .from(generationRecords)
+      .innerJoin(users, eq(users.id, generationRecords.userId))
+      .where(where)
+      .orderBy(desc(generationRecords.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(generationRecords)
+      .innerJoin(users, eq(users.id, generationRecords.userId))
+      .where(where),
+  ])
 
-  return rows.map((record) => ({
-    ...record,
-    ...getGenerationResultSummary(record.generateResult),
-    errorMessage: sanitizePublicGenerationErrorMessage(record.errorMessage),
-  }))
+  return {
+    items: rows.map((record) => ({
+      ...record,
+      ...getGenerationResultSummary(record.generateResult),
+      errorMessage: sanitizePublicGenerationErrorMessage(record.errorMessage),
+    })),
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }

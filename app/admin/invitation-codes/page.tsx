@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -14,6 +15,9 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type InvitationCode = {
   id: number
@@ -59,30 +63,82 @@ export default function AdminInvitationCodesPage() {
   const [records, setRecords] = useState<InvitationRecord[]>([])
   const [form, setForm] = useState(emptyForm)
   const [filterCode, setFilterCode] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [codesPage, setCodesPage] = useState(1)
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [codesPagination, setCodesPagination] =
+    useState<PaginationMeta | null>(null)
+  const [recordsPagination, setRecordsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [codesLoading, setCodesLoading] = useState(true)
+  const [recordsLoading, setRecordsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadData() {
-    setLoading(true)
+  function buildFilterParams(page: number) {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    })
+    if (filterCode.trim()) params.set("code", filterCode.trim())
+    return params
+  }
+
+  async function loadCodes(nextPage = codesPage) {
+    setCodesLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams()
-      if (filterCode.trim()) params.set("code", filterCode.trim())
-      const [codesData, recordsData] = await Promise.all([
-        apiFetch<{ codes: InvitationCode[] }>(
-          `/api/admin/invitation-codes${params.toString() ? `?${params}` : ""}`,
-        ),
-        apiFetch<{ records: InvitationRecord[] }>(
-          `/api/admin/invitation-records${params.toString() ? `?${params}` : ""}`,
-        ),
-      ])
-      setCodes(codesData.codes)
-      setRecords(recordsData.records)
+      const params = buildFilterParams(nextPage)
+      const data = await apiFetch<{
+        codes: InvitationCode[]
+        pagination: PaginationMeta
+      }>(`/api/admin/invitation-codes?${params.toString()}`)
+      if (data.codes.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setCodesPage(previousPage)
+        await loadCodes(previousPage)
+        return
+      }
+      setCodes(data.codes)
+      setCodesPagination(data.pagination)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "邀请码数据加载失败")
+      setError(err instanceof Error ? err.message : "邀请码加载失败")
     } finally {
-      setLoading(false)
+      setCodesLoading(false)
     }
+  }
+
+  async function loadRecords(nextPage = recordsPage) {
+    setRecordsLoading(true)
+    setError(null)
+    try {
+      const params = buildFilterParams(nextPage)
+      const data = await apiFetch<{
+        records: InvitationRecord[]
+        pagination: PaginationMeta
+      }>(`/api/admin/invitation-records?${params.toString()}`)
+      if (
+        data.records.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setRecordsPage(previousPage)
+        await loadRecords(previousPage)
+        return
+      }
+      setRecords(data.records)
+      setRecordsPagination(data.pagination)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "邀请记录加载失败")
+    } finally {
+      setRecordsLoading(false)
+    }
+  }
+
+  async function loadData(nextCodesPage = codesPage, nextRecordsPage = recordsPage) {
+    await Promise.all([
+      loadCodes(nextCodesPage),
+      loadRecords(nextRecordsPage),
+    ])
   }
 
   useEffect(() => {
@@ -103,7 +159,8 @@ export default function AdminInvitationCodesPage() {
       }),
     })
     setForm(emptyForm)
-    await loadData()
+    setCodesPage(1)
+    await loadCodes(1)
   }
 
   async function updateCode(item: InvitationCode, body: Record<string, unknown>) {
@@ -111,7 +168,7 @@ export default function AdminInvitationCodesPage() {
       method: "PUT",
       body: JSON.stringify(body),
     })
-    await loadData()
+    await loadCodes(codesPage)
   }
 
   async function editCode(item: InvitationCode) {
@@ -209,10 +266,20 @@ export default function AdminInvitationCodesPage() {
           onChange={(e) => setFilterCode(e.target.value.toUpperCase())}
           placeholder="按邀请码筛选"
         />
-        <Button onClick={() => void loadData()}>筛选</Button>
+        <Button
+          onClick={() => {
+            setCodesPage(1)
+            setRecordsPage(1)
+            void loadData(1, 1)
+          }}
+        >
+          筛选
+        </Button>
       </div>
 
-      {loading ? <div className="text-sm text-muted-foreground">正在加载邀请码…</div> : null}
+      {codesLoading || recordsLoading ? (
+        <div className="text-sm text-muted-foreground">正在加载邀请码…</div>
+      ) : null}
       {error ? <div className="text-sm text-destructive">{error}</div> : null}
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -229,47 +296,68 @@ export default function AdminInvitationCodesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {codes.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell className="font-mono text-xs">{item.code}</TableCell>
-                <TableCell>
-                  <div>{item.name || "用户邀请码"}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {item.ownerEmail || "渠道码"}
-                  </div>
-                </TableCell>
-                <TableCell className="text-xs">
-                  新 +{item.inviteeRewardCredits} / 邀 +{item.inviterRewardCredits}
-                </TableCell>
-                <TableCell className="tabular-nums">
-                  {item.usedCount} / {item.maxUses ?? "不限"}
-                </TableCell>
-                <TableCell className="text-xs">
-                  {item.expiresAt ? formatDateTime(item.expiresAt) : "不过期"}
-                </TableCell>
-                <TableCell>{item.status}</TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void editCode(item)}>
-                      编辑
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        void updateCode(item, {
-                          status: item.status === "active" ? "inactive" : "active",
-                        })
-                      }
-                    >
-                      {item.status === "active" ? "停用" : "启用"}
-                    </Button>
-                  </div>
+            {codes.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={7}
+                  className="py-8 text-center text-sm text-muted-foreground"
+                >
+                  暂无邀请码
                 </TableCell>
               </TableRow>
-            ))}
+            ) : (
+              codes.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="font-mono text-xs">{item.code}</TableCell>
+                  <TableCell>
+                    <div>{item.name || "用户邀请码"}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {item.ownerEmail || "渠道码"}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    新 +{item.inviteeRewardCredits} / 邀 +{item.inviterRewardCredits}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {item.usedCount} / {item.maxUses ?? "不限"}
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    {item.expiresAt ? formatDateTime(item.expiresAt) : "不过期"}
+                  </TableCell>
+                  <TableCell>{item.status}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void editCode(item)}>
+                        编辑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void updateCode(item, {
+                            status: item.status === "active" ? "inactive" : "active",
+                          })
+                        }
+                      >
+                        {item.status === "active" ? "停用" : "启用"}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
+        {codesPagination ? (
+          <PaginationControls
+            pagination={codesPagination}
+            disabled={codesLoading}
+            onPageChange={(nextPage) => {
+              setCodesPage(nextPage)
+              void loadCodes(nextPage)
+            }}
+          />
+        ) : null}
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -310,6 +398,16 @@ export default function AdminInvitationCodesPage() {
             )}
           </TableBody>
         </Table>
+        {recordsPagination ? (
+          <PaginationControls
+            pagination={recordsPagination}
+            disabled={recordsLoading}
+            onPageChange={(nextPage) => {
+              setRecordsPage(nextPage)
+              void loadRecords(nextPage)
+            }}
+          />
+        ) : null}
       </section>
     </div>
   )

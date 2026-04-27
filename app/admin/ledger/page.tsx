@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -14,6 +15,9 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type LedgerItem = {
   id: number
@@ -32,20 +36,34 @@ export default function AdminLedgerPage() {
   const [email, setEmail] = useState("")
   const [changeType, setChangeType] = useState("")
   const [ledger, setLedger] = useState<LedgerItem[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadLedger() {
+  async function loadLedger(nextPage = page) {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
+      params.set("page", String(nextPage))
+      params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (changeType.trim()) params.set("changeType", changeType.trim())
-      const data = await apiFetch<{ ledger: LedgerItem[] }>(
+      const data = await apiFetch<{
+        ledger: LedgerItem[]
+        pagination: PaginationMeta
+      }>(
         `/api/admin/ledger${params.toString() ? `?${params.toString()}` : ""}`,
       )
+      if (data.ledger.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadLedger(previousPage)
+        return
+      }
       setLedger(data.ledger)
+      setPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "账本加载失败")
     } finally {
@@ -79,7 +97,14 @@ export default function AdminLedgerPage() {
           onChange={(e) => setChangeType(e.target.value)}
           placeholder="变动类型，如 recharge"
         />
-        <Button onClick={() => void loadLedger()}>筛选</Button>
+        <Button
+          onClick={() => {
+            setPage(1)
+            void loadLedger(1)
+          }}
+        >
+          筛选
+        </Button>
       </div>
 
       {loading ? <div className="text-sm text-muted-foreground">正在加载积分账本…</div> : null}
@@ -116,6 +141,16 @@ export default function AdminLedgerPage() {
             ))}
           </TableBody>
         </Table>
+        {pagination ? (
+          <PaginationControls
+            pagination={pagination}
+            disabled={loading}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              void loadLedger(nextPage)
+            }}
+          />
+        ) : null}
       </div>
     </div>
   )

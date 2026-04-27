@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, desc, eq, like, sql } from "drizzle-orm"
+import { and, count, desc, eq, like, sql } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
 import { redemptionCodes, redemptionRecords, users } from "@/src/server/db/schema"
@@ -8,7 +8,17 @@ import {
   createHumanCode,
   createRedemptionRecordNo,
 } from "@/src/server/utils/id"
-import { isFutureTime, isPastTime, nowIso } from "@/src/server/utils/time"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
+import {
+  isFutureTime,
+  isPastTime,
+  nowIso,
+  parseStoredDateTime,
+  toBeijingSqlDateTime,
+} from "@/src/server/utils/time"
 import { applyWalletChange, getWalletSummary } from "@/src/server/services/wallet-service"
 import {
   grantMembershipBenefit,
@@ -54,6 +64,84 @@ function assertRewardConfig(input: {
   ) {
     throw new Error("组合兑换码必须同时配置 credits 和 VIP 天数")
   }
+}
+
+function assertNonNegativeInteger(value: number, label: string) {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`${label}必须是大于等于 0 的整数`)
+  }
+}
+
+function assertPositiveInteger(value: number, label: string) {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${label}必须大于 0`)
+  }
+}
+
+function normalizeOptionalPositiveInteger(value: number | null | undefined, label: string) {
+  if (value == null) return null
+  assertPositiveInteger(value, label)
+  return value
+}
+
+function normalizeOptionalDateTime(value?: string | null) {
+  const trimmed = value?.trim() ?? ""
+  if (!trimmed) return null
+
+  const parsed = parseStoredDateTime(trimmed)
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error("兑换码时间格式不正确")
+  }
+
+  return toBeijingSqlDateTime(parsed)
+}
+
+function assertValidTimeWindow(startsAt: string | null, expiresAt: string | null) {
+  if (!startsAt || !expiresAt) return
+
+  const start = parseStoredDateTime(startsAt).getTime()
+  const end = parseStoredDateTime(expiresAt).getTime()
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    throw new Error("兑换码时间格式不正确")
+  }
+  if (end <= start) {
+    throw new Error("过期时间必须晚于生效时间")
+  }
+}
+
+function normalizeRewardValues(input: {
+  rewardType: string
+  rewardCredits: number
+  rewardVipDays: number
+}) {
+  const rewardType = normalizeRewardType(input.rewardType)
+  assertNonNegativeInteger(input.rewardCredits, "赠送积分")
+  assertNonNegativeInteger(input.rewardVipDays, "VIP 天数")
+
+  const rewardCredits =
+    rewardType === "credits" || rewardType === "mixed" ? input.rewardCredits : 0
+  const rewardVipDays =
+    rewardType === "vip_days" || rewardType === "mixed" ? input.rewardVipDays : 0
+
+  assertRewardConfig({
+    rewardType,
+    rewardCredits,
+    rewardVipDays,
+  })
+
+  return {
+    rewardType,
+    rewardCredits,
+    rewardVipDays,
+  }
+}
+
+function formatRewardText(input: { rewardCredits: number; rewardVipDays: number }) {
+  const parts = []
+  if (input.rewardVipDays > 0) parts.push(`VIP ${input.rewardVipDays} 天`)
+  if (input.rewardCredits > 0) parts.push(`${input.rewardCredits} credits`)
+  return parts.join(" + ") || "权益"
 }
 
 async function createUniqueRedemptionCode(executor: Executor, length = 10) {
@@ -162,16 +250,11 @@ export async function redeemCode(input: {
       throw new Error("该兑换码已使用")
     }
 
-    const rewardType = normalizeRewardType(code.rewardType)
-    assertRewardConfig({
-      rewardType,
+    const { rewardCredits, rewardVipDays } = normalizeRewardValues({
+      rewardType: code.rewardType,
       rewardCredits: code.rewardCredits,
       rewardVipDays: code.rewardVipDays,
     })
-    const rewardCredits =
-      rewardType === "credits" || rewardType === "mixed" ? code.rewardCredits : 0
-    const rewardVipDays =
-      rewardType === "vip_days" || rewardType === "mixed" ? code.rewardVipDays : 0
 
     let ledgerId: number | null = null
     if (rewardCredits > 0) {
@@ -252,16 +335,27 @@ export async function redeemCode(input: {
 }
 
 export async function listUserRedemptionRecords(userId: number, page = 1, pageSize = 20) {
-  const offset = Math.max(page - 1, 0) * pageSize
-  const rows = await db
-    .select()
-    .from(redemptionRecords)
-    .where(eq(redemptionRecords.userId, userId))
-    .orderBy(desc(redemptionRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const pagination = normalizePagination({ page, pageSize })
+  const where = eq(redemptionRecords.userId, userId)
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(redemptionRecords)
+      .where(where)
+      .orderBy(desc(redemptionRecords.createdAt))
+      .limit(pagination.pageSize)
+      .offset(pagination.offset),
+    db.select({ total: count() }).from(redemptionRecords).where(where),
+  ])
 
-  return rows.map(serializeRedemptionRecord)
+  return {
+    items: rows.map(serializeRedemptionRecord),
+    pagination: buildPaginationMeta({
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function listAdminRedemptionCodes(filters?: {
@@ -271,9 +365,10 @@ export async function listAdminRedemptionCodes(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
 
   if (filters?.code?.trim()) {
@@ -286,13 +381,26 @@ export async function listAdminRedemptionCodes(filters?: {
     conditions.push(eq(redemptionCodes.rewardType, filters.rewardType.trim()))
   }
 
-  return db
-    .select()
-    .from(redemptionCodes)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(redemptionCodes.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(redemptionCodes)
+      .where(where)
+      .orderBy(desc(redemptionCodes.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ total: count() }).from(redemptionCodes).where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function createRedemptionCode(input: {
@@ -308,7 +416,13 @@ export async function createRedemptionCode(input: {
   expiresAt?: string | null
   adminUserId: number
 }) {
-  assertRewardConfig(input)
+  const { rewardType, rewardCredits, rewardVipDays } = normalizeRewardValues(input)
+  const maxUses = normalizeOptionalPositiveInteger(input.maxUses, "总可兑换次数")
+  assertPositiveInteger(input.perUserLimit, "每用户限制")
+  const startsAt = normalizeOptionalDateTime(input.startsAt)
+  const expiresAt = normalizeOptionalDateTime(input.expiresAt)
+  assertValidTimeWindow(startsAt, expiresAt)
+
   const now = nowIso()
   const code = input.code?.trim()
     ? normalizeRedemptionCode(input.code)
@@ -319,14 +433,14 @@ export async function createRedemptionCode(input: {
     name: input.name.trim(),
     description: input.description?.trim() || null,
     status: "active",
-    rewardType: input.rewardType,
-    rewardCredits: input.rewardCredits,
-    rewardVipDays: input.rewardVipDays,
-    maxUses: input.maxUses ?? null,
+    rewardType,
+    rewardCredits,
+    rewardVipDays,
+    maxUses,
     usedCount: 0,
     perUserLimit: input.perUserLimit,
-    startsAt: input.startsAt ?? null,
-    expiresAt: input.expiresAt ?? null,
+    startsAt,
+    expiresAt,
     createdByAdminUserId: input.adminUserId,
     createdAt: now,
     updatedAt: now,
@@ -345,37 +459,48 @@ export async function createRedemptionCode(input: {
   return created
 }
 
-export async function createCreditRedemptionCodes(input: {
+export async function createRedemptionCodes(input: {
   quantity: number
+  rewardType: RedemptionRewardType
   rewardCredits: number
+  rewardVipDays: number
+  maxUses?: number | null
+  perUserLimit: number
+  startsAt?: string | null
+  expiresAt?: string | null
   adminUserId: number
 }) {
-  const quantity = Math.max(1, Math.min(500, input.quantity))
-  assertRewardConfig({
-    rewardType: "credits",
-    rewardCredits: input.rewardCredits,
-    rewardVipDays: 0,
-  })
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 500) {
+    throw new Error("生成数量必须在 1 到 500 之间")
+  }
+
+  const { rewardType, rewardCredits, rewardVipDays } = normalizeRewardValues(input)
+  const maxUses = normalizeOptionalPositiveInteger(input.maxUses, "总可兑换次数")
+  assertPositiveInteger(input.perUserLimit, "每用户限制")
+  const startsAt = normalizeOptionalDateTime(input.startsAt)
+  const expiresAt = normalizeOptionalDateTime(input.expiresAt)
+  assertValidTimeWindow(startsAt, expiresAt)
+  const rewardText = formatRewardText({ rewardCredits, rewardVipDays })
 
   return db.transaction(async (tx) => {
     const now = nowIso()
     const createdCodes: Array<typeof redemptionCodes.$inferSelect> = []
 
-    for (let index = 0; index < quantity; index += 1) {
+    for (let index = 0; index < input.quantity; index += 1) {
       const code = await createUniqueRedemptionCode(tx)
       await tx.insert(redemptionCodes).values({
         code,
-        name: `积分兑换码 ${input.rewardCredits}`,
-        description: `批量生成，每个兑换码 ${input.rewardCredits} credits`,
+        name: `${rewardText}兑换码`,
+        description: `批量生成，每个兑换码可兑换 ${rewardText}`,
         status: "active",
-        rewardType: "credits",
-        rewardCredits: input.rewardCredits,
-        rewardVipDays: 0,
-        maxUses: 1,
+        rewardType,
+        rewardCredits,
+        rewardVipDays,
+        maxUses,
         usedCount: 0,
-        perUserLimit: 1,
-        startsAt: null,
-        expiresAt: null,
+        perUserLimit: input.perUserLimit,
+        startsAt,
+        expiresAt,
         createdByAdminUserId: input.adminUserId,
         createdAt: now,
         updatedAt: now,
@@ -398,6 +523,24 @@ export async function createCreditRedemptionCodes(input: {
   })
 }
 
+export async function createCreditRedemptionCodes(input: {
+  quantity: number
+  rewardCredits: number
+  adminUserId: number
+}) {
+  return createRedemptionCodes({
+    quantity: input.quantity,
+    rewardType: "credits",
+    rewardCredits: input.rewardCredits,
+    rewardVipDays: 0,
+    maxUses: 1,
+    perUserLimit: 1,
+    startsAt: null,
+    expiresAt: null,
+    adminUserId: input.adminUserId,
+  })
+}
+
 export async function updateRedemptionCode(
   id: number,
   input: Partial<{
@@ -413,6 +556,8 @@ export async function updateRedemptionCode(
     expiresAt: string | null
   }>,
 ) {
+  assertPositiveInteger(id, "兑换码 ID")
+
   const [existing] = await db
     .select()
     .from(redemptionCodes)
@@ -423,11 +568,35 @@ export async function updateRedemptionCode(
     throw new Error("兑换码不存在")
   }
 
-  assertRewardConfig({
+  const rewardChanged =
+    input.rewardType !== undefined ||
+    input.rewardCredits !== undefined ||
+    input.rewardVipDays !== undefined
+  const reward = normalizeRewardValues({
     rewardType: input.rewardType ?? existing.rewardType,
     rewardCredits: input.rewardCredits ?? existing.rewardCredits,
     rewardVipDays: input.rewardVipDays ?? existing.rewardVipDays,
   })
+  const maxUses =
+    input.maxUses === undefined
+      ? undefined
+      : normalizeOptionalPositiveInteger(input.maxUses, "总可兑换次数")
+  if (maxUses !== undefined && maxUses !== null && maxUses < existing.usedCount) {
+    throw new Error("总可兑换次数不能小于已使用次数")
+  }
+  if (input.perUserLimit !== undefined) {
+    assertPositiveInteger(input.perUserLimit, "每用户限制")
+  }
+
+  const startsAt =
+    input.startsAt === undefined
+      ? existing.startsAt
+      : normalizeOptionalDateTime(input.startsAt)
+  const expiresAt =
+    input.expiresAt === undefined
+      ? existing.expiresAt
+      : normalizeOptionalDateTime(input.expiresAt)
+  assertValidTimeWindow(startsAt, expiresAt)
 
   await db
     .update(redemptionCodes)
@@ -435,20 +604,32 @@ export async function updateRedemptionCode(
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.rewardType !== undefined ? { rewardType: input.rewardType } : {}),
-      ...(input.rewardCredits !== undefined
-        ? { rewardCredits: input.rewardCredits }
+      ...(rewardChanged
+        ? {
+            rewardType: reward.rewardType,
+            rewardCredits: reward.rewardCredits,
+            rewardVipDays: reward.rewardVipDays,
+          }
         : {}),
-      ...(input.rewardVipDays !== undefined
-        ? { rewardVipDays: input.rewardVipDays }
-        : {}),
-      ...(input.maxUses !== undefined ? { maxUses: input.maxUses } : {}),
+      ...(maxUses !== undefined ? { maxUses } : {}),
       ...(input.perUserLimit !== undefined ? { perUserLimit: input.perUserLimit } : {}),
-      ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
-      ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt } : {}),
+      ...(input.startsAt !== undefined ? { startsAt } : {}),
+      ...(input.expiresAt !== undefined ? { expiresAt } : {}),
       updatedAt: nowIso(),
     })
     .where(eq(redemptionCodes.id, id))
+
+  const [updated] = await db
+    .select()
+    .from(redemptionCodes)
+    .where(eq(redemptionCodes.id, id))
+    .limit(1)
+
+  if (!updated) {
+    throw new Error("兑换码更新失败")
+  }
+
+  return updated
 }
 
 export async function listAdminRedemptionRecords(filters?: {
@@ -457,9 +638,10 @@ export async function listAdminRedemptionRecords(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
 
   if (filters?.code?.trim()) {
@@ -469,25 +651,42 @@ export async function listAdminRedemptionRecords(filters?: {
     conditions.push(like(users.email, `%${filters.userEmail.trim().toLowerCase()}%`))
   }
 
-  return db
-    .select({
-      id: redemptionRecords.id,
-      recordNo: redemptionRecords.recordNo,
-      code: redemptionRecords.code,
-      userId: redemptionRecords.userId,
-      email: users.email,
-      rewardCredits: redemptionRecords.rewardCredits,
-      rewardVipDays: redemptionRecords.rewardVipDays,
-      ledgerId: redemptionRecords.ledgerId,
-      membershipGrantId: redemptionRecords.membershipGrantId,
-      requestId: redemptionRecords.requestId,
-      clientIp: redemptionRecords.clientIp,
-      createdAt: redemptionRecords.createdAt,
-    })
-    .from(redemptionRecords)
-    .innerJoin(users, eq(users.id, redemptionRecords.userId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(redemptionRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: redemptionRecords.id,
+        recordNo: redemptionRecords.recordNo,
+        code: redemptionRecords.code,
+        userId: redemptionRecords.userId,
+        email: users.email,
+        rewardCredits: redemptionRecords.rewardCredits,
+        rewardVipDays: redemptionRecords.rewardVipDays,
+        ledgerId: redemptionRecords.ledgerId,
+        membershipGrantId: redemptionRecords.membershipGrantId,
+        requestId: redemptionRecords.requestId,
+        clientIp: redemptionRecords.clientIp,
+        createdAt: redemptionRecords.createdAt,
+      })
+      .from(redemptionRecords)
+      .innerJoin(users, eq(users.id, redemptionRecords.userId))
+      .where(where)
+      .orderBy(desc(redemptionRecords.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(redemptionRecords)
+      .innerJoin(users, eq(users.id, redemptionRecords.userId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }

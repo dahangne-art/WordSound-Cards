@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, desc, eq, like, sql } from "drizzle-orm"
+import { and, count, desc, eq, like, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/mysql-core"
 
 import {
@@ -23,6 +23,10 @@ import {
   createInvitationRebateRecordNo,
   createInvitationRecordNo,
 } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { isFutureTime, isPastTime, nowIso } from "@/src/server/utils/time"
 import { applyWalletChange } from "@/src/server/services/wallet-service"
 
@@ -519,11 +523,27 @@ export async function applyRechargeRebateOnPaidOrder(
   }
 }
 
-export async function getUserInvitationSummary(userId: number, origin?: string) {
+export async function getUserInvitationSummary(
+  userId: number,
+  origin?: string,
+  options?: {
+    recordsPage?: number
+    rebatePage?: number
+    pageSize?: number
+  },
+) {
   const inviteCode = await ensureUserInviteCode(userId)
   const inviteUrl = origin
     ? `${origin}/login?mode=register&invite=${encodeURIComponent(inviteCode)}`
     : `/login?mode=register&invite=${encodeURIComponent(inviteCode)}`
+  const recordsPagination = normalizePagination({
+    page: options?.recordsPage,
+    pageSize: options?.pageSize,
+  })
+  const rebatePagination = normalizePagination({
+    page: options?.rebatePage,
+    pageSize: options?.pageSize,
+  })
 
   const [registrationStats] = await db
     .select({
@@ -536,6 +556,7 @@ export async function getUserInvitationSummary(userId: number, origin?: string) 
   const [rebateStats] = await db
     .select({
       rechargeRebateCredits: sql<number>`coalesce(sum(${invitationRebateRecords.rebateCredits}), 0)`,
+      rebateCount: count(),
     })
     .from(invitationRebateRecords)
     .where(eq(invitationRebateRecords.inviterUserId, userId))
@@ -553,7 +574,8 @@ export async function getUserInvitationSummary(userId: number, origin?: string) 
     .innerJoin(users, eq(users.id, invitationRecords.inviteeUserId))
     .where(eq(invitationRecords.inviterUserId, userId))
     .orderBy(desc(invitationRecords.createdAt))
-    .limit(20)
+    .limit(recordsPagination.pageSize)
+    .offset(recordsPagination.offset)
 
   const rebateRows = await db
     .select({
@@ -567,7 +589,8 @@ export async function getUserInvitationSummary(userId: number, origin?: string) 
     .from(invitationRebateRecords)
     .where(eq(invitationRebateRecords.inviterUserId, userId))
     .orderBy(desc(invitationRebateRecords.createdAt))
-    .limit(20)
+    .limit(rebatePagination.pageSize)
+    .offset(rebatePagination.offset)
 
   const registrationRewardedCredits = Number(registrationStats?.rewardedCredits ?? 0)
   const rechargeRebateCredits = Number(rebateStats?.rechargeRebateCredits ?? 0)
@@ -589,6 +612,11 @@ export async function getUserInvitationSummary(userId: number, origin?: string) 
       inviterRewardCredits: row.inviterRewardCredits,
       createdAt: row.createdAt,
     })),
+    recordsPagination: buildPaginationMeta({
+      page: recordsPagination.page,
+      pageSize: recordsPagination.pageSize,
+      total: Number(registrationStats?.invitedCount ?? 0),
+    }),
     rechargeRebateRecords: rebateRows.map((row) => ({
       recordNo: row.recordNo,
       orderNo: row.orderNo,
@@ -597,6 +625,11 @@ export async function getUserInvitationSummary(userId: number, origin?: string) 
       rebateCredits: row.rebateCredits,
       createdAt: row.createdAt,
     })),
+    rechargeRebatePagination: buildPaginationMeta({
+      page: rebatePagination.page,
+      pageSize: rebatePagination.pageSize,
+      total: Number(rebateStats?.rebateCount ?? 0),
+    }),
   }
 }
 
@@ -607,9 +640,10 @@ export async function listAdminInvitationCodes(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
 
   if (filters?.code?.trim()) {
@@ -622,29 +656,46 @@ export async function listAdminInvitationCodes(filters?: {
     conditions.push(like(users.email, `%${filters.ownerEmail.trim().toLowerCase()}%`))
   }
 
-  return db
-    .select({
-      id: invitationCodes.id,
-      code: invitationCodes.code,
-      name: invitationCodes.name,
-      status: invitationCodes.status,
-      ownerUserId: invitationCodes.ownerUserId,
-      ownerEmail: users.email,
-      inviteeRewardCredits: invitationCodes.inviteeRewardCredits,
-      inviterRewardCredits: invitationCodes.inviterRewardCredits,
-      maxUses: invitationCodes.maxUses,
-      usedCount: invitationCodes.usedCount,
-      startsAt: invitationCodes.startsAt,
-      expiresAt: invitationCodes.expiresAt,
-      createdAt: invitationCodes.createdAt,
-      updatedAt: invitationCodes.updatedAt,
-    })
-    .from(invitationCodes)
-    .leftJoin(users, eq(users.id, invitationCodes.ownerUserId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(invitationCodes.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: invitationCodes.id,
+        code: invitationCodes.code,
+        name: invitationCodes.name,
+        status: invitationCodes.status,
+        ownerUserId: invitationCodes.ownerUserId,
+        ownerEmail: users.email,
+        inviteeRewardCredits: invitationCodes.inviteeRewardCredits,
+        inviterRewardCredits: invitationCodes.inviterRewardCredits,
+        maxUses: invitationCodes.maxUses,
+        usedCount: invitationCodes.usedCount,
+        startsAt: invitationCodes.startsAt,
+        expiresAt: invitationCodes.expiresAt,
+        createdAt: invitationCodes.createdAt,
+        updatedAt: invitationCodes.updatedAt,
+      })
+      .from(invitationCodes)
+      .leftJoin(users, eq(users.id, invitationCodes.ownerUserId))
+      .where(where)
+      .orderBy(desc(invitationCodes.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(invitationCodes)
+      .leftJoin(users, eq(users.id, invitationCodes.ownerUserId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function createAdminInvitationCode(input: {
@@ -726,9 +777,10 @@ export async function listAdminInvitationRecords(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
   const inviter = alias(users, "inviter_users")
 
@@ -740,28 +792,45 @@ export async function listAdminInvitationRecords(filters?: {
     conditions.push(like(inviter.email, `%${normalizedEmail}%`))
   }
 
-  return db
-    .select({
-      id: invitationRecords.id,
-      recordNo: invitationRecords.recordNo,
-      inviteCode: invitationRecords.inviteCode,
-      inviterUserId: invitationRecords.inviterUserId,
-      inviteeUserId: invitationRecords.inviteeUserId,
-      inviteeRewardCredits: invitationRecords.inviteeRewardCredits,
-      inviterRewardCredits: invitationRecords.inviterRewardCredits,
-      inviteeLedgerId: invitationRecords.inviteeLedgerId,
-      inviterLedgerId: invitationRecords.inviterLedgerId,
-      status: invitationRecords.status,
-      clientIp: invitationRecords.clientIp,
-      createdAt: invitationRecords.createdAt,
-      inviterEmail: inviter.email,
-    })
-    .from(invitationRecords)
-    .leftJoin(inviter, eq(inviter.id, invitationRecords.inviterUserId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(invitationRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: invitationRecords.id,
+        recordNo: invitationRecords.recordNo,
+        inviteCode: invitationRecords.inviteCode,
+        inviterUserId: invitationRecords.inviterUserId,
+        inviteeUserId: invitationRecords.inviteeUserId,
+        inviteeRewardCredits: invitationRecords.inviteeRewardCredits,
+        inviterRewardCredits: invitationRecords.inviterRewardCredits,
+        inviteeLedgerId: invitationRecords.inviteeLedgerId,
+        inviterLedgerId: invitationRecords.inviterLedgerId,
+        status: invitationRecords.status,
+        clientIp: invitationRecords.clientIp,
+        createdAt: invitationRecords.createdAt,
+        inviterEmail: inviter.email,
+      })
+      .from(invitationRecords)
+      .leftJoin(inviter, eq(inviter.id, invitationRecords.inviterUserId))
+      .where(where)
+      .orderBy(desc(invitationRecords.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(invitationRecords)
+      .leftJoin(inviter, eq(inviter.id, invitationRecords.inviterUserId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function listAdminInvitationRebateRecords(filters?: {
@@ -771,9 +840,10 @@ export async function listAdminInvitationRebateRecords(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
   const inviter = alias(users, "rebate_inviter_users")
   const invitee = alias(users, "rebate_invitee_users")
@@ -792,30 +862,48 @@ export async function listAdminInvitationRebateRecords(filters?: {
     conditions.push(like(invitationRebateRecords.orderNo, `%${filters.orderNo.trim()}%`))
   }
 
-  return db
-    .select({
-      id: invitationRebateRecords.id,
-      recordNo: invitationRebateRecords.recordNo,
-      orderId: invitationRebateRecords.orderId,
-      orderNo: invitationRebateRecords.orderNo,
-      inviterUserId: invitationRebateRecords.inviterUserId,
-      inviterEmail: inviter.email,
-      inviteeUserId: invitationRebateRecords.inviteeUserId,
-      inviteeEmail: invitee.email,
-      baseAmountFen: invitationRebateRecords.baseAmountFen,
-      rebateRateBps: invitationRebateRecords.rebateRateBps,
-      rebateAmountFen: invitationRebateRecords.rebateAmountFen,
-      creditUnitPriceFen: invitationRebateRecords.creditUnitPriceFen,
-      rebateCredits: invitationRebateRecords.rebateCredits,
-      ledgerId: invitationRebateRecords.ledgerId,
-      status: invitationRebateRecords.status,
-      createdAt: invitationRebateRecords.createdAt,
-    })
-    .from(invitationRebateRecords)
-    .innerJoin(inviter, eq(inviter.id, invitationRebateRecords.inviterUserId))
-    .innerJoin(invitee, eq(invitee.id, invitationRebateRecords.inviteeUserId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(invitationRebateRecords.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: invitationRebateRecords.id,
+        recordNo: invitationRebateRecords.recordNo,
+        orderId: invitationRebateRecords.orderId,
+        orderNo: invitationRebateRecords.orderNo,
+        inviterUserId: invitationRebateRecords.inviterUserId,
+        inviterEmail: inviter.email,
+        inviteeUserId: invitationRebateRecords.inviteeUserId,
+        inviteeEmail: invitee.email,
+        baseAmountFen: invitationRebateRecords.baseAmountFen,
+        rebateRateBps: invitationRebateRecords.rebateRateBps,
+        rebateAmountFen: invitationRebateRecords.rebateAmountFen,
+        creditUnitPriceFen: invitationRebateRecords.creditUnitPriceFen,
+        rebateCredits: invitationRebateRecords.rebateCredits,
+        ledgerId: invitationRebateRecords.ledgerId,
+        status: invitationRebateRecords.status,
+        createdAt: invitationRebateRecords.createdAt,
+      })
+      .from(invitationRebateRecords)
+      .innerJoin(inviter, eq(inviter.id, invitationRebateRecords.inviterUserId))
+      .innerJoin(invitee, eq(invitee.id, invitationRebateRecords.inviteeUserId))
+      .where(where)
+      .orderBy(desc(invitationRebateRecords.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(invitationRebateRecords)
+      .innerJoin(inviter, eq(inviter.id, invitationRebateRecords.inviterUserId))
+      .innerJoin(invitee, eq(invitee.id, invitationRebateRecords.inviteeUserId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }

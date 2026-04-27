@@ -5,6 +5,7 @@ import { Check, Loader2, Ticket } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -16,6 +17,9 @@ import {
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type RedemptionRecord = {
   id: string
@@ -35,8 +39,8 @@ function createRequestId() {
 
 function formatReward(record: Pick<RedemptionRecord, "rewardCredits" | "rewardVipDays">) {
   const parts = []
-  if (record.rewardCredits > 0) parts.push(`${record.rewardCredits} credits`)
   if (record.rewardVipDays > 0) parts.push(`VIP ${record.rewardVipDays} 天`)
+  if (record.rewardCredits > 0) parts.push(`${record.rewardCredits} credits`)
   return parts.length ? parts.join(" + ") : "-"
 }
 
@@ -45,18 +49,38 @@ export default function RedemptionPage() {
 
   const [code, setCode] = useState("")
   const [records, setRecords] = useState<RedemptionRecord[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [loadingRecords, setLoadingRecords] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadRecords() {
+  async function loadRecords(nextPage = page) {
     setLoadingRecords(true)
     try {
-      const data = await apiFetch<{ records: RedemptionRecord[] }>(
-        "/api/redemption-codes/records",
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      const data = await apiFetch<{
+        records: RedemptionRecord[]
+        pagination: PaginationMeta
+      }>(
+        `/api/redemption-codes/records?${params.toString()}`,
       )
+      if (
+        data.records.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadRecords(previousPage)
+        return
+      }
       setRecords(data.records)
+      setPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "兑换记录加载失败")
     } finally {
@@ -92,7 +116,8 @@ export default function RedemptionPage() {
 
       setCode("")
       setSuccess(`兑换成功，已到账 ${formatReward(data.record)}`)
-      await Promise.allSettled([refresh(), loadRecords()])
+      setPage(1)
+      await Promise.allSettled([refresh(), loadRecords(1)])
     } catch (err) {
       setError(err instanceof Error ? err.message : "兑换失败")
     } finally {
@@ -194,6 +219,16 @@ export default function RedemptionPage() {
             )}
           </TableBody>
         </Table>
+        {pagination ? (
+          <PaginationControls
+            pagination={pagination}
+            disabled={loadingRecords}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              void loadRecords(nextPage)
+            }}
+          />
+        ) : null}
       </section>
     </div>
   )

@@ -17,6 +17,7 @@ import {
 } from "@/src/server/services/generation-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 import type { GenerationVariantCount } from "@/lib/packages"
 
 const createSchema = z.object({
@@ -153,8 +154,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
-    const page = Number(searchParams.get("page") || "1")
-    const pageSize = Number(searchParams.get("pageSize") || "20")
+    const { page, pageSize } = parsePaginationParams(searchParams)
     const [rows, generationGroups] = await Promise.all([
       listGenerationsByUser(user.id, page, pageSize),
       listGenerationVariantGroupsByUser(user.id, page, pageSize),
@@ -162,8 +162,10 @@ export async function GET(request: Request) {
 
     return ok(
       {
-        generations: rows.map((record) => serializeGenerationRecord(record)),
-        generationGroups,
+        generations: rows.items.map((record) => serializeGenerationRecord(record)),
+        generationGroups: generationGroups.items,
+        generationsPagination: rows.pagination,
+        generationGroupsPagination: generationGroups.pagination,
       },
       { headers: { "Cache-Control": "no-store" } },
     )

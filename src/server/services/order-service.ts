@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, desc, eq, gte, like, lte } from "drizzle-orm"
+import { and, count, desc, eq, gte, like, lte, sql } from "drizzle-orm"
 
 import {
   CREDIT_UNIT_PRICE_FEN,
@@ -13,6 +13,10 @@ import { db } from "@/src/server/db"
 import { orders, users } from "@/src/server/db/schema"
 import { createOrderNo } from "@/src/server/utils/id"
 import { fenToYuan } from "@/src/server/utils/money"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { minutesFromNow, nowIso, toClientDateTime } from "@/src/server/utils/time"
 import { getPackageById } from "@/src/server/services/package-service"
 import { getMembershipPlanById } from "@/src/server/services/membership-plan-service"
@@ -156,14 +160,40 @@ export async function getOrderByOrderNo(orderNo: string, userId?: number) {
 }
 
 export async function listOrdersByUser(userId: number, page = 1, pageSize = 20) {
-  const offset = Math.max(page - 1, 0) * pageSize
-  return db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.userId, userId), eq(orders.orderType, "credit_recharge")))
-    .orderBy(desc(orders.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const pagination = normalizePagination({ page, pageSize })
+  const where = and(eq(orders.userId, userId), eq(orders.orderType, "credit_recharge"))
+  const [items, [totalRow], [summaryRow]] = await Promise.all([
+    db
+      .select()
+      .from(orders)
+      .where(where)
+      .orderBy(desc(orders.createdAt))
+      .limit(pagination.pageSize)
+      .offset(pagination.offset),
+    db.select({ total: count() }).from(orders).where(where),
+    db
+      .select({
+        totalPaidAmountFen: sql<number>`coalesce(sum(case when ${orders.status} = 'paid' then ${orders.amountFen} else 0 end), 0)`,
+        totalPaidCredits: sql<number>`coalesce(sum(case when ${orders.status} = 'paid' then ${orders.credits} + ${orders.bonusCredits} else 0 end), 0)`,
+      })
+      .from(orders)
+      .where(where),
+  ])
+  const totalPaidAmountFen = Number(summaryRow?.totalPaidAmountFen ?? 0)
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+    summary: {
+      totalPaidAmount: fenToYuan(totalPaidAmountFen),
+      totalPaidAmountFen,
+      totalPaidCredits: Number(summaryRow?.totalPaidCredits ?? 0),
+    },
+  }
 }
 
 export async function listAdminOrders(filters?: {
@@ -176,9 +206,10 @@ export async function listAdminOrders(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
   if (filters?.status?.trim()) {
     conditions.push(eq(orders.status, filters.status))
@@ -199,7 +230,8 @@ export async function listAdminOrders(filters?: {
     conditions.push(lte(orders.createdAt, `${filters.dateTo.trim()} 23:59:59.999`))
   }
 
-  return db
+  const where = conditions.length ? and(...conditions) : undefined
+  const base = db
     .select({
       id: orders.id,
       orderNo: orders.orderNo,
@@ -223,10 +255,28 @@ export async function listAdminOrders(filters?: {
     })
     .from(orders)
     .innerJoin(users, eq(users.id, orders.userId))
-    .where(conditions.length ? and(...conditions) : undefined)
+    .where(where)
     .orderBy(desc(orders.createdAt))
     .limit(pageSize)
     .offset(offset)
+
+  const [items, [totalRow]] = await Promise.all([
+    base,
+    db
+      .select({ total: count() })
+      .from(orders)
+      .innerJoin(users, eq(users.id, orders.userId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export function serializeOrder(order: NonNullable<Awaited<ReturnType<typeof getOrderByOrderNo>>>) {

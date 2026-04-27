@@ -108,6 +108,8 @@ type BatchGenerationRequest = {
 }
 
 const GENERATION_POLL_INTERVAL_MS = 5000
+const MODEL_BUSY_FAILURE_MESSAGE =
+  "因模型官方使用人数太多失败，非网站因素导致，请稍后再试，十分抱歉"
 
 const DEMO_IMAGES = [
   {
@@ -257,6 +259,7 @@ export function Workbench() {
     useState<GenerationRequest | null>(null)
   const [downloadingVariants, setDownloadingVariants] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [modelBusyFailureOpen, setModelBusyFailureOpen] = useState(false)
   const [generationFeedbackMessage, setGenerationFeedbackMessage] =
     useState<string | null>(null)
   const [qualityFeedbackOpen, setQualityFeedbackOpen] = useState(false)
@@ -271,6 +274,7 @@ export function Workbench() {
   const [pendingBatchRequest, setPendingBatchRequest] =
     useState<BatchGenerationRequest | null>(null)
   const generationRunIdRef = useRef(0)
+  const modelBusyFailureKeyRef = useRef<string | null>(null)
   const resultSelectionTouchedRef = useRef(false)
   const workbenchModeRef = useRef<WorkbenchMode>("single")
   const currentBatchNoRef = useRef<string | null>(null)
@@ -308,6 +312,14 @@ export function Workbench() {
     onSessionExpired: handleBatchSessionExpired,
     onRefresh: refreshBatchContext,
   })
+
+  const showModelBusyFailure = useCallback((key: string) => {
+    setError(MODEL_BUSY_FAILURE_MESSAGE)
+    if (modelBusyFailureKeyRef.current === key) return
+
+    modelBusyFailureKeyRef.current = key
+    setModelBusyFailureOpen(true)
+  }, [])
 
   const busy = stage === "expanding" || stage === "drawing"
   const batchBusy = creatingBatch
@@ -362,6 +374,47 @@ export function Workbench() {
   useEffect(() => {
     currentBatchNoRef.current = batch?.batchNo ?? null
   }, [batch?.batchNo])
+
+  useEffect(() => {
+    if (!batch) return
+
+    const itemCounts = batch.items.reduce(
+      (counts, item) => {
+        counts.total += 1
+        if (item.status === "queued") counts.queued += 1
+        else if (item.status === "processing") counts.processing += 1
+        else if (item.status === "success") counts.success += 1
+        else if (item.status === "failed") counts.failed += 1
+        return counts
+      },
+      {
+        total: 0,
+        queued: 0,
+        processing: 0,
+        success: 0,
+        failed: 0,
+      },
+    )
+    const totalCount = Math.max(batch.totalCount, itemCounts.total)
+    const failedCount = itemCounts.total > 0 ? itemCounts.failed : batch.failedCount
+    const successCount =
+      itemCounts.total > 0 ? itemCounts.success : batch.successCount
+    const activeCount =
+      itemCounts.total > 0
+        ? itemCounts.queued + itemCounts.processing
+        : batch.queuedCount + batch.processingCount
+
+    if (
+      totalCount > 0 &&
+      failedCount === totalCount &&
+      successCount === 0 &&
+      activeCount === 0
+    ) {
+      showModelBusyFailure(
+        `batch:${batch.batchNo}:${batch.updatedAt}:${failedCount}`,
+      )
+    }
+  }, [batch, showModelBusyFailure])
 
   useEffect(() => {
     if (hasVariantActivity || busy) return
@@ -852,10 +905,10 @@ export function Workbench() {
 
       const successCount = finalResults.filter(isSuccessfulGeneration).length
       if (successCount <= 0) {
-        throw new Error(
-          finalResults.find((item) => item.errorMessage)?.errorMessage ||
-            "生成失败，请稍后重试",
-        )
+        showModelBusyFailure(`single:${runId}`)
+        setStage("error")
+        await Promise.allSettled([refresh(), refreshGenerations()])
+        return
       }
 
       if (successCount < finalResults.length) {
@@ -871,17 +924,22 @@ export function Workbench() {
     } catch (err) {
       console.error("[workbench] generation error:", err)
       const sessionExpired = err instanceof ApiError && err.status === 401
+      const clientFailure =
+        err instanceof ApiError && err.status >= 400 && err.status < 500
       setResultItems((current) =>
         current.every((item) => item.generationNo.startsWith(`pending-${runId}-`))
           ? []
           : current,
       )
+      if (!sessionExpired && !clientFailure) {
+        showModelBusyFailure(`single:${runId}`)
+      }
       setError(
         sessionExpired
           ? "登录状态已失效，请重新登录"
-          : err instanceof Error
+          : clientFailure && err instanceof Error
             ? err.message
-            : "生成失败，请稍后重试",
+            : MODEL_BUSY_FAILURE_MESSAGE,
       )
       setStage("error")
       await Promise.allSettled([refresh(), refreshGenerations()])
@@ -1331,6 +1389,25 @@ export function Workbench() {
               onClick={handleConfirmGenerationNotice}
             >
               开始生成
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={modelBusyFailureOpen}
+        onOpenChange={setModelBusyFailureOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>生成失败</AlertDialogTitle>
+            <AlertDialogDescription>
+              {MODEL_BUSY_FAILURE_MESSAGE}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction className="w-full sm:w-auto">
+              知道了
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

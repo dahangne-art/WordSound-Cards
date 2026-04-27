@@ -20,6 +20,10 @@ import {
   createGenerationFeedbackEventNo,
   createGenerationNo,
 } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { compactBeijingDate, nowIso, startOfTodaySql } from "@/src/server/utils/time"
 import type {
   GenerationFeedbackProblemType,
@@ -1002,29 +1006,45 @@ export async function listSuperadminGenerationFeedbackCases(input?: {
 }) {
   await ensureDatabaseSchema()
 
-  const page = Math.max(input?.page ?? 1, 1)
-  const pageSize = Math.min(Math.max(input?.pageSize ?? 20, 1), 100)
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: input?.page,
+    pageSize: input?.pageSize,
+  })
   const conditions = getCaseListConditions(input)
+  const where = conditions.length ? and(...conditions) : undefined
 
-  const rows = await db
-    .select({
-      feedbackCase: generationFeedbackCases,
-      email: users.email,
-      phone: users.phone,
-      latestStatus: generationRecords.status,
-      latestImageUrl: generationRecords.imageUrl,
-    })
-    .from(generationFeedbackCases)
-    .innerJoin(users, eq(users.id, generationFeedbackCases.userId))
-    .leftJoin(
-      generationRecords,
-      eq(generationRecords.id, generationFeedbackCases.latestGenerationId),
-    )
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(generationFeedbackCases.updatedAt))
-    .limit(pageSize)
-    .offset(offset)
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select({
+        feedbackCase: generationFeedbackCases,
+        email: users.email,
+        phone: users.phone,
+        latestStatus: generationRecords.status,
+        latestImageUrl: generationRecords.imageUrl,
+      })
+      .from(generationFeedbackCases)
+      .innerJoin(users, eq(users.id, generationFeedbackCases.userId))
+      .leftJoin(
+        generationRecords,
+        eq(generationRecords.id, generationFeedbackCases.latestGenerationId),
+      )
+      .where(where)
+      .orderBy(
+        desc(generationFeedbackCases.lastReportedAt),
+        desc(generationFeedbackCases.id),
+      )
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(generationFeedbackCases)
+      .innerJoin(users, eq(users.id, generationFeedbackCases.userId))
+      .leftJoin(
+        generationRecords,
+        eq(generationRecords.id, generationFeedbackCases.latestGenerationId),
+      )
+      .where(where),
+  ])
 
   const caseIds = rows.map((row) => row.feedbackCase.id)
   const latestEvents = caseIds.length
@@ -1070,8 +1090,11 @@ export async function listSuperadminGenerationFeedbackCases(input?: {
 
   return {
     items,
-    page,
-    pageSize,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
   }
 }
 

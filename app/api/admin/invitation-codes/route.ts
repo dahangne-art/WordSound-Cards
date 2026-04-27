@@ -8,6 +8,7 @@ import {
 } from "@/src/server/services/invitation-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 const createSchema = z.object({
   code: z.string().trim().max(32).optional(),
@@ -23,15 +24,16 @@ export async function GET(request: Request) {
   try {
     await requireAdmin()
     const { searchParams } = new URL(request.url)
-    const codes = await listAdminInvitationCodes({
+    const { page, pageSize } = parsePaginationParams(searchParams)
+    const result = await listAdminInvitationCodes({
       code: searchParams.get("code") ?? undefined,
       status: searchParams.get("status") ?? undefined,
       ownerEmail: searchParams.get("ownerEmail") ?? undefined,
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
-    return ok({ codes })
+    return ok({ codes: result.items, pagination: result.pagination })
   } catch (error) {
     return errorToResponse(error)
   }

@@ -6,6 +6,7 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -19,6 +20,9 @@ import { apiFetch } from "@/lib/api-client"
 import { formatDateTime, formatGenerationCharge } from "@/lib/format"
 import { getImageProviderLabel } from "@/lib/packages"
 import type { GenerateImageAttempt, GenerationBatchPayload } from "@/types/generator"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type AdminGeneration = {
   id: string
@@ -60,9 +64,13 @@ function getBatchStatusLabel(status: string) {
 }
 
 function getUpstreamLabel(upstream?: string | null) {
+  if (upstream === "flxapi") return "FLX API"
   if (upstream === "openai_1024") return "1024Token"
-  if (upstream === "ithnik_gemini") return "ITHNIK Gemini"
-  if (upstream === "ithnik_openai") return "ITHNIK GPT"
+  if (upstream === "ithnik_openai_legacy") return "ITHNIK GPT 旧 token"
+  if (upstream === "ithnik_openai") return "ITHNIK GPT 专用 token"
+  if (upstream === "ithnik_nanobanana_legacy") return "ITHNIK Nano 旧 token"
+  if (upstream === "ithnik_gemini") return "ITHNIK Gemini 旧 token"
+  if (upstream === "ithnik_nanobanana") return "ITHNIK Nano 专用 token"
   if (upstream === "justicewonderful") return "免费兜底"
   return upstream || "-"
 }
@@ -118,6 +126,12 @@ export default function AdminGenerationsPage() {
   const [batchNo, setBatchNo] = useState("")
   const [generations, setGenerations] = useState<AdminGeneration[]>([])
   const [batches, setBatches] = useState<AdminBatch[]>([])
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [batchesPage, setBatchesPage] = useState(1)
+  const [recordsPagination, setRecordsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [batchesPagination, setBatchesPagination] =
+    useState<PaginationMeta | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<AdminBatch | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -125,19 +139,35 @@ export default function AdminGenerationsPage() {
   const [error, setError] = useState<string | null>(null)
   const [workerResult, setWorkerResult] = useState<string | null>(null)
 
-  async function loadGenerations() {
+  async function loadGenerations(nextPage = recordsPage) {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
+      params.set("page", String(nextPage))
+      params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
       if (generationNo.trim()) params.set("generationNo", generationNo.trim())
       if (groupNo.trim()) params.set("groupNo", groupNo.trim())
-      const data = await apiFetch<{ generations: AdminGeneration[] }>(
+      const data = await apiFetch<{
+        generations: AdminGeneration[]
+        pagination: PaginationMeta
+      }>(
         `/api/admin/generations${params.toString() ? `?${params.toString()}` : ""}`,
       )
+      if (
+        data.generations.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setRecordsPage(previousPage)
+        await loadGenerations(previousPage)
+        return
+      }
       setGenerations(data.generations)
+      setRecordsPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "生成记录加载失败")
     } finally {
@@ -145,18 +175,30 @@ export default function AdminGenerationsPage() {
     }
   }
 
-  async function loadBatches() {
+  async function loadBatches(nextPage = batchesPage) {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
+      params.set("page", String(nextPage))
+      params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
       if (batchNo.trim()) params.set("batchNo", batchNo.trim())
-      const data = await apiFetch<{ batches: AdminBatch[] }>(
+      const data = await apiFetch<{
+        batches: AdminBatch[]
+        pagination: PaginationMeta
+      }>(
         `/api/admin/generation-batches${params.toString() ? `?${params.toString()}` : ""}`,
       )
+      if (data.batches.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setBatchesPage(previousPage)
+        await loadBatches(previousPage)
+        return
+      }
       setBatches(data.batches)
+      setBatchesPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "批次加载失败")
     } finally {
@@ -166,10 +208,10 @@ export default function AdminGenerationsPage() {
 
   async function loadCurrentView() {
     if (view === "records") {
-      await loadGenerations()
+      await loadGenerations(recordsPage)
       return
     }
-    await loadBatches()
+    await loadBatches(batchesPage)
   }
 
   async function openBatchDetail(nextBatchNo: string) {
@@ -205,7 +247,7 @@ export default function AdminGenerationsPage() {
         `检查批次 ${data.result.batchesChecked} 个，处理 ${data.result.batchesProcessed} 个；检查导出 ${data.result.exportsChecked} 个，处理 ${data.result.exportsProcessed} 个，过期 ${data.result.exportsExpired} 个。`,
       )
       if (view === "batches") {
-        await loadBatches()
+        await loadBatches(batchesPage)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "后台恢复失败")
@@ -269,7 +311,19 @@ export default function AdminGenerationsPage() {
             placeholder="批次号"
           />
         ) : null}
-        <Button onClick={() => void loadCurrentView()}>筛选</Button>
+        <Button
+          onClick={() => {
+            if (view === "records") {
+              setRecordsPage(1)
+              void loadGenerations(1)
+              return
+            }
+            setBatchesPage(1)
+            void loadBatches(1)
+          }}
+        >
+          筛选
+        </Button>
       </div>
 
       {view === "batches" ? (
@@ -364,6 +418,16 @@ export default function AdminGenerationsPage() {
               ))}
             </TableBody>
           </Table>
+          {recordsPagination ? (
+            <PaginationControls
+              pagination={recordsPagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setRecordsPage(nextPage)
+                void loadGenerations(nextPage)
+              }}
+            />
+          ) : null}
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -445,6 +509,16 @@ export default function AdminGenerationsPage() {
               })}
             </TableBody>
           </Table>
+          {batchesPagination ? (
+            <PaginationControls
+              pagination={batchesPagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setBatchesPage(nextPage)
+                void loadBatches(nextPage)
+              }}
+            />
+          ) : null}
         </div>
       )}
 

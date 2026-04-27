@@ -28,8 +28,8 @@ export default function DashboardPage() {
   const todayCount = generations.filter(
     (g) => new Date(g.createdAt) >= today,
   ).length
-  const totalCount = generations.length
-  const totalSpent = recharges
+  const recentGenerationCount = generations.length
+  const recentSpent = recharges
     .filter((r) => r.status === "success")
     .reduce((sum, r) => sum + r.amount, 0)
 
@@ -101,25 +101,25 @@ export default function DashboardPage() {
 
         <div className="rounded-2xl border border-border bg-card p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
-            累计生成
+            最近生成
           </div>
           <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
-            {totalCount}
+            {recentGenerationCount}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            今日新增 {todayCount} 张
+            最近记录中今日 {todayCount} 张
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 md:col-span-2">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
-            累计充值
+            最近充值
           </div>
           <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
-            {formatCurrency(totalSpent)}
+            {formatCurrency(recentSpent)}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            共 {recharges.length} 笔订单
+            最近 {recharges.length} 笔订单
           </p>
         </div>
       </div>

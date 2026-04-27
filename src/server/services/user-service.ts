@@ -1,12 +1,16 @@
 import "server-only"
 
-import { and, desc, eq, like, sql } from "drizzle-orm"
+import { and, count, desc, eq, like, sql } from "drizzle-orm"
 
 import { REGISTER_GIFT_CREDITS } from "@/src/server/config/business"
 import { hashPassword, verifyPassword } from "@/src/server/auth/password"
 import { db } from "@/src/server/db"
 import { users } from "@/src/server/db/schema"
 import { createUserNo } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { nowIso } from "@/src/server/utils/time"
 import { applyWalletChange, ensureWallet, getWalletSummary } from "@/src/server/services/wallet-service"
 import { normalizeVipState } from "@/src/server/services/membership-service"
@@ -261,9 +265,10 @@ export async function listAdminUsers(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
 
   if (filters?.email?.trim()) {
@@ -276,13 +281,17 @@ export async function listAdminUsers(filters?: {
     conditions.push(eq(users.status, filters.status))
   }
 
-  const rows = await db
-    .select()
-    .from(users)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(users.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(users)
+      .where(where)
+      .orderBy(desc(users.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ total: count() }).from(users).where(where),
+  ])
 
   const mapped = await Promise.all(
     rows.map(async (user) => ({
@@ -290,7 +299,14 @@ export async function listAdminUsers(filters?: {
     })),
   )
 
-  return mapped
+  return {
+    items: mapped,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function updateUserStatus(userId: number, status: "active" | "disabled") {

@@ -8,6 +8,7 @@ import {
 } from "@/src/server/services/order-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 const createOrderSchema = z.object({
   credits: z.coerce.number().int().positive(),
@@ -42,13 +43,14 @@ export async function GET(request: Request) {
   try {
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
-    const page = Number(searchParams.get("page") || "1")
-    const pageSize = Number(searchParams.get("pageSize") || "20")
-    const orders = await listOrdersByUser(user.id, page, pageSize)
+    const { page, pageSize } = parsePaginationParams(searchParams)
+    const result = await listOrdersByUser(user.id, page, pageSize)
 
     return ok(
       {
-        orders: orders.map((order) => serializeOrder(order)),
+        orders: result.items.map((order) => serializeOrder(order)),
+        pagination: result.pagination,
+        summary: result.summary,
       },
       { headers: { "Cache-Control": "no-store" } },
     )

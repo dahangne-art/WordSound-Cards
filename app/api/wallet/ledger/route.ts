@@ -2,18 +2,18 @@ import { requireUser } from "@/src/server/auth/session"
 import { listWalletLedgerByUserId } from "@/src/server/services/wallet-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export async function GET(request: Request) {
   try {
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
-    const page = Number(searchParams.get("page") || "1")
-    const pageSize = Number(searchParams.get("pageSize") || "20")
+    const { page, pageSize } = parsePaginationParams(searchParams)
 
-    const ledger = await listWalletLedgerByUserId(user.id, page, pageSize)
+    const result = await listWalletLedgerByUserId(user.id, page, pageSize)
     return ok(
       {
-        ledger: ledger.map((item) => ({
+        ledger: result.items.map((item) => ({
           id: String(item.id),
           ledgerNo: item.ledgerNo,
           changeType: item.changeType,
@@ -24,6 +24,7 @@ export async function GET(request: Request) {
           remark: item.remark,
           createdAt: item.createdAt,
         })),
+        pagination: result.pagination,
       },
       { headers: { "Cache-Control": "no-store" } },
     )

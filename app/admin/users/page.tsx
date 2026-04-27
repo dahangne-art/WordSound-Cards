@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -14,6 +15,9 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type AdminUser = {
   id?: string
@@ -35,16 +39,32 @@ type AdminUser = {
 export default function AdminUsersPage() {
   const [keyword, setKeyword] = useState("")
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadUsers(email?: string) {
+  async function loadUsers(email = keyword, nextPage = page) {
     setLoading(true)
     setError(null)
     try {
-      const query = email ? `?email=${encodeURIComponent(email)}` : ""
-      const data = await apiFetch<{ users: AdminUser[] }>(`/api/admin/users${query}`)
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      if (email.trim()) params.set("email", email.trim())
+      const data = await apiFetch<{
+        users: AdminUser[]
+        pagination: PaginationMeta
+      }>(`/api/admin/users?${params.toString()}`)
+      if (data.users.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadUsers(email, previousPage)
+        return
+      }
       setUsers(data.users)
+      setPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "用户列表加载失败")
     } finally {
@@ -65,7 +85,7 @@ export default function AdminUsersPage() {
         status: nextStatus,
       }),
     })
-    await loadUsers(keyword)
+    await loadUsers(keyword, page)
   }
 
   async function adjustWallet(user: AdminUser) {
@@ -87,7 +107,7 @@ export default function AdminUsersPage() {
       }),
     })
 
-    await loadUsers(keyword)
+    await loadUsers(keyword, page)
   }
 
   return (
@@ -107,7 +127,14 @@ export default function AdminUsersPage() {
           onChange={(e) => setKeyword(e.target.value)}
           placeholder="按邮箱搜索"
         />
-        <Button onClick={() => void loadUsers(keyword)}>搜索</Button>
+        <Button
+          onClick={() => {
+            setPage(1)
+            void loadUsers(keyword, 1)
+          }}
+        >
+          搜索
+        </Button>
       </div>
 
       {loading ? <div className="text-sm text-muted-foreground">正在加载用户列表…</div> : null}
@@ -176,6 +203,16 @@ export default function AdminUsersPage() {
             ))}
           </TableBody>
         </Table>
+        {pagination ? (
+          <PaginationControls
+            pagination={pagination}
+            disabled={loading}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              void loadUsers(keyword, nextPage)
+            }}
+          />
+        ) : null}
       </div>
     </div>
   )

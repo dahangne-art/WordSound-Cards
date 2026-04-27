@@ -4,6 +4,7 @@ import {
 } from "@/src/server/auth/superadmin-session"
 import { listSuperadminGenerationFeedbackCases } from "@/src/server/services/generation-feedback-service"
 import { fail, ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export const dynamic = "force-dynamic"
 
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   try {
     await requireSuperadmin()
     const { searchParams } = new URL(request.url)
+    const { page, pageSize } = parsePaginationParams(searchParams)
     const result = await listSuperadminGenerationFeedbackCases({
       status: searchParams.get("status") ?? undefined,
       email: searchParams.get("email") ?? undefined,
@@ -23,8 +25,8 @@ export async function GET(request: Request) {
       provider: searchParams.get("provider") ?? undefined,
       sceneKey: searchParams.get("sceneKey") ?? undefined,
       reachedLimit: getBool(searchParams.get("reachedLimit")),
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
     return ok(result, { headers: superadminNoStoreHeaders })

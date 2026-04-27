@@ -11,6 +11,7 @@ import { GenerationVariantPanel } from "@/components/generation/generation-varia
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
 import { GenerationQualityFeedbackDialog } from "@/components/generation/generation-quality-feedback-dialog"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -32,9 +33,12 @@ import type {
   GenerationBatchPayload,
   GenerationBatchRetryMode,
 } from "@/types/generator"
+import type { PaginationMeta } from "@/types/pagination"
 import type { GenerationVariantGroup } from "@/types/user"
 
 type HistoryView = "images" | "batches"
+
+const PAGE_SIZE = 20
 
 function isTerminalBatchStatus(status: string) {
   return (
@@ -85,10 +89,20 @@ function getQualityRegenerationMessage(
 }
 
 export default function HistoryPage() {
-  const { generations, generationGroups, user, refresh, refreshGenerations } =
-    useAuth()
+  const { user, refresh, refreshGenerations } = useAuth()
   const [view, setView] = useState<HistoryView>("images")
+  const [imageGroups, setImageGroups] = useState<GenerationVariantGroup[]>([])
+  const [imageGroupsPage, setImageGroupsPage] = useState(1)
+  const [imageGroupsPagination, setImageGroupsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [generationsPagination, setGenerationsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [imageGroupsLoading, setImageGroupsLoading] = useState(true)
+  const [imageGroupsError, setImageGroupsError] = useState<string | null>(null)
   const [batches, setBatches] = useState<GenerationBatchPayload[]>([])
+  const [batchesPage, setBatchesPage] = useState(1)
+  const [batchesPagination, setBatchesPagination] =
+    useState<PaginationMeta | null>(null)
   const [batchesLoading, setBatchesLoading] = useState(false)
   const [batchesError, setBatchesError] = useState<string | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<GenerationBatchPayload | null>(null)
@@ -119,14 +133,65 @@ export default function HistoryPage() {
     )
   }
 
-  async function loadBatches() {
+  async function loadImageGroups(nextPage = imageGroupsPage) {
+    setImageGroupsLoading(true)
+    setImageGroupsError(null)
+    try {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      const data = await apiFetch<{
+        generationGroups: GenerationVariantGroup[]
+        generationsPagination: PaginationMeta
+        generationGroupsPagination: PaginationMeta
+      }>(`/api/generations?${params.toString()}`)
+      if (
+        data.generationGroups.length === 0 &&
+        nextPage > 1 &&
+        data.generationGroupsPagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setImageGroupsPage(previousPage)
+        await loadImageGroups(previousPage)
+        return
+      }
+      setImageGroups(data.generationGroups)
+      setGenerationsPagination(data.generationsPagination)
+      setImageGroupsPagination(data.generationGroupsPagination)
+    } catch (error) {
+      setImageGroupsError(
+        error instanceof Error ? error.message : "生成历史加载失败",
+      )
+    } finally {
+      setImageGroupsLoading(false)
+    }
+  }
+
+  async function loadBatches(nextPage = batchesPage) {
     setBatchesLoading(true)
     setBatchesError(null)
     try {
-      const data = await apiFetch<{ batches: GenerationBatchPayload[] }>(
-        "/api/generation-batches?pageSize=50",
-      )
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      const data = await apiFetch<{
+        batches: GenerationBatchPayload[]
+        pagination: PaginationMeta
+      }>(`/api/generation-batches?${params.toString()}`)
+      if (
+        data.batches.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setBatchesPage(previousPage)
+        await loadBatches(previousPage)
+        return
+      }
       setBatches(data.batches)
+      setBatchesPagination(data.pagination)
     } catch (error) {
       setBatchesError(error instanceof Error ? error.message : "批次加载失败")
     } finally {
@@ -369,7 +434,7 @@ export default function HistoryPage() {
       if (selectedBatch?.batchNo === targetBatch.batchNo) {
         await refreshSelectedBatch()
       } else {
-        await loadBatches()
+        await loadBatches(batchesPage)
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -395,25 +460,40 @@ export default function HistoryPage() {
     await Promise.allSettled([
       refresh(),
       refreshGenerations(),
+      loadImageGroups(imageGroupsPage),
       selectedBatch ? refreshSelectedBatch() : Promise.resolve(null),
     ])
   }
 
   useEffect(() => {
-    if (view === "batches") {
+    void loadImageGroups()
+  }, [])
+
+  useEffect(() => {
+    if (view === "batches" && !batchesPagination) {
       void loadBatches()
     }
   }, [view])
 
   useEffect(() => {
     if (!selectedImageGroup) return
-    const next = generationGroups.find(
+    const next = imageGroups.find(
       (group) => group.variantGroupNo === selectedImageGroup.variantGroupNo,
     )
     if (next) {
       setSelectedImageGroup(next)
     }
-  }, [generationGroups, selectedImageGroup?.variantGroupNo])
+  }, [imageGroups, selectedImageGroup?.variantGroupNo])
+
+  const imageGroupTotalLabel = imageGroupsPagination
+    ? `${imageGroupsPagination.total} 个`
+    : "加载中"
+  const generationTotalLabel = generationsPagination
+    ? `${generationsPagination.total} 条`
+    : "加载中"
+  const batchTotalLabel = batchesPagination
+    ? `${batchesPagination.total} 个`
+    : "切换后加载"
 
   return (
     <div className="space-y-6">
@@ -423,8 +503,8 @@ export default function HistoryPage() {
             生成历史
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            候选图组 {generationGroups.length} 个 · 图片 {generations.length} 条 ·
-            批次 {batches.length} 个
+            候选图组 {imageGroupTotalLabel} · 图片 {generationTotalLabel} · 批次{" "}
+            {batchTotalLabel}
           </p>
         </div>
         <Tabs value={view} onValueChange={(value) => setView(value as HistoryView)}>
@@ -436,7 +516,11 @@ export default function HistoryPage() {
       </div>
 
       {view === "images" ? (
-        generationGroups.length === 0 ? (
+        imageGroupsLoading ? (
+          <div className="text-sm text-muted-foreground">正在加载生成历史…</div>
+        ) : imageGroupsError ? (
+          <div className="text-sm text-destructive">{imageGroupsError}</div>
+        ) : imageGroups.length === 0 ? (
           <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
             <ImageIcon className="h-6 w-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
@@ -472,7 +556,7 @@ export default function HistoryPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {generationGroups.map((group) => {
+                  {imageGroups.map((group) => {
                     const successfulItems = getSuccessfulVariantItems(group)
                     const previewItems = successfulItems.slice(0, 4)
                     const hasDownload = successfulItems.length > 0
@@ -576,6 +660,16 @@ export default function HistoryPage() {
                   })}
                 </TableBody>
               </Table>
+              {imageGroupsPagination ? (
+                <PaginationControls
+                  pagination={imageGroupsPagination}
+                  disabled={imageGroupsLoading}
+                  onPageChange={(nextPage) => {
+                    setImageGroupsPage(nextPage)
+                    void loadImageGroups(nextPage)
+                  }}
+                />
+              ) : null}
             </div>
           </div>
         )
@@ -691,6 +785,16 @@ export default function HistoryPage() {
                   })}
                 </TableBody>
               </Table>
+              {batchesPagination ? (
+                <PaginationControls
+                  pagination={batchesPagination}
+                  disabled={batchesLoading}
+                  onPageChange={(nextPage) => {
+                    setBatchesPage(nextPage)
+                    void loadBatches(nextPage)
+                  }}
+                />
+              ) : null}
             </div>
           )}
         </div>

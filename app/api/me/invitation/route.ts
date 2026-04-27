@@ -3,12 +3,24 @@ import { getUserInvitationSummary } from "@/src/server/services/invitation-servi
 import { getPublicAppOrigin } from "@/src/server/utils/app-origin"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export async function GET(request: Request) {
   try {
     const user = await requireUser()
     const origin = getPublicAppOrigin(request)
-    const invitation = await getUserInvitationSummary(user.id, origin)
+    const { searchParams } = new URL(request.url)
+    const recordsPagination = parsePaginationParams(searchParams, {
+      pageParam: "recordsPage",
+    })
+    const rebatePagination = parsePaginationParams(searchParams, {
+      pageParam: "rebatePage",
+    })
+    const invitation = await getUserInvitationSummary(user.id, origin, {
+      recordsPage: recordsPagination.page,
+      rebatePage: rebatePagination.page,
+      pageSize: recordsPagination.pageSize,
+    })
 
     return ok(
       {

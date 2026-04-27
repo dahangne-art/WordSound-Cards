@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, asc, desc, eq, inArray, like, lte, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, like, lte, type SQL } from "drizzle-orm"
 
 import {
   BATCH_MAX_TOPICS,
@@ -40,6 +40,10 @@ import {
   createGenerationNo,
   createGenerationVariantGroupNo,
 } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { nowIso, toBeijingSqlDateTime } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
@@ -1185,19 +1189,25 @@ export async function listGenerationBatchesByUser(input: {
 }) {
   await ensureDatabaseSchema()
 
-  const page = Math.max(input.page ?? 1, 1)
-  const pageSize = Math.min(Math.max(input.pageSize ?? 20, 1), 50)
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: input.page,
+    pageSize: input.pageSize,
+    maxPageSize: 50,
+  })
+  const where = eq(generationBatches.userId, input.userId)
 
-  const batches = await db
-    .select()
-    .from(generationBatches)
-    .where(eq(generationBatches.userId, input.userId))
-    .orderBy(desc(generationBatches.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const [batches, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(generationBatches)
+      .where(where)
+      .orderBy(desc(generationBatches.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ total: count() }).from(generationBatches).where(where),
+  ])
 
-  return Promise.all(
+  const items = await Promise.all(
     batches.map(async (batch) => {
       const [rows, latestExport] = await Promise.all([
         getBatchRows(batch.id),
@@ -1206,6 +1216,15 @@ export async function listGenerationBatchesByUser(input: {
       return serializeBatch(batch, rows?.items ?? [], latestExport)
     }),
   )
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function retryFailedGenerationBatchItems(input: {
@@ -1355,9 +1374,11 @@ export async function listAdminGenerationBatches(filters?: {
 }) {
   await ensureDatabaseSchema()
 
-  const page = Math.max(filters?.page ?? 1, 1)
-  const pageSize = Math.min(Math.max(filters?.pageSize ?? 20, 1), 50)
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+    maxPageSize: 50,
+  })
   const conditions: SQL[] = []
 
   if (filters?.email?.trim()) {
@@ -1370,19 +1391,27 @@ export async function listAdminGenerationBatches(filters?: {
     conditions.push(eq(generationBatches.batchNo, filters.batchNo.trim()))
   }
 
-  const rows = await db
-    .select({
-      batch: generationBatches,
-      email: users.email,
-    })
-    .from(generationBatches)
-    .innerJoin(users, eq(users.id, generationBatches.userId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(generationBatches.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select({
+        batch: generationBatches,
+        email: users.email,
+      })
+      .from(generationBatches)
+      .innerJoin(users, eq(users.id, generationBatches.userId))
+      .where(where)
+      .orderBy(desc(generationBatches.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(generationBatches)
+      .innerJoin(users, eq(users.id, generationBatches.userId))
+      .where(where),
+  ])
 
-  return Promise.all(
+  const items = await Promise.all(
     rows.map(async (row) => {
       const [rows, latestExport] = await Promise.all([
         getBatchRows(row.batch.id),
@@ -1395,6 +1424,15 @@ export async function listAdminGenerationBatches(filters?: {
       }
     }),
   )
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function getAdminGenerationBatchByNo(batchNo: string) {

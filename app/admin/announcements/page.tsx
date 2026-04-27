@@ -7,6 +7,7 @@ import { AnnouncementFormDialog } from "@/components/admin/announcement-form-dia
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Select,
   SelectContent,
@@ -26,6 +27,9 @@ import { apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { AdminAnnouncement, AnnouncementStatus } from "@/types/announcement"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 function getStatusLabel(status: AnnouncementStatus) {
   if (status === "published") return "已发布"
@@ -55,6 +59,8 @@ function formatWindow(item: AdminAnnouncement) {
 
 export default function AdminAnnouncementsPage() {
   const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [keyword, setKeyword] = useState("")
   const [status, setStatus] = useState("all")
   const [loading, setLoading] = useState(true)
@@ -64,17 +70,33 @@ export default function AdminAnnouncementsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadAnnouncements() {
+  async function loadAnnouncements(nextPage = page) {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
+      params.set("page", String(nextPage))
+      params.set("pageSize", String(PAGE_SIZE))
       if (keyword.trim()) params.set("keyword", keyword.trim())
       if (status !== "all") params.set("status", status)
-      const data = await apiFetch<{ announcements: AdminAnnouncement[] }>(
+      const data = await apiFetch<{
+        announcements: AdminAnnouncement[]
+        pagination: PaginationMeta
+      }>(
         `/api/admin/announcements${params.toString() ? `?${params}` : ""}`,
       )
+      if (
+        data.announcements.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadAnnouncements(previousPage)
+        return
+      }
       setAnnouncements(data.announcements)
+      setPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "公告列表加载失败")
     } finally {
@@ -108,7 +130,7 @@ export default function AdminAnnouncementsPage() {
         }),
       })
       setNotice(`公告「${item.title}」已发布`)
-      await loadAnnouncements()
+      await loadAnnouncements(page)
     } catch (err) {
       setError(err instanceof Error ? err.message : "公告发布失败")
     } finally {
@@ -128,7 +150,7 @@ export default function AdminAnnouncementsPage() {
         method: "DELETE",
       })
       setNotice(`公告「${item.title}」已下线`)
-      await loadAnnouncements()
+      await loadAnnouncements(page)
     } catch (err) {
       setError(err instanceof Error ? err.message : "公告下线失败")
     } finally {
@@ -171,7 +193,14 @@ export default function AdminAnnouncementsPage() {
               <SelectItem value="archived">已下线</SelectItem>
             </SelectContent>
           </Select>
-          <Button type="button" variant="outline" onClick={() => void loadAnnouncements()}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setPage(1)
+              void loadAnnouncements(1)
+            }}
+          >
             筛选
           </Button>
         </div>
@@ -293,6 +322,16 @@ export default function AdminAnnouncementsPage() {
             )}
           </TableBody>
         </Table>
+        {pagination ? (
+          <PaginationControls
+            pagination={pagination}
+            disabled={loading}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              void loadAnnouncements(nextPage)
+            }}
+          />
+        ) : null}
       </section>
 
       <AnnouncementFormDialog
@@ -301,7 +340,7 @@ export default function AdminAnnouncementsPage() {
         announcement={editing}
         onSaved={async () => {
           setNotice(editing ? "公告已保存" : "公告已创建")
-          await loadAnnouncements()
+          await loadAnnouncements(page)
         }}
       />
     </div>

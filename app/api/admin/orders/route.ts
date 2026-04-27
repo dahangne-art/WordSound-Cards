@@ -2,12 +2,14 @@ import { requireAdmin } from "@/src/server/auth/session"
 import { listAdminOrders, serializeOrder } from "@/src/server/services/order-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export async function GET(request: Request) {
   try {
     await requireAdmin()
     const { searchParams } = new URL(request.url)
-    const orders = await listAdminOrders({
+    const { page, pageSize } = parsePaginationParams(searchParams)
+    const result = await listAdminOrders({
       status: searchParams.get("status") ?? undefined,
       payChannel: searchParams.get("payChannel") ?? undefined,
       userId: searchParams.get("userId")
@@ -16,15 +18,16 @@ export async function GET(request: Request) {
       email: searchParams.get("email") ?? undefined,
       dateFrom: searchParams.get("dateFrom") ?? undefined,
       dateTo: searchParams.get("dateTo") ?? undefined,
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
     return ok({
-      orders: orders.map((order) => ({
+      orders: result.items.map((order) => ({
         ...serializeOrder(order),
         email: order.email,
       })),
+      pagination: result.pagination,
     })
   } catch (error) {
     return errorToResponse(error)

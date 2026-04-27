@@ -1,11 +1,19 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Copy, Loader2, TicketX } from "lucide-react"
+import { Copy, Loader2, Ticket, TicketX } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PaginationControls } from "@/components/pagination-controls"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -15,7 +23,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, parseAppDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
+
+type RedemptionRewardType = "credits" | "vip_days" | "mixed"
 
 type RedemptionCode = {
   id: number
@@ -23,7 +36,7 @@ type RedemptionCode = {
   name: string
   description?: string | null
   status: string
-  rewardType: "credits" | "vip_days" | "mixed"
+  rewardType: RedemptionRewardType
   rewardCredits: number
   rewardVipDays: number
   maxUses?: number | null
@@ -49,15 +62,57 @@ type RedemptionRecord = {
 
 function formatReward(item: Pick<RedemptionCode | RedemptionRecord, "rewardCredits" | "rewardVipDays">) {
   const parts = []
-  if (item.rewardCredits > 0) parts.push(`${item.rewardCredits} credits`)
   if (item.rewardVipDays > 0) parts.push(`VIP ${item.rewardVipDays} 天`)
+  if (item.rewardCredits > 0) parts.push(`${item.rewardCredits} credits`)
   return parts.join(" + ") || "-"
+}
+
+function formatRewardType(type: RedemptionRewardType) {
+  if (type === "vip_days") return "仅会员"
+  if (type === "mixed") return "会员 + 积分"
+  return "仅积分"
+}
+
+function isFutureDateTime(value?: string | null) {
+  if (!value) return false
+  const time = parseAppDateTime(value).getTime()
+  return Number.isFinite(time) && time > Date.now()
+}
+
+function isPastDateTime(value?: string | null) {
+  if (!value) return false
+  const time = parseAppDateTime(value).getTime()
+  return Number.isFinite(time) && time <= Date.now()
 }
 
 function formatStatus(item: RedemptionCode) {
   if (item.status !== "active") return "已作废"
-  if (item.maxUses != null && item.usedCount >= item.maxUses) return "已使用"
+  if (isFutureDateTime(item.startsAt)) return "未生效"
+  if (isPastDateTime(item.expiresAt)) return "已过期"
+  if (item.maxUses != null && item.usedCount >= item.maxUses) return "已用完"
   return "可兑换"
+}
+
+function formatValidWindow(item: Pick<RedemptionCode, "startsAt" | "expiresAt">) {
+  if (item.startsAt && item.expiresAt) {
+    return `${formatDateTime(item.startsAt)} 至 ${formatDateTime(item.expiresAt)}`
+  }
+  if (item.startsAt) return `${formatDateTime(item.startsAt)} 起`
+  if (item.expiresAt) return `${formatDateTime(item.expiresAt)} 前`
+  return "永久"
+}
+
+function parsePositiveInteger(value: string, label: string) {
+  const numberValue = Number(value)
+  if (!Number.isInteger(numberValue) || numberValue <= 0) {
+    throw new Error(`${label}必须是大于 0 的整数`)
+  }
+  return numberValue
+}
+
+function parseOptionalPositiveInteger(value: string, label: string) {
+  if (!value.trim()) return null
+  return parsePositiveInteger(value, label)
 }
 
 export default function AdminRedemptionCodesPage() {
@@ -65,9 +120,22 @@ export default function AdminRedemptionCodesPage() {
   const [records, setRecords] = useState<RedemptionRecord[]>([])
   const [generatedCodes, setGeneratedCodes] = useState<RedemptionCode[]>([])
   const [quantity, setQuantity] = useState("10")
+  const [rewardType, setRewardType] = useState<RedemptionRewardType>("credits")
   const [rewardCredits, setRewardCredits] = useState("80")
+  const [rewardVipDays, setRewardVipDays] = useState("30")
+  const [maxUses, setMaxUses] = useState("1")
+  const [perUserLimit, setPerUserLimit] = useState("1")
+  const [startsAt, setStartsAt] = useState("")
+  const [expiresAt, setExpiresAt] = useState("")
   const [filterCode, setFilterCode] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [codesPage, setCodesPage] = useState(1)
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [codesPagination, setCodesPagination] =
+    useState<PaginationMeta | null>(null)
+  const [recordsPagination, setRecordsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [codesLoading, setCodesLoading] = useState(true)
+  const [recordsLoading, setRecordsLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [voidingId, setVoidingId] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -77,28 +145,75 @@ export default function AdminRedemptionCodesPage() {
     () => generatedCodes.map((item) => item.code).join("\n"),
     [generatedCodes],
   )
+  const needsCredits = rewardType === "credits" || rewardType === "mixed"
+  const needsVipDays = rewardType === "vip_days" || rewardType === "mixed"
 
-  async function loadData() {
-    setLoading(true)
+  function buildFilterParams(page: number) {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    })
+    if (filterCode.trim()) params.set("code", filterCode.trim())
+    return params
+  }
+
+  async function loadCodes(nextPage = codesPage) {
+    setCodesLoading(true)
     setError(null)
     try {
-      const params = new URLSearchParams()
-      if (filterCode.trim()) params.set("code", filterCode.trim())
-      const [codesData, recordsData] = await Promise.all([
-        apiFetch<{ codes: RedemptionCode[] }>(
-          `/api/admin/redemption-codes${params.toString() ? `?${params}` : ""}`,
-        ),
-        apiFetch<{ records: RedemptionRecord[] }>(
-          `/api/admin/redemption-records${params.toString() ? `?${params}` : ""}`,
-        ),
-      ])
-      setCodes(codesData.codes)
-      setRecords(recordsData.records)
+      const params = buildFilterParams(nextPage)
+      const data = await apiFetch<{
+        codes: RedemptionCode[]
+        pagination: PaginationMeta
+      }>(`/api/admin/redemption-codes?${params.toString()}`)
+      if (data.codes.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setCodesPage(previousPage)
+        await loadCodes(previousPage)
+        return
+      }
+      setCodes(data.codes)
+      setCodesPagination(data.pagination)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "兑换码数据加载失败")
+      setError(err instanceof Error ? err.message : "兑换码加载失败")
     } finally {
-      setLoading(false)
+      setCodesLoading(false)
     }
+  }
+
+  async function loadRecords(nextPage = recordsPage) {
+    setRecordsLoading(true)
+    setError(null)
+    try {
+      const params = buildFilterParams(nextPage)
+      const data = await apiFetch<{
+        records: RedemptionRecord[]
+        pagination: PaginationMeta
+      }>(`/api/admin/redemption-records?${params.toString()}`)
+      if (
+        data.records.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setRecordsPage(previousPage)
+        await loadRecords(previousPage)
+        return
+      }
+      setRecords(data.records)
+      setRecordsPagination(data.pagination)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "兑换记录加载失败")
+    } finally {
+      setRecordsLoading(false)
+    }
+  }
+
+  async function loadData(nextCodesPage = codesPage, nextRecordsPage = recordsPage) {
+    await Promise.all([
+      loadCodes(nextCodesPage),
+      loadRecords(nextRecordsPage),
+    ])
   }
 
   useEffect(() => {
@@ -106,16 +221,63 @@ export default function AdminRedemptionCodesPage() {
   }, [])
 
   async function createCodes() {
-    const count = Number(quantity)
-    const credits = Number(rewardCredits)
-    if (!Number.isInteger(count) || count <= 0) {
-      setError("请填写要生成的兑换码数量")
+    let payload: {
+      quantity: number
+      rewardType: RedemptionRewardType
+      rewardCredits: number
+      rewardVipDays: number
+      maxUses: number | null
+      perUserLimit: number
+      startsAt: string | null
+      expiresAt: string | null
+    } | null = null
+
+    try {
+      const count = parsePositiveInteger(quantity, "生成数量")
+      if (count > 500) {
+        setError("单次最多生成 500 个兑换码")
+        return
+      }
+
+      const credits = needsCredits
+        ? parsePositiveInteger(rewardCredits, "每个码 credits")
+        : 0
+      const vipDays = needsVipDays
+        ? parsePositiveInteger(rewardVipDays, "会员天数")
+        : 0
+      const totalMaxUses = parseOptionalPositiveInteger(maxUses, "总可兑换次数")
+      const userLimit = parsePositiveInteger(perUserLimit, "每用户限制")
+      const startValue = startsAt || null
+      const expireValue = expiresAt || null
+
+      if (startValue && expireValue) {
+        const startTime = parseAppDateTime(startValue).getTime()
+        const expireTime = parseAppDateTime(expireValue).getTime()
+        if (
+          !Number.isFinite(startTime) ||
+          !Number.isFinite(expireTime) ||
+          expireTime <= startTime
+        ) {
+          setError("过期时间必须晚于生效时间")
+          return
+        }
+      }
+
+      payload = {
+        quantity: count,
+        rewardType,
+        rewardCredits: credits,
+        rewardVipDays: vipDays,
+        maxUses: totalMaxUses,
+        perUserLimit: userLimit,
+        startsAt: startValue,
+        expiresAt: expireValue,
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "兑换码配置不正确")
       return
     }
-    if (!Number.isInteger(credits) || credits <= 0) {
-      setError("请填写每个兑换码包含的 credits")
-      return
-    }
+    if (!payload) return
 
     setSubmitting(true)
     setError(null)
@@ -125,15 +287,13 @@ export default function AdminRedemptionCodesPage() {
         "/api/admin/redemption-codes",
         {
           method: "POST",
-          body: JSON.stringify({
-            quantity: count,
-            rewardCredits: credits,
-          }),
+          body: JSON.stringify(payload),
         },
       )
       setGeneratedCodes(data.codes)
-      setNotice(`已生成 ${data.codes.length} 个兑换码，每个 ${credits} credits`)
-      await loadData()
+      setNotice(`已生成 ${data.codes.length} 个兑换码，每个可兑换 ${formatReward(payload)}`)
+      setCodesPage(1)
+      await loadCodes(1)
     } catch (err) {
       setError(err instanceof Error ? err.message : "兑换码生成失败")
     } finally {
@@ -160,7 +320,7 @@ export default function AdminRedemptionCodesPage() {
         method: "DELETE",
       })
       setNotice(`兑换码 ${item.code} 已作废`)
-      await loadData()
+      await loadCodes(codesPage)
     } catch (err) {
       setError(err instanceof Error ? err.message : "兑换码作废失败")
     } finally {
@@ -175,13 +335,13 @@ export default function AdminRedemptionCodesPage() {
           兑换码管理
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          批量生成积分兑换码；作废后兑换码会立即失效，历史记录保留。
+          批量生成积分、会员或组合权益兑换码；作废后兑换码会立即失效，历史记录保留。
         </p>
       </div>
 
       <section className="rounded-xl border border-border bg-card p-4">
-        <div className="mb-4 text-sm font-medium">批量生成兑换码</div>
-        <div className="grid gap-3 md:grid-cols-[180px_220px_auto] md:items-end">
+        <div className="mb-4 text-sm font-medium">批量生成权益兑换码</div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-2">
             <Label htmlFor="redemption-quantity">生成数量</Label>
             <Input
@@ -195,34 +355,108 @@ export default function AdminRedemptionCodesPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="redemption-credits">每个码 credits</Label>
+            <Label htmlFor="redemption-reward-type">权益类型</Label>
+            <Select
+              value={rewardType}
+              onValueChange={(value) => setRewardType(value as RedemptionRewardType)}
+            >
+              <SelectTrigger id="redemption-reward-type" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="credits">仅积分</SelectItem>
+                <SelectItem value="vip_days">仅会员（VIP 月卡）</SelectItem>
+                <SelectItem value="mixed">会员 + 积分</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {needsCredits ? (
+            <div className="space-y-2">
+              <Label htmlFor="redemption-credits">每个码 credits</Label>
+              <Input
+                id="redemption-credits"
+                type="number"
+                min={1}
+                value={rewardCredits}
+                onChange={(event) => setRewardCredits(event.target.value)}
+                placeholder="例如 80"
+              />
+            </div>
+          ) : null}
+          {needsVipDays ? (
+            <div className="space-y-2">
+              <Label htmlFor="redemption-vip-days">会员天数</Label>
+              <Input
+                id="redemption-vip-days"
+                type="number"
+                min={1}
+                value={rewardVipDays}
+                onChange={(event) => setRewardVipDays(event.target.value)}
+                placeholder="18 元 VIP 月卡填 30"
+              />
+            </div>
+          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor="redemption-max-uses">总可兑换次数</Label>
             <Input
-              id="redemption-credits"
+              id="redemption-max-uses"
               type="number"
               min={1}
-              value={rewardCredits}
-              onChange={(event) => setRewardCredits(event.target.value)}
-              placeholder="例如 80"
+              value={maxUses}
+              onChange={(event) => setMaxUses(event.target.value)}
+              placeholder="留空表示不限"
             />
           </div>
-          <Button
-            type="button"
-            className="md:w-fit"
-            disabled={submitting}
-            onClick={() => void createCodes()}
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                生成中
-              </>
-            ) : (
-              "生成兑换码"
-            )}
-          </Button>
+          <div className="space-y-2">
+            <Label htmlFor="redemption-per-user-limit">每用户限制</Label>
+            <Input
+              id="redemption-per-user-limit"
+              type="number"
+              min={1}
+              value={perUserLimit}
+              onChange={(event) => setPerUserLimit(event.target.value)}
+              placeholder="例如 1"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="redemption-starts-at">生效时间</Label>
+            <Input
+              id="redemption-starts-at"
+              type="datetime-local"
+              value={startsAt}
+              onChange={(event) => setStartsAt(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="redemption-expires-at">过期时间</Label>
+            <Input
+              id="redemption-expires-at"
+              type="datetime-local"
+              value={expiresAt}
+              onChange={(event) => setExpiresAt(event.target.value)}
+            />
+          </div>
         </div>
+        <Button
+          type="button"
+          className="mt-4 md:w-fit"
+          disabled={submitting}
+          onClick={() => void createCodes()}
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              生成中
+            </>
+          ) : (
+            <>
+              <Ticket className="h-4 w-4" />
+              生成兑换码
+            </>
+          )}
+        </Button>
         <p className="mt-3 text-xs text-muted-foreground">
-          例如：生成数量 10、每个码 80 credits，会生成 10 个兑换码，每个兑换码可兑换 80 credits。
+          当前 18 元 VIP 月卡对应 30 天；如果要复刻月卡赠送的 200 credits，请选择“会员 + 积分”并填 200。
         </p>
       </section>
 
@@ -270,20 +504,32 @@ export default function AdminRedemptionCodesPage() {
           onChange={(event) => setFilterCode(event.target.value.toUpperCase())}
           placeholder="按兑换码筛选"
         />
-        <Button type="button" onClick={() => void loadData()}>
+        <Button
+          type="button"
+          onClick={() => {
+            setCodesPage(1)
+            setRecordsPage(1)
+            void loadData(1, 1)
+          }}
+        >
           筛选
         </Button>
       </div>
 
-      {loading ? <div className="text-sm text-muted-foreground">正在加载兑换码...</div> : null}
+      {codesLoading || recordsLoading ? (
+        <div className="text-sm text-muted-foreground">正在加载兑换码...</div>
+      ) : null}
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <section className="overflow-x-auto rounded-xl border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>兑换码</TableHead>
+              <TableHead>权益类型</TableHead>
               <TableHead>权益</TableHead>
               <TableHead>使用</TableHead>
+              <TableHead>每用户</TableHead>
+              <TableHead>有效期</TableHead>
               <TableHead>状态</TableHead>
               <TableHead>创建时间</TableHead>
               <TableHead className="text-right">操作</TableHead>
@@ -293,7 +539,7 @@ export default function AdminRedemptionCodesPage() {
             {codes.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={9}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
                   暂无兑换码
@@ -303,9 +549,16 @@ export default function AdminRedemptionCodesPage() {
               codes.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-mono text-xs">{item.code}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {formatRewardType(item.rewardType)}
+                  </TableCell>
                   <TableCell>{formatReward(item)}</TableCell>
                   <TableCell className="tabular-nums">
                     {item.usedCount} / {item.maxUses ?? "不限"}
+                  </TableCell>
+                  <TableCell className="tabular-nums">{item.perUserLimit}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {formatValidWindow(item)}
                   </TableCell>
                   <TableCell>{formatStatus(item)}</TableCell>
                   <TableCell className="text-xs">
@@ -337,6 +590,16 @@ export default function AdminRedemptionCodesPage() {
             )}
           </TableBody>
         </Table>
+        {codesPagination ? (
+          <PaginationControls
+            pagination={codesPagination}
+            disabled={codesLoading}
+            onPageChange={(nextPage) => {
+              setCodesPage(nextPage)
+              void loadCodes(nextPage)
+            }}
+          />
+        ) : null}
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -371,6 +634,16 @@ export default function AdminRedemptionCodesPage() {
             )}
           </TableBody>
         </Table>
+        {recordsPagination ? (
+          <PaginationControls
+            pagination={recordsPagination}
+            disabled={recordsLoading}
+            onPageChange={(nextPage) => {
+              setRecordsPage(nextPage)
+              void loadRecords(nextPage)
+            }}
+          />
+        ) : null}
       </section>
     </div>
   )

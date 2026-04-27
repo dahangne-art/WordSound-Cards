@@ -26,10 +26,15 @@ import type {
 const OPENAI_1024_IMAGE_BASE_URL = "https://1024token.one/v1"
 const OPENAI_1024_IMAGE_MODEL = "gpt-image-2"
 const OPENAI_1024_IMAGE_TIMEOUT_MS = 300_000
+const FLX_IMAGE_BASE_URL = "https://flxapi.cc/v1"
+const FLX_IMAGE_MODEL = "gpt-image-2"
+const FLX_IMAGE_TIMEOUT_MS = 300_000
+const ITHNIK_LEGACY_NANOBANANA_IMAGE_MODEL = "gemini-3.1-flash-image-preview"
 const FREE_FALLBACK_IMAGE_API_URL = "https://justicewonderful.top/api/generate"
 const FREE_FALLBACK_IMAGE_API_MODEL = "justicewonderful-generate"
 const FREE_FALLBACK_IMAGE_API_TIMEOUT_MS = 300_000
 const ITHNIK_IMAGE_PIPELINE_TIMEOUT_MS = 300_000
+const IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE = 2
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff]
 const WEBP_SIGNATURE = "WEBP"
@@ -82,27 +87,30 @@ export class ImageGenerationError extends Error {
   }
 }
 
-class OpenAi1024ImageApiError extends Error {
+class OpenAiImageApiError extends Error {
   status: number
   requestId: string | null
   contentType: string | null
   endpoint: string
+  gatewayLabel: string
 
   constructor(
     message: string,
     options: {
       endpoint: string
+      gatewayLabel: string
       status?: number
       requestId?: string | null
       contentType?: string | null
     },
   ) {
     super(message)
-    this.name = "OpenAi1024ImageApiError"
+    this.name = "OpenAiImageApiError"
     this.status = options.status ?? 500
     this.requestId = options.requestId ?? null
     this.contentType = options.contentType ?? null
     this.endpoint = options.endpoint
+    this.gatewayLabel = options.gatewayLabel
   }
 }
 
@@ -165,11 +173,20 @@ function getImageMultiNAllowedUpstreams() {
       .split(",")
       .map((item) => item.trim())
       .filter((item): item is ImageGenerationUpstream =>
-        item === "openai_1024" ||
-        item === "ithnik_gemini" ||
-        item === "ithnik_openai" ||
-        item === "justicewonderful",
+        isImageGenerationUpstream(item),
       ),
+  )
+}
+
+function isImageGenerationUpstream(value: string): value is ImageGenerationUpstream {
+  return (
+    value === "flxapi" ||
+    value === "openai_1024" ||
+    value === "ithnik_openai_legacy" ||
+    value === "ithnik_openai" ||
+    value === "ithnik_nanobanana_legacy" ||
+    value === "ithnik_nanobanana" ||
+    value === "justicewonderful"
   )
 }
 
@@ -203,13 +220,34 @@ function disableMultiNForUpstream(
   })
 }
 
-function getOpenAi1024ApiKey(endpoint: string) {
-  const apiKey = readEnv("OPENAI_IMAGE_API_KEY", "GPT_IMAGE_API_KEY")
+type OpenAiImageGatewayConfig = {
+  upstream: Extract<ImageGenerationUpstream, "flxapi" | "openai_1024">
+  label: string
+  apiKeyEnvNames: string[]
+  baseUrlEnvNames: string[]
+  modelEnvNames: string[]
+  timeoutEnvNames: string[]
+  defaultBaseUrl: string
+  defaultModel: string
+  defaultTimeoutMs: number
+  supportsMultiImageCount?: boolean
+}
+
+function readConfiguredEnv(names: string[], fallback: string) {
+  return readEnv(...names) ?? fallback
+}
+
+function getOpenAiImageGatewayApiKey(
+  config: OpenAiImageGatewayConfig,
+  endpoint: string,
+) {
+  const apiKey = readEnv(...config.apiKeyEnvNames)
   if (!apiKey) {
-    throw new OpenAi1024ImageApiError(
-      "缺少环境变量 OPENAI_IMAGE_API_KEY",
+    throw new OpenAiImageApiError(
+      `缺少环境变量 ${config.apiKeyEnvNames[0]}`,
       {
         endpoint,
+        gatewayLabel: config.label,
         status: 500,
       },
     )
@@ -218,39 +256,58 @@ function getOpenAi1024ApiKey(endpoint: string) {
   return apiKey
 }
 
-function getOpenAi1024BaseUrl() {
-  return (
-    readEnv("OPENAI_IMAGE_BASE_URL", "GPT_IMAGE_BASE_URL") ??
-    OPENAI_1024_IMAGE_BASE_URL
-  ).replace(/\/+$/, "")
-}
-
-function getOpenAi1024ImageModel() {
-  return (
-    readEnv("OPENAI_IMAGE_MODEL", "GPT_IMAGE_MODEL") ??
-    OPENAI_1024_IMAGE_MODEL
+function getOpenAiImageGatewayBaseUrl(config: OpenAiImageGatewayConfig) {
+  return readConfiguredEnv(config.baseUrlEnvNames, config.defaultBaseUrl).replace(
+    /\/+$/,
+    "",
   )
 }
 
-function getOpenAi1024TimeoutMs() {
-  return parseTimeoutMs(
-    readEnv("OPENAI_IMAGE_TIMEOUT_MS", "GPT_IMAGE_TIMEOUT_MS"),
-    OPENAI_1024_IMAGE_TIMEOUT_MS,
-  )
+function getOpenAiImageGatewayModel(config: OpenAiImageGatewayConfig) {
+  return readConfiguredEnv(config.modelEnvNames, config.defaultModel)
 }
 
-function getOpenAi1024MultiNTimeoutMs() {
+function getOpenAiImageGatewayTimeoutMs(config: OpenAiImageGatewayConfig) {
+  return parseTimeoutMs(readEnv(...config.timeoutEnvNames), config.defaultTimeoutMs)
+}
+
+function getOpenAiImageGatewayMultiNTimeoutMs(config: OpenAiImageGatewayConfig) {
   return parseTimeoutMs(
     readEnv("OPENAI_IMAGE_MULTI_N_TIMEOUT_MS"),
-    getOpenAi1024TimeoutMs(),
+    getOpenAiImageGatewayTimeoutMs(config),
   )
 }
 
-function buildOpenAi1024ImageGenerationsUrl() {
-  const baseUrl = getOpenAi1024BaseUrl()
+function buildOpenAiImageGenerationsUrl(config: OpenAiImageGatewayConfig) {
+  const baseUrl = getOpenAiImageGatewayBaseUrl(config)
   return baseUrl.endsWith("/v1")
     ? `${baseUrl}/images/generations`
     : `${baseUrl}/v1/images/generations`
+}
+
+const FLX_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
+  upstream: "flxapi",
+  label: "FLX API",
+  apiKeyEnvNames: ["FLX_IMAGE_API_KEY"],
+  baseUrlEnvNames: ["FLX_IMAGE_BASE_URL"],
+  modelEnvNames: ["FLX_IMAGE_MODEL"],
+  timeoutEnvNames: ["FLX_IMAGE_TIMEOUT_MS"],
+  defaultBaseUrl: FLX_IMAGE_BASE_URL,
+  defaultModel: FLX_IMAGE_MODEL,
+  defaultTimeoutMs: FLX_IMAGE_TIMEOUT_MS,
+}
+
+const OPENAI_1024_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
+  upstream: "openai_1024",
+  label: "1024Token",
+  apiKeyEnvNames: ["OPENAI_IMAGE_API_KEY", "GPT_IMAGE_API_KEY"],
+  baseUrlEnvNames: ["OPENAI_IMAGE_BASE_URL", "GPT_IMAGE_BASE_URL"],
+  modelEnvNames: ["OPENAI_IMAGE_MODEL", "GPT_IMAGE_MODEL"],
+  timeoutEnvNames: ["OPENAI_IMAGE_TIMEOUT_MS", "GPT_IMAGE_TIMEOUT_MS"],
+  defaultBaseUrl: OPENAI_1024_IMAGE_BASE_URL,
+  defaultModel: OPENAI_1024_IMAGE_MODEL,
+  defaultTimeoutMs: OPENAI_1024_IMAGE_TIMEOUT_MS,
+  supportsMultiImageCount: true,
 }
 
 function getFreeFallbackImageApiUrl() {
@@ -369,17 +426,22 @@ function getResponseRequestId(response: Response) {
   )
 }
 
-async function generateImageWithOpenAi1024({
-  prompt,
-  aspectRatio,
-  count,
-}: ImagePipelineInput): Promise<ImagePipelineResult> {
-  const endpoint = buildOpenAi1024ImageGenerationsUrl()
-  const apiKey = getOpenAi1024ApiKey(endpoint)
-  const model = getOpenAi1024ImageModel()
+async function generateImageWithOpenAiGateway(
+  config: OpenAiImageGatewayConfig,
+  {
+    prompt,
+    aspectRatio,
+    count,
+  }: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  const endpoint = buildOpenAiImageGenerationsUrl(config)
+  const apiKey = getOpenAiImageGatewayApiKey(config, endpoint)
+  const model = getOpenAiImageGatewayModel(config)
   const requestedCount = normalizeImageCount(count)
   const requestMultiN =
-    requestedCount > 1 && isMultiNAllowedForUpstream("openai_1024")
+    config.supportsMultiImageCount === true &&
+    requestedCount > 1 &&
+    isMultiNAllowedForUpstream(config.upstream)
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -394,15 +456,18 @@ async function generateImageWithOpenAi1024({
       ...(requestMultiN ? { n: requestedCount } : {}),
     }),
     signal: AbortSignal.timeout(
-      requestMultiN ? getOpenAi1024MultiNTimeoutMs() : getOpenAi1024TimeoutMs(),
+      requestMultiN
+        ? getOpenAiImageGatewayMultiNTimeoutMs(config)
+        : getOpenAiImageGatewayTimeoutMs(config),
     ),
   }).catch((error: unknown) => {
     if (
       error instanceof DOMException &&
       (error.name === "TimeoutError" || error.name === "AbortError")
     ) {
-      throw new OpenAi1024ImageApiError("1024Token 图片接口响应超时", {
+      throw new OpenAiImageApiError(`${config.label} 图片接口响应超时`, {
         endpoint,
+        gatewayLabel: config.label,
         status: 504,
       })
     }
@@ -416,10 +481,11 @@ async function generateImageWithOpenAi1024({
   const parsed = tryParseJson(rawText)
 
   if (!response.ok) {
-    throw new OpenAi1024ImageApiError(
+    throw new OpenAiImageApiError(
       extractJsonErrorMessage(parsed) ?? response.statusText,
       {
         endpoint,
+        gatewayLabel: config.label,
         status: response.status,
         requestId,
         contentType,
@@ -431,15 +497,16 @@ async function generateImageWithOpenAi1024({
   if (!imageUrls.length) {
     if (requestMultiN) {
       disableMultiNForUpstream(
-        "openai_1024",
+        config.upstream,
         `requested ${requestedCount}, returned 0`,
       )
     }
 
-    throw new OpenAi1024ImageApiError(
-      "1024Token 图片接口已响应，但没有返回图片",
+    throw new OpenAiImageApiError(
+      `${config.label} 图片接口已响应，但没有返回图片`,
       {
         endpoint,
+        gatewayLabel: config.label,
         status: 502,
         requestId,
         contentType,
@@ -449,7 +516,7 @@ async function generateImageWithOpenAi1024({
 
   if (requestMultiN && imageUrls.length < requestedCount) {
     disableMultiNForUpstream(
-      "openai_1024",
+      config.upstream,
       `requested ${requestedCount}, returned ${imageUrls.length}`,
     )
   }
@@ -459,22 +526,45 @@ async function generateImageWithOpenAi1024({
     requestId,
     model,
     contentType,
-    upstream: "openai_1024",
+    upstream: config.upstream,
     endpoint,
   }
+}
+
+async function generateImageWithFlxApi(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithOpenAiGateway(FLX_IMAGE_GATEWAY, input)
+}
+
+async function generateImageWithOpenAi1024(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithOpenAiGateway(OPENAI_1024_IMAGE_GATEWAY, input)
 }
 
 async function generateImageWithIthnikProvider(input: {
   prompt: string
   provider: ImageProvider
-  upstream: Extract<ImageGenerationUpstream, "ithnik_gemini" | "ithnik_openai">
+  upstream: Extract<
+    ImageGenerationUpstream,
+    | "ithnik_openai_legacy"
+    | "ithnik_openai"
+    | "ithnik_nanobanana_legacy"
+    | "ithnik_nanobanana"
+  >
   aspectRatio: ImageAspectRatio
+  model: string
+  endpointMode?: "chat" | "native"
+  apiKeyEnvNames: string[]
 }) {
-  const model = getIthnikImageModel(input.provider)
   const { data, requestId } = await createIthnikImageCompletion({
     provider: input.provider,
     prompt: input.prompt,
     aspectRatio: input.aspectRatio,
+    model: input.model,
+    endpointMode: input.endpointMode,
+    apiKeyEnvNames: input.apiKeyEnvNames,
     extraBody: getIthnikImageNativeParams(input.aspectRatio),
     timeoutMs: Math.max(getIthnikImageTimeoutMs(), ITHNIK_IMAGE_PIPELINE_TIMEOUT_MS),
   })
@@ -491,28 +581,91 @@ async function generateImageWithIthnikProvider(input: {
   return {
     imageUrls,
     requestId,
-    model,
+    model: input.model,
     upstream: input.upstream,
   }
 }
 
-async function generateImageWithIthnikGemini(
+function getIthnikLegacyOpenAiImageModel() {
+  return (
+    readEnv("ITHNIK_LEGACY_OPENAI_IMAGE_MODEL", "ITHNIK_OPENAI_IMAGE_MODEL") ??
+    "gpt-image-2"
+  )
+}
+
+function getIthnikDedicatedOpenAiImageModel() {
+  return (
+    readEnv("ITHNIK_DEDICATED_OPENAI_IMAGE_MODEL", "ITHNIK_OPENAI_IMAGE_MODEL") ??
+    "gpt-image-2"
+  )
+}
+
+function getIthnikLegacyNanobananaImageModel() {
+  return (
+    readEnv("ITHNIK_LEGACY_NANOBANANA_IMAGE_MODEL", "ITHNIK_NANOBANANA_IMAGE_MODEL") ??
+    ITHNIK_LEGACY_NANOBANANA_IMAGE_MODEL
+  )
+}
+
+function getIthnikDedicatedNanobananaImageModel() {
+  return (
+    readEnv(
+      "ITHNIK_DEDICATED_NANOBANANA_IMAGE_MODEL",
+      "ITHNIK_NANOBANANA_IMAGE_MODEL",
+      "ITHNIK_GEMINI_IMAGE_MODEL",
+    ) ?? getIthnikImageModel("gemini")
+  )
+}
+
+async function generateImageWithIthnikLegacyOpenAi(
   input: ImagePipelineInput,
 ): Promise<ImagePipelineResult> {
   return generateImageWithIthnikProvider({
     ...input,
-    provider: "gemini",
-    upstream: "ithnik_gemini",
+    provider: "openai",
+    upstream: "ithnik_openai_legacy",
+    model: getIthnikLegacyOpenAiImageModel(),
+    endpointMode: "chat",
+    apiKeyEnvNames: ["ITHNIK_API_KEY"],
   })
 }
 
-async function generateImageWithIthnikOpenAi(
+async function generateImageWithIthnikDedicatedOpenAi(
   input: ImagePipelineInput,
 ): Promise<ImagePipelineResult> {
   return generateImageWithIthnikProvider({
     ...input,
     provider: "openai",
     upstream: "ithnik_openai",
+    model: getIthnikDedicatedOpenAiImageModel(),
+    endpointMode: "chat",
+    apiKeyEnvNames: ["ITHNIK_OPENAI_IMAGE_API_KEY"],
+  })
+}
+
+async function generateImageWithIthnikLegacyNanobanana(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithIthnikProvider({
+    ...input,
+    provider: "gemini",
+    upstream: "ithnik_nanobanana_legacy",
+    model: getIthnikLegacyNanobananaImageModel(),
+    endpointMode: "chat",
+    apiKeyEnvNames: ["ITHNIK_API_KEY"],
+  })
+}
+
+async function generateImageWithIthnikDedicatedNanobanana(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithIthnikProvider({
+    ...input,
+    provider: "gemini",
+    upstream: "ithnik_nanobanana",
+    model: getIthnikDedicatedNanobananaImageModel(),
+    endpointMode: "chat",
+    apiKeyEnvNames: ["ITHNIK_GEMINI_IMAGE_API_KEY"],
   })
 }
 
@@ -591,21 +744,37 @@ async function generateImageWithFreeFallbackApi({
 function getPipelineCandidates(): ImagePipelineCandidate[] {
   return [
     {
+      upstream: "flxapi",
+      model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
+      run: generateImageWithFlxApi,
+    },
+    {
       upstream: "openai_1024",
-      model: getOpenAi1024ImageModel(),
-      endpoint: buildOpenAi1024ImageGenerationsUrl(),
+      model: getOpenAiImageGatewayModel(OPENAI_1024_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(OPENAI_1024_IMAGE_GATEWAY),
       supportsMultiImageCount: true,
       run: generateImageWithOpenAi1024,
     },
     {
-      upstream: "ithnik_gemini",
-      model: getIthnikImageModel("gemini"),
-      run: generateImageWithIthnikGemini,
+      upstream: "ithnik_openai_legacy",
+      model: getIthnikLegacyOpenAiImageModel(),
+      run: generateImageWithIthnikLegacyOpenAi,
     },
     {
       upstream: "ithnik_openai",
-      model: getIthnikImageModel("openai"),
-      run: generateImageWithIthnikOpenAi,
+      model: getIthnikDedicatedOpenAiImageModel(),
+      run: generateImageWithIthnikDedicatedOpenAi,
+    },
+    {
+      upstream: "ithnik_nanobanana_legacy",
+      model: getIthnikLegacyNanobananaImageModel(),
+      run: generateImageWithIthnikLegacyNanobanana,
+    },
+    {
+      upstream: "ithnik_nanobanana",
+      model: getIthnikDedicatedNanobananaImageModel(),
+      run: generateImageWithIthnikDedicatedNanobanana,
     },
     {
       upstream: "justicewonderful",
@@ -620,11 +789,12 @@ function toFailedAttempt(
   error: unknown,
   candidate: ImagePipelineCandidate,
   durationMs: number,
+  attempt: number,
 ): GenerateImageAttempt {
-  if (error instanceof OpenAi1024ImageApiError) {
+  if (error instanceof OpenAiImageApiError) {
     return {
       upstream: candidate.upstream,
-      attempt: 1,
+      attempt,
       ok: false,
       model: candidate.model,
       requestId: error.requestId,
@@ -639,7 +809,7 @@ function toFailedAttempt(
   if (error instanceof FreeFallbackImageApiError) {
     return {
       upstream: candidate.upstream,
-      attempt: 1,
+      attempt,
       ok: false,
       model: candidate.model,
       requestId: error.requestId,
@@ -654,7 +824,7 @@ function toFailedAttempt(
   if (error instanceof IthnikError) {
     return {
       upstream: candidate.upstream,
-      attempt: 1,
+      attempt,
       ok: false,
       model: candidate.model,
       requestId: error.requestId,
@@ -667,7 +837,7 @@ function toFailedAttempt(
 
   return {
     upstream: candidate.upstream,
-    attempt: 1,
+    attempt,
     ok: false,
     model: candidate.model,
     error: error instanceof Error ? error.message : "图片生成线路调用失败",
@@ -747,83 +917,96 @@ export async function generateVocabularyCardImages(input: {
   )
 
   for (const candidate of candidates) {
-    const startedAt = Date.now()
+    for (
+      let attemptNumber = 1;
+      attemptNumber <= IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE;
+      attemptNumber += 1
+    ) {
+      const startedAt = Date.now()
 
-    try {
-      const result = await candidate.run({
-        prompt,
-        aspectRatio: input.aspectRatio,
-        count: requestedCount,
-      })
-      const durationMs = Date.now() - startedAt
-      const returnedCount = result.imageUrls.length
+      try {
+        const result = await candidate.run({
+          prompt,
+          aspectRatio: input.aspectRatio,
+          count: requestedCount,
+        })
+        const durationMs = Date.now() - startedAt
+        const returnedCount = result.imageUrls.length
+        const fallbackUsed = attempts.some(
+          (attempt) => !attempt.ok && attempt.upstream !== result.upstream,
+        )
 
-      attempts.push({
-        upstream: result.upstream,
-        attempt: 1,
-        ok: true,
-        model: result.model,
-        requestId: result.requestId,
-        contentType: result.contentType,
-        durationMs,
-        endpoint: result.endpoint ?? candidate.endpoint,
-        requestedCount,
-        returnedCount,
-      })
+        attempts.push({
+          upstream: result.upstream,
+          attempt: attemptNumber,
+          ok: true,
+          model: result.model,
+          requestId: result.requestId,
+          contentType: result.contentType,
+          durationMs,
+          endpoint: result.endpoint ?? candidate.endpoint,
+          requestedCount,
+          returnedCount,
+        })
 
-      console.info("[generate] image pipeline attempt completed:", {
-        upstream: result.upstream,
-        model: result.model,
-        requestId: result.requestId,
-        multiImageRequest: requestedCount > 1,
-        requestedCount,
-        returnedCount,
-        fallbackUsed: false,
-        durationMs,
-      })
+        console.info("[generate] image pipeline attempt completed:", {
+          upstream: result.upstream,
+          model: result.model,
+          requestId: result.requestId,
+          attempt: attemptNumber,
+          multiImageRequest: requestedCount > 1,
+          requestedCount,
+          returnedCount,
+          fallbackUsed,
+          durationMs,
+        })
 
-      return {
-        images: result.imageUrls.map((imageUrl, index) => ({
-          imageUrl,
-          upstreamImageIndex: index + 1,
-        })),
-        requestId: result.requestId,
-        provider: input.provider,
-        model: result.model,
-        prompt,
-        aspectRatio: input.aspectRatio,
-        requestedSize,
-        requestedCount,
-        returnedCount,
-        warning:
-          attempts.length > 1
+        return {
+          images: result.imageUrls.map((imageUrl, index) => ({
+            imageUrl,
+            upstreamImageIndex: index + 1,
+          })),
+          requestId: result.requestId,
+          provider: input.provider,
+          model: result.model,
+          prompt,
+          aspectRatio: input.aspectRatio,
+          requestedSize,
+          requestedCount,
+          returnedCount,
+          warning: fallbackUsed
             ? "已自动切换备用生成线路"
             : returnedCount < requestedCount
               ? "上游返回图片数量不足，后续将自动补齐候选图"
               : null,
-        upstream: result.upstream,
-        attempts,
-      }
-    } catch (error) {
-      const failedAttempt = toFailedAttempt(
-        error,
-        candidate,
-        Date.now() - startedAt,
-      )
-      failedAttempt.requestedCount = requestedCount
-      failedAttempt.returnedCount = 0
-      attempts.push(failedAttempt)
-      lastErrorStatus = getAttemptStatus(failedAttempt)
+          upstream: result.upstream,
+          attempts,
+        }
+      } catch (error) {
+        const failedAttempt = toFailedAttempt(
+          error,
+          candidate,
+          Date.now() - startedAt,
+          attemptNumber,
+        )
+        failedAttempt.requestedCount = requestedCount
+        failedAttempt.returnedCount = 0
+        attempts.push(failedAttempt)
+        lastErrorStatus = getAttemptStatus(failedAttempt)
 
-      console.warn("[generate] image pipeline attempt failed:", {
-        upstream: failedAttempt.upstream,
-        model: failedAttempt.model,
-        status: failedAttempt.status,
-        requestId: failedAttempt.requestId,
-        multiImageRequest: requestedCount > 1,
-        durationMs: failedAttempt.durationMs,
-        message: failedAttempt.error,
-      })
+        console.warn("[generate] image pipeline attempt failed:", {
+          upstream: failedAttempt.upstream,
+          model: failedAttempt.model,
+          attempt: failedAttempt.attempt,
+          status: failedAttempt.status,
+          requestId: failedAttempt.requestId,
+          multiImageRequest: requestedCount > 1,
+          willRetry:
+            attemptNumber < IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE,
+          durationMs: failedAttempt.durationMs,
+          message: failedAttempt.error,
+        })
+      }
     }
   }
 

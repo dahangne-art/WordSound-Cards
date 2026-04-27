@@ -1,10 +1,14 @@
 import "server-only"
 
-import { and, desc, eq } from "drizzle-orm"
+import { and, count, desc, eq } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
 import { creditLedger, users, wallets } from "@/src/server/db/schema"
 import { createLedgerNo } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { nowIso } from "@/src/server/utils/time"
 
 type Executor = any
@@ -144,14 +148,27 @@ export async function applyWalletChange(
 }
 
 export async function listWalletLedgerByUserId(userId: number, page = 1, pageSize = 20) {
-  const offset = Math.max(page - 1, 0) * pageSize
-  return db
-    .select()
-    .from(creditLedger)
-    .where(eq(creditLedger.userId, userId))
-    .orderBy(desc(creditLedger.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const pagination = normalizePagination({ page, pageSize })
+  const where = eq(creditLedger.userId, userId)
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(creditLedger)
+      .where(where)
+      .orderBy(desc(creditLedger.createdAt))
+      .limit(pagination.pageSize)
+      .offset(pagination.offset),
+    db.select({ total: count() }).from(creditLedger).where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }
 
 export async function getWalletSummary(userId: number) {
@@ -169,9 +186,10 @@ export async function listAdminWalletLedger(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = (page - 1) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
 
   const conditions = []
   if (filters?.changeType) {
@@ -181,27 +199,44 @@ export async function listAdminWalletLedger(filters?: {
     conditions.push(eq(users.email, filters.userEmail.trim().toLowerCase()))
   }
 
-  return db
-    .select({
-      id: creditLedger.id,
-      ledgerNo: creditLedger.ledgerNo,
-      userId: creditLedger.userId,
-      email: users.email,
-      changeType: creditLedger.changeType,
-      direction: creditLedger.direction,
-      credits: creditLedger.credits,
-      balanceBefore: creditLedger.balanceBefore,
-      balanceAfter: creditLedger.balanceAfter,
-      remark: creditLedger.remark,
-      relatedOrderId: creditLedger.relatedOrderId,
-      relatedGenerationId: creditLedger.relatedGenerationId,
-      operatorUserId: creditLedger.operatorUserId,
-      createdAt: creditLedger.createdAt,
-    })
-    .from(creditLedger)
-    .innerJoin(users, eq(users.id, creditLedger.userId))
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(creditLedger.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: creditLedger.id,
+        ledgerNo: creditLedger.ledgerNo,
+        userId: creditLedger.userId,
+        email: users.email,
+        changeType: creditLedger.changeType,
+        direction: creditLedger.direction,
+        credits: creditLedger.credits,
+        balanceBefore: creditLedger.balanceBefore,
+        balanceAfter: creditLedger.balanceAfter,
+        remark: creditLedger.remark,
+        relatedOrderId: creditLedger.relatedOrderId,
+        relatedGenerationId: creditLedger.relatedGenerationId,
+        operatorUserId: creditLedger.operatorUserId,
+        createdAt: creditLedger.createdAt,
+      })
+      .from(creditLedger)
+      .innerJoin(users, eq(users.id, creditLedger.userId))
+      .where(where)
+      .orderBy(desc(creditLedger.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(creditLedger)
+      .innerJoin(users, eq(users.id, creditLedger.userId))
+      .where(where),
+  ])
+
+  return {
+    items,
+    pagination: buildPaginationMeta({
+      page,
+      pageSize,
+      total: Number(totalRow?.total ?? 0),
+    }),
+  }
 }

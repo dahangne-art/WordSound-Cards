@@ -2,12 +2,14 @@ import { requireAdmin } from "@/src/server/auth/session"
 import { listAdminGenerations } from "@/src/server/services/generation-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export async function GET(request: Request) {
   try {
     await requireAdmin()
     const { searchParams } = new URL(request.url)
-    const generations = await listAdminGenerations({
+    const { page, pageSize } = parsePaginationParams(searchParams)
+    const result = await listAdminGenerations({
       userId: searchParams.get("userId")
         ? Number(searchParams.get("userId"))
         : undefined,
@@ -15,12 +17,12 @@ export async function GET(request: Request) {
       status: searchParams.get("status") ?? undefined,
       generationNo: searchParams.get("generationNo") ?? undefined,
       groupNo: searchParams.get("groupNo") ?? undefined,
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
     return ok({
-      generations: generations.map((record) => ({
+      generations: result.items.map((record) => ({
         id: String(record.id),
         generationNo: record.generationNo,
         userId: String(record.userId),
@@ -42,6 +44,7 @@ export async function GET(request: Request) {
         errorMessage: record.errorMessage,
         createdAt: record.createdAt,
       })),
+      pagination: result.pagination,
     })
   } catch (error) {
     return errorToResponse(error)

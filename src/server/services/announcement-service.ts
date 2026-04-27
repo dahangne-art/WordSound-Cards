@@ -17,6 +17,10 @@ import {
 import { db } from "@/src/server/db"
 import { announcementReads, announcements } from "@/src/server/db/schema"
 import { createAnnouncementNo } from "@/src/server/utils/id"
+import {
+  buildPaginationMeta,
+  normalizePagination,
+} from "@/src/server/utils/pagination"
 import { nowIso, parseStoredDateTime } from "@/src/server/utils/time"
 import type {
   AdminAnnouncement,
@@ -334,9 +338,10 @@ export async function listAdminAnnouncements(filters?: {
   page?: number
   pageSize?: number
 }) {
-  const page = filters?.page ?? 1
-  const pageSize = filters?.pageSize ?? 20
-  const offset = Math.max(page - 1, 0) * pageSize
+  const { page, pageSize, offset } = normalizePagination({
+    page: filters?.page,
+    pageSize: filters?.pageSize,
+  })
   const conditions = []
 
   if (filters?.status?.trim()) {
@@ -346,15 +351,30 @@ export async function listAdminAnnouncements(filters?: {
     conditions.push(like(announcements.title, `%${filters.keyword.trim()}%`))
   }
 
-  const rows = await db
-    .select()
-    .from(announcements)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(announcements.createdAt))
-    .limit(pageSize)
-    .offset(offset)
+  const where = conditions.length ? and(...conditions) : undefined
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select()
+      .from(announcements)
+      .where(where)
+      .orderBy(desc(announcements.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ total: count() }).from(announcements).where(where),
+  ])
 
-  if (rows.length === 0) return []
+  const pagination = buildPaginationMeta({
+    page,
+    pageSize,
+    total: Number(totalRow?.total ?? 0),
+  })
+
+  if (rows.length === 0) {
+    return {
+      items: [],
+      pagination,
+    }
+  }
 
   const readCounts = await db
     .select({
@@ -369,7 +389,12 @@ export async function listAdminAnnouncements(filters?: {
     readCounts.map((item) => [item.announcementId, Number(item.value)]),
   )
 
-  return rows.map((row) => serializeAdminAnnouncement(row, readCountById.get(row.id) ?? 0))
+  return {
+    items: rows.map((row) =>
+      serializeAdminAnnouncement(row, readCountById.get(row.id) ?? 0),
+    ),
+    pagination,
+  }
 }
 
 export async function getAdminAnnouncement(id: number) {

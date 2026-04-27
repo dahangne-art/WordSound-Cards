@@ -16,9 +16,13 @@ export type ImageProvider = (typeof IMAGE_PROVIDER_VALUES)[number]
 export type ImageAspectRatio = (typeof IMAGE_ASPECT_RATIO_VALUES)[number]
 export type StoredImageProvider = ImageProvider | "jimeng"
 export type ImageGenerationUpstream =
+  | "flxapi"
   | "openai_1024"
+  | "ithnik_openai_legacy"
   | "ithnik_gemini"
   | "ithnik_openai"
+  | "ithnik_nanobanana_legacy"
+  | "ithnik_nanobanana"
   | "justicewonderful"
 export type GenerationStatus = "queued" | "processing" | "success" | "failed"
 export type GenerationVariantGroupStatus =

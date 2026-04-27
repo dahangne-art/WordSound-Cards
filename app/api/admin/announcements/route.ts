@@ -8,6 +8,7 @@ import {
 } from "@/src/server/services/announcement-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 import type { AnnouncementContent } from "@/types/announcement"
 
 const statusSchema = z.enum(["draft", "published", "archived"])
@@ -27,15 +28,16 @@ export async function GET(request: Request) {
   try {
     await requireAdmin()
     const { searchParams } = new URL(request.url)
-    const announcements = await listAdminAnnouncements({
+    const { page, pageSize } = parsePaginationParams(searchParams)
+    const result = await listAdminAnnouncements({
       status: searchParams.get("status") ?? undefined,
       keyword: searchParams.get("keyword") ?? undefined,
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
     return ok(
-      { announcements },
+      { announcements: result.items, pagination: result.pagination },
       { headers: { "Cache-Control": "no-store" } },
     )
   } catch (error) {

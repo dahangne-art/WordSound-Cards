@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import {
   ArrowLeft,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 
 import { SuperadminLogin } from "@/components/admin-superadmin/superadmin-login"
+import { PaginationControls } from "@/components/pagination-controls"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,6 +33,9 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError, apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type FeedbackCaseBase = {
   id: string
@@ -199,6 +203,8 @@ export function SuperadminGenerationFeedbacks() {
   const [authenticated, setAuthenticated] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const [items, setItems] = useState<FeedbackCaseListItem[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [stats, setStats] = useState<FeedbackStats | null>(null)
   const [detail, setDetail] = useState<FeedbackDetail | null>(null)
   const [loading, setLoading] = useState(false)
@@ -211,29 +217,59 @@ export function SuperadminGenerationFeedbacks() {
   const [reachedLimit, setReachedLimit] = useState(false)
   const [adminNote, setAdminNote] = useState("")
 
-  const loadData = useCallback(async () => {
+  async function loadData(
+    nextPage = page,
+    overrides?: Partial<{
+      status: string
+      email: string
+      phone: string
+      problemType: string
+      reachedLimit: boolean
+    }>,
+  ) {
     setLoading(true)
     setError(null)
     try {
+      const nextStatus = overrides?.status ?? status
+      const nextEmail = overrides?.email ?? email
+      const nextPhone = overrides?.phone ?? phone
+      const nextProblemType = overrides?.problemType ?? problemType
+      const nextReachedLimit = overrides?.reachedLimit ?? reachedLimit
       const params = new URLSearchParams({
-        pageSize: "50",
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
       })
-      if (status !== "all") params.set("status", status)
-      if (email.trim()) params.set("email", email.trim())
-      if (phone.trim()) params.set("phone", phone.trim())
-      if (problemType !== "all") params.set("problemType", problemType)
-      if (reachedLimit) params.set("reachedLimit", "1")
+      if (nextStatus !== "all") params.set("status", nextStatus)
+      if (nextEmail.trim()) params.set("email", nextEmail.trim())
+      if (nextPhone.trim()) params.set("phone", nextPhone.trim())
+      if (nextProblemType !== "all") params.set("problemType", nextProblemType)
+      if (nextReachedLimit) params.set("reachedLimit", "1")
 
       const [listData, statsData] = await Promise.all([
-        apiFetch<{ items: FeedbackCaseListItem[] }>(
+        apiFetch<{
+          items: FeedbackCaseListItem[]
+          pagination: PaginationMeta
+        }>(
           `/api/admin-superadmin/generation-feedback-cases?${params.toString()}`,
         ),
         apiFetch<{ stats: FeedbackStats }>(
           "/api/admin-superadmin/generation-feedback-stats",
         ),
       ])
+      if (
+        listData.items.length === 0 &&
+        nextPage > 1 &&
+        listData.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadData(previousPage, overrides)
+        return
+      }
       setItems(listData.items)
+      setPagination(listData.pagination)
       setStats(statsData.stats)
+      setPage(nextPage)
       setAuthenticated(true)
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -244,7 +280,7 @@ export function SuperadminGenerationFeedbacks() {
     } finally {
       setLoading(false)
     }
-  }, [email, phone, problemType, reachedLimit, status])
+  }
 
   useEffect(() => {
     void (async () => {
@@ -254,7 +290,7 @@ export function SuperadminGenerationFeedbacks() {
         )
         setAuthenticated(session.authenticated)
         if (session.authenticated) {
-          await loadData()
+          await loadData(1)
         }
       } catch {
         setAuthenticated(false)
@@ -262,7 +298,7 @@ export function SuperadminGenerationFeedbacks() {
         setCheckingSession(false)
       }
     })()
-  }, [loadData])
+  }, [])
 
   async function handleLogin(password: string) {
     setLoginError(null)
@@ -272,7 +308,8 @@ export function SuperadminGenerationFeedbacks() {
         body: JSON.stringify({ password }),
       })
       setAuthenticated(true)
-      await loadData()
+      setPage(1)
+      await loadData(1)
       return true
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : "口令错误")
@@ -310,7 +347,7 @@ export function SuperadminGenerationFeedbacks() {
           }),
         },
       )
-      await Promise.all([loadData(), openDetail(detail.case.caseNo)])
+      await Promise.all([loadData(page), openDetail(detail.case.caseNo)])
     } catch (err) {
       setError(err instanceof Error ? err.message : "反馈记录更新失败")
     }
@@ -427,7 +464,14 @@ export function SuperadminGenerationFeedbacks() {
               </p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-              <Select value={status} onValueChange={setStatus}>
+              <Select
+                value={status}
+                onValueChange={(nextStatus) => {
+                  setStatus(nextStatus)
+                  setPage(1)
+                  void loadData(1, { status: nextStatus })
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="状态" />
                 </SelectTrigger>
@@ -440,7 +484,14 @@ export function SuperadminGenerationFeedbacks() {
                   <SelectItem value="closed">已关闭</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={problemType} onValueChange={setProblemType}>
+              <Select
+                value={problemType}
+                onValueChange={(nextProblemType) => {
+                  setProblemType(nextProblemType)
+                  setPage(1)
+                  void loadData(1, { problemType: nextProblemType })
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="问题类型" />
                 </SelectTrigger>
@@ -464,14 +515,25 @@ export function SuperadminGenerationFeedbacks() {
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="手机号"
               />
-              <Button disabled={loading} onClick={() => void loadData()}>
+              <Button
+                disabled={loading}
+                onClick={() => {
+                  setPage(1)
+                  void loadData(1)
+                }}
+              >
                 <Search className="h-4 w-4" />
                 查询
               </Button>
               <Button
                 type="button"
                 variant={reachedLimit ? "default" : "outline"}
-                onClick={() => setReachedLimit((value) => !value)}
+                onClick={() => {
+                  const nextReachedLimit = !reachedLimit
+                  setReachedLimit(nextReachedLimit)
+                  setPage(1)
+                  void loadData(1, { reachedLimit: nextReachedLimit })
+                }}
               >
                 5 次上限
               </Button>
@@ -493,47 +555,68 @@ export function SuperadminGenerationFeedbacks() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.caseNo}>
-                    <TableCell>{statusLabel(item.status)}</TableCell>
-                    <TableCell>
-                      <div className="font-medium">{item.user.email}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {item.user.phone || "-"}
-                      </div>
-                    </TableCell>
-                    <TableCell className="max-w-[18rem]">
-                      <div className="truncate font-medium">{item.topic}</div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {item.provider} · {item.style}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {problemTypeLabel(item.latestEvent?.problemType)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {item.autoRegenerationSuccessCount}/{item.maxAutoRegenerations}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {item.refundedCredits}
-                    </TableCell>
-                    <TableCell>
-                      {item.lastReportedAt ? formatDateTime(item.lastReportedAt) : "-"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void openDetail(item.caseNo)}
-                      >
-                        查看
-                      </Button>
+                {items.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="py-8 text-center text-sm text-muted-foreground"
+                    >
+                      暂无反馈记录
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  items.map((item) => (
+                    <TableRow key={item.caseNo}>
+                      <TableCell>{statusLabel(item.status)}</TableCell>
+                      <TableCell>
+                        <div className="font-medium">{item.user.email}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {item.user.phone || "-"}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-[18rem]">
+                        <div className="truncate font-medium">{item.topic}</div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {item.provider} · {item.style}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {problemTypeLabel(item.latestEvent?.problemType)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {item.autoRegenerationSuccessCount}/{item.maxAutoRegenerations}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {item.refundedCredits}
+                      </TableCell>
+                      <TableCell>
+                        {item.lastReportedAt ? formatDateTime(item.lastReportedAt) : "-"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void openDetail(item.caseNo)}
+                        >
+                          查看
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </div>
+          {pagination ? (
+            <PaginationControls
+              pagination={pagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setPage(nextPage)
+                void loadData(nextPage)
+              }}
+            />
+          ) : null}
         </section>
 
         {detail ? (

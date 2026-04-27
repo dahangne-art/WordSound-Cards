@@ -21,6 +21,34 @@ const updateSchema = z.object({
   expiresAt: z.string().trim().nullable().optional(),
 })
 
+function summarizeRedemptionCode(item: {
+  id: number
+  code: string
+  rewardType: string
+  rewardCredits: number
+  rewardVipDays: number
+  maxUses: number | null
+  usedCount: number
+  perUserLimit: number
+  startsAt: string | null
+  expiresAt: string | null
+  status: string
+}) {
+  return {
+    id: item.id,
+    code: item.code,
+    status: item.status,
+    rewardType: item.rewardType,
+    rewardCredits: item.rewardCredits,
+    rewardVipDays: item.rewardVipDays,
+    maxUses: item.maxUses,
+    usedCount: item.usedCount,
+    perUserLimit: item.perUserLimit,
+    startsAt: item.startsAt,
+    expiresAt: item.expiresAt,
+  }
+}
+
 export async function PUT(
   request: Request,
   context: { params: Promise<{ id: string }> },
@@ -38,14 +66,17 @@ export async function PUT(
       ...(body.expiresAt !== undefined ? { expiresAt: body.expiresAt || null } : {}),
     }
 
-    await updateRedemptionCode(Number(id), updateInput)
+    const updated = await updateRedemptionCode(Number(id), updateInput)
 
     await writeAdminAction({
       adminUserId: admin.id,
       actionType: "redemption_code_update",
       targetType: "redemption_code",
       targetId: Number(id),
-      detailJson: body,
+      detailJson: {
+        requested: body,
+        effective: summarizeRedemptionCode(updated),
+      },
       ip: request.headers.get("x-forwarded-for"),
     })
 
@@ -63,7 +94,7 @@ export async function DELETE(
     const admin = await requireAdmin()
     const { id } = await context.params
 
-    await updateRedemptionCode(Number(id), {
+    const updated = await updateRedemptionCode(Number(id), {
       status: "inactive",
     })
 
@@ -72,7 +103,10 @@ export async function DELETE(
       actionType: "redemption_code_void",
       targetType: "redemption_code",
       targetId: Number(id),
-      detailJson: { status: "inactive" },
+      detailJson: {
+        requested: { status: "inactive" },
+        effective: summarizeRedemptionCode(updated),
+      },
       ip: request.headers.get("x-forwarded-for"),
     })
 

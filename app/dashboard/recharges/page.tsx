@@ -1,10 +1,12 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Receipt } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -13,18 +15,80 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useAuth } from "@/lib/auth-context"
+import { apiFetch } from "@/lib/api-client"
 import { formatCurrency, formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
+
+type RechargeRecord = {
+  id: string
+  orderNo?: string
+  packageId: string | null
+  packageName: string
+  credits: number
+  amount: number
+  status: string
+  payChannel?: string | null
+  paidAt?: string | null
+  expiredAt?: string | null
+  createdAt: string
+}
+
+type RechargeSummary = {
+  totalPaidAmount: number
+  totalPaidAmountFen: number
+  totalPaidCredits: number
+}
+
+function isPaidStatus(status: string) {
+  return status === "paid" || status === "success"
+}
 
 export default function RechargesHistoryPage() {
-  const { recharges } = useAuth()
+  const [recharges, setRecharges] = useState<RechargeRecord[]>([])
+  const [summary, setSummary] = useState<RechargeSummary | null>(null)
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const totalAmount = recharges
-    .filter((item) => item.status === "success")
-    .reduce((sum, item) => sum + item.amount, 0)
-  const totalCredits = recharges
-    .filter((item) => item.status === "success")
-    .reduce((sum, item) => sum + item.credits, 0)
+  async function loadOrders(nextPage = page) {
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      const data = await apiFetch<{
+        orders: RechargeRecord[]
+        pagination: PaginationMeta
+        summary: RechargeSummary
+      }>(`/api/orders?${params.toString()}`)
+      if (
+        data.orders.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadOrders(previousPage)
+        return
+      }
+      setRecharges(data.orders)
+      setPagination(data.pagination)
+      setSummary(data.summary)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "充值记录加载失败")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadOrders()
+  }, [])
 
   return (
     <div className="space-y-6">
@@ -33,12 +97,18 @@ export default function RechargesHistoryPage() {
           充值记录
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          共 {recharges.length} 笔 · 累计 {formatCurrency(totalAmount)} · 到账{" "}
-          {totalCredits} credits
+          共 {pagination?.total ?? 0} 笔 · 累计{" "}
+          {formatCurrency(summary?.totalPaidAmount ?? 0)} · 到账{" "}
+          {summary?.totalPaidCredits ?? 0} credits
         </p>
       </div>
 
-      {recharges.length === 0 ? (
+      {loading ? (
+        <div className="text-sm text-muted-foreground">正在加载充值记录…</div>
+      ) : null}
+      {error ? <div className="text-sm text-destructive">{error}</div> : null}
+
+      {recharges.length === 0 && !loading ? (
         <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
           <Receipt className="h-6 w-6 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">还没有任何充值记录</p>
@@ -77,7 +147,7 @@ export default function RechargesHistoryPage() {
                   <TableCell>
                     <Badge
                       variant={
-                        item.status === "success"
+                        isPaidStatus(item.status)
                           ? "secondary"
                           : item.status === "pending"
                             ? "outline"
@@ -89,7 +159,7 @@ export default function RechargesHistoryPage() {
                       }
                       className="font-normal"
                     >
-                      {item.status === "success"
+                      {isPaidStatus(item.status)
                         ? "已到账"
                         : item.status === "pending"
                           ? "处理中"
@@ -110,6 +180,16 @@ export default function RechargesHistoryPage() {
               ))}
             </TableBody>
           </Table>
+          {pagination ? (
+            <PaginationControls
+              pagination={pagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setPage(nextPage)
+                void loadOrders(nextPage)
+              }}
+            />
+          ) : null}
         </div>
       )}
     </div>

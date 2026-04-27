@@ -5,6 +5,7 @@ import { Check, Copy, Gift, Loader2, Users } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -15,6 +16,9 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
 import { formatCurrency, formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type InvitationSummary = {
   inviteCode: string
@@ -40,22 +44,54 @@ type InvitationSummary = {
     rebateCredits: number
     createdAt: string
   }>
+  recordsPagination: PaginationMeta
+  rechargeRebatePagination: PaginationMeta
 }
 
 export default function InvitationPage() {
   const [summary, setSummary] = useState<InvitationSummary | null>(null)
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [rebatePage, setRebatePage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [copying, setCopying] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadInvitation() {
+  async function loadInvitation(
+    nextRecordsPage = recordsPage,
+    nextRebatePage = rebatePage,
+  ) {
     setLoading(true)
     setError(null)
     try {
+      const params = new URLSearchParams({
+        recordsPage: String(nextRecordsPage),
+        rebatePage: String(nextRebatePage),
+        pageSize: String(PAGE_SIZE),
+      })
       const data = await apiFetch<{ invitation: InvitationSummary }>(
-        "/api/me/invitation",
+        `/api/me/invitation?${params.toString()}`,
       )
+      if (
+        data.invitation.records.length === 0 &&
+        nextRecordsPage > 1 &&
+        data.invitation.recordsPagination.total > 0
+      ) {
+        const previousPage = nextRecordsPage - 1
+        setRecordsPage(previousPage)
+        await loadInvitation(previousPage, nextRebatePage)
+        return
+      }
+      if (
+        data.invitation.rechargeRebateRecords.length === 0 &&
+        nextRebatePage > 1 &&
+        data.invitation.rechargeRebatePagination.total > 0
+      ) {
+        const previousPage = nextRebatePage - 1
+        setRebatePage(previousPage)
+        await loadInvitation(nextRecordsPage, previousPage)
+        return
+      }
       setSummary(data.invitation)
     } catch (err) {
       setError(err instanceof Error ? err.message : "邀请信息加载失败")
@@ -232,6 +268,14 @@ export default function InvitationPage() {
                 )}
               </TableBody>
             </Table>
+            <PaginationControls
+              pagination={summary.recordsPagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setRecordsPage(nextPage)
+                void loadInvitation(nextPage, rebatePage)
+              }}
+            />
           </section>
 
           <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -276,6 +320,14 @@ export default function InvitationPage() {
                 )}
               </TableBody>
             </Table>
+            <PaginationControls
+              pagination={summary.rechargeRebatePagination}
+              disabled={loading}
+              onPageChange={(nextPage) => {
+                setRebatePage(nextPage)
+                void loadInvitation(recordsPage, nextPage)
+              }}
+            />
           </section>
         </>
       ) : null}

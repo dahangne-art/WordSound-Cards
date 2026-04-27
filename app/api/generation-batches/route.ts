@@ -13,6 +13,7 @@ import {
 } from "@/src/server/services/generation-batch-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
+import { parsePaginationParams } from "@/src/server/utils/pagination"
 import type { GenerationVariantCount } from "@/lib/packages"
 
 const styleSchema = z.enum(["scene", "cross-section", "cartoon"])
@@ -121,14 +122,17 @@ export async function GET(request: Request) {
   try {
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
-    const batches = await listGenerationBatchesByUser({
+    const { page, pageSize } = parsePaginationParams(searchParams, {
+      maxPageSize: 50,
+    })
+    const result = await listGenerationBatchesByUser({
       userId: user.id,
-      page: Number(searchParams.get("page") || "1"),
-      pageSize: Number(searchParams.get("pageSize") || "20"),
+      page,
+      pageSize,
     })
 
     return ok(
-      { batches },
+      { batches: result.items, pagination: result.pagination },
       {
         headers: {
           "Cache-Control": "private, max-age=15",

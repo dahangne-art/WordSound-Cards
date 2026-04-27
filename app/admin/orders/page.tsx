@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
   TableBody,
@@ -15,6 +16,9 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
 import { formatCurrency, formatDateTime } from "@/lib/format"
+import type { PaginationMeta } from "@/types/pagination"
+
+const PAGE_SIZE = 20
 
 type AdminOrder = {
   id: string
@@ -43,24 +47,38 @@ export default function AdminOrdersPage() {
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [orders, setOrders] = useState<AdminOrder[]>([])
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function loadOrders() {
+  async function loadOrders(nextPage = page) {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
+      params.set("page", String(nextPage))
+      params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
       if (payChannel.trim()) params.set("payChannel", payChannel.trim())
       if (dateFrom) params.set("dateFrom", dateFrom)
       if (dateTo) params.set("dateTo", dateTo)
 
-      const data = await apiFetch<{ orders: AdminOrder[] }>(
+      const data = await apiFetch<{
+        orders: AdminOrder[]
+        pagination: PaginationMeta
+      }>(
         `/api/admin/orders${params.toString() ? `?${params.toString()}` : ""}`,
       )
+      if (data.orders.length === 0 && nextPage > 1 && data.pagination.total > 0) {
+        const previousPage = nextPage - 1
+        setPage(previousPage)
+        await loadOrders(previousPage)
+        return
+      }
       setOrders(data.orders)
+      setPagination(data.pagination)
     } catch (err) {
       setError(err instanceof Error ? err.message : "订单列表加载失败")
     } finally {
@@ -76,7 +94,7 @@ export default function AdminOrdersPage() {
     await apiFetch(`/api/admin/orders/${orderNo}/mark-paid`, {
       method: "POST",
     })
-    await loadOrders()
+    await loadOrders(page)
   }
 
   return (
@@ -118,7 +136,14 @@ export default function AdminOrdersPage() {
         />
       </div>
       <div>
-        <Button onClick={() => void loadOrders()}>筛选</Button>
+        <Button
+          onClick={() => {
+            setPage(1)
+            void loadOrders(1)
+          }}
+        >
+          筛选
+        </Button>
       </div>
 
       {loading ? <div className="text-sm text-muted-foreground">正在加载订单列表…</div> : null}
@@ -176,6 +201,16 @@ export default function AdminOrdersPage() {
             ))}
           </TableBody>
         </Table>
+        {pagination ? (
+          <PaginationControls
+            pagination={pagination}
+            disabled={loading}
+            onPageChange={(nextPage) => {
+              setPage(nextPage)
+              void loadOrders(nextPage)
+            }}
+          />
+        ) : null}
       </div>
     </div>
   )
