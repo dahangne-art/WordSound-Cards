@@ -382,26 +382,34 @@ function LoginForm() {
           <div className="mt-2 rounded-2xl bg-[#fff7e8] px-3 py-2 text-xs font-medium text-[#7c5f3c]">
             {mode === "login"
               ? "欢迎回来，继续生成你的教学词卡"
-              : "注册后先体验几次生成"}
+              : mode === "register"
+                ? "注册后先体验几次生成"
+                : "用手机号验证后设置新密码"}
           </div>
         </div>
 
       <div className="relative z-10 overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 shadow-[0_24px_70px_-36px_rgba(44,33,25,0.9)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(249,115,22,0.12),transparent)]" />
         <h1 className="font-serif text-2xl font-semibold tracking-tight">
-          {mode === "login" ? "登录账户" : "创建账户"}
+          {mode === "login"
+            ? "登录账户"
+            : mode === "register"
+              ? "创建账户"
+              : "重置密码"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {mode === "login"
             ? "欢迎回来，继续生成你的教学词卡"
-            : `注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先体验 ${Math.floor(
-                REGISTER_GIFT_CREDITS / GENERATION_COST_CREDITS,
-              )} 次生成`}
+            : mode === "register"
+              ? `注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先体验 ${Math.floor(
+                  REGISTER_GIFT_CREDITS / GENERATION_COST_CREDITS,
+                )} 次生成`
+              : "输入绑定手机号，完成验证后设置新密码"}
         </p>
 
         <Tabs
-          value={mode}
-          onValueChange={(v) => setMode(v as "login" | "register")}
+          value={tabsMode}
+          onValueChange={(v) => switchMode(v as "login" | "register")}
           className="mt-6"
         >
           <TabsList className="grid w-full grid-cols-2">
@@ -423,22 +431,29 @@ function LoginForm() {
               </div>
             </TabsContent>
 
-            {mode === "register" ? (
+            {mode === "register" || mode === "reset" ? (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="phone">手机号</Label>
                 <Input
                   id="phone"
                   type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  value={mode === "reset" ? resetPhone : phone}
+                  onChange={(e) => {
+                    if (mode === "reset") {
+                      setResetPhone(e.target.value)
+                    } else {
+                      setPhone(e.target.value)
+                    }
+                  }}
                   placeholder="13800000000"
                   disabled={loading}
                   autoComplete="tel"
-                  required={mode === "register"}
+                  required={mode === "register" || mode === "reset"}
                 />
               </div>
             ) : null}
 
+            {mode !== "reset" ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor={mode === "login" ? "account" : "email"}>
                 {mode === "login" ? "邮箱或手机号" : "邮箱"}
@@ -462,14 +477,34 @@ function LoginForm() {
                 required
               />
             </div>
+            ) : null}
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password">密码</Label>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="password">
+                  {mode === "reset" ? "新密码" : "密码"}
+                </Label>
+                {mode === "login" ? (
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    onClick={openResetMode}
+                  >
+                    忘记密码？
+                  </button>
+                ) : null}
+              </div>
               <Input
                 id="password"
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                value={mode === "reset" ? resetPassword : password}
+                onChange={(e) => {
+                  if (mode === "reset") {
+                    setResetPassword(e.target.value)
+                  } else {
+                    setPassword(e.target.value)
+                  }
+                }}
                 placeholder="••••••••"
                 disabled={loading}
                 autoComplete={
@@ -478,6 +513,22 @@ function LoginForm() {
                 required
               />
             </div>
+
+            {mode === "reset" ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="reset-password-confirm">确认新密码</Label>
+                <Input
+                  id="reset-password-confirm"
+                  type="password"
+                  value={resetPasswordConfirm}
+                  onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                  placeholder="再次输入新密码"
+                  disabled={loading}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+            ) : null}
 
             {mode === "login" && loginCaptcha ? (
               <div className="flex flex-col gap-2">
@@ -500,7 +551,7 @@ function LoginForm() {
               </div>
             ) : null}
 
-            {mode === "register" ? (
+            {mode === "register" || mode === "reset" ? (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="verification-code">短信验证码</Label>
                 <div className="flex gap-2">
@@ -508,27 +559,41 @@ function LoginForm() {
                     id="verification-code"
                     inputMode="numeric"
                     maxLength={6}
-                    value={verificationCode}
-                    onChange={(e) => setVerificationCode(e.target.value)}
+                    value={
+                      mode === "reset"
+                        ? resetVerificationCode
+                        : verificationCode
+                    }
+                    onChange={(e) => {
+                      if (mode === "reset") {
+                        setResetVerificationCode(e.target.value)
+                      } else {
+                        setVerificationCode(e.target.value)
+                      }
+                    }}
                     placeholder="6位验证码"
                     disabled={loading}
                     autoComplete="one-time-code"
-                    required={mode === "register"}
+                    required={mode === "register" || mode === "reset"}
                   />
                   <Button
                     type="button"
                     variant="outline"
                     className="w-32 shrink-0 px-3"
-                    disabled={loading || sendingCode || codeCountdown > 0}
-                    onClick={sendVerificationCode}
+                    disabled={
+                      loading ||
+                      Boolean(sendingCodePurpose) ||
+                      activeCodeCountdown > 0
+                    }
+                    onClick={() => sendVerificationCode(verificationPurpose)}
                   >
-                    {sendingCode ? (
+                    {activeSendingCode ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         发送中
                       </>
-                    ) : codeCountdown > 0 ? (
-                      `${codeCountdown}s`
+                    ) : activeCodeCountdown > 0 ? (
+                      `${activeCodeCountdown}s`
                     ) : (
                       "获取验证码"
                     )}
@@ -569,16 +634,31 @@ function LoginForm() {
                 </>
               ) : mode === "login" ? (
                 "登录"
-              ) : (
+              ) : mode === "register" ? (
                 "注册并登录"
+              ) : (
+                "重置密码"
               )}
             </Button>
           </form>
         </Tabs>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          首次使用请先注册，注册即赠送 {REGISTER_GIFT_CREDITS} credits
-        </p>
+        {mode === "reset" ? (
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            想起密码？{" "}
+            <button
+              type="button"
+              className="underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => switchMode("login")}
+            >
+              返回登录
+            </button>
+          </p>
+        ) : (
+          <p className="mt-6 text-center text-xs text-muted-foreground">
+            首次使用请先注册，注册即赠送 {REGISTER_GIFT_CREDITS} credits
+          </p>
+        )}
       </div>
       </div>
 
