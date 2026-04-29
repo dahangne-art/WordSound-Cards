@@ -13,8 +13,12 @@ import {
   listGenerationVariantGroupsByUser,
   processGeneration,
   processGenerationVariantGroup,
-  serializeGenerationRecord,
 } from "@/src/server/services/generation-service"
+import {
+  buildGenerationInteractiveMapsForRecords,
+  collectGenerationInteractiveMapBuildRecordIds,
+} from "@/src/server/services/generation-interactive-map-service"
+import { serializeUserGeneration } from "@/src/server/services/generation-response-serializers"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
 import { parsePaginationParams } from "@/src/server/utils/pagination"
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
         })
       }
 
-      const generations = records.map((record) => serializeGenerationRecord(record))
+      const generations = records.map((record) => serializeUserGeneration(record))
       return ok({
         generation: generations[0],
         generations,
@@ -110,8 +114,8 @@ export async function POST(request: Request) {
     }
 
     return ok({
-      generation: serializeGenerationRecord(record),
-      generations: [serializeGenerationRecord(record)],
+      generation: serializeUserGeneration(record),
+      generations: [serializeUserGeneration(record)],
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -159,10 +163,26 @@ export async function GET(request: Request) {
       listGenerationsByUser(user.id, page, pageSize),
       listGenerationVariantGroupsByUser(user.id, page, pageSize),
     ])
+    const interactiveMapRecordIds = collectGenerationInteractiveMapBuildRecordIds(
+      rows.items,
+    )
+
+    if (interactiveMapRecordIds.length > 0) {
+      after(async () => {
+        try {
+          await buildGenerationInteractiveMapsForRecords(interactiveMapRecordIds)
+        } catch (error) {
+          console.warn("[api/generations] interactive map backfill failed:", {
+            recordIds: interactiveMapRecordIds,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        }
+      })
+    }
 
     return ok(
       {
-        generations: rows.items.map((record) => serializeGenerationRecord(record)),
+        generations: rows.items.map((record) => serializeUserGeneration(record)),
         generationGroups: generationGroups.items,
         generationsPagination: rows.pagination,
         generationGroupsPagination: generationGroups.pagination,

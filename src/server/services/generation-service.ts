@@ -28,7 +28,9 @@ import {
 import { persistGeneratedImage } from "@/src/server/integrations/storage"
 import { normalizeVipState } from "@/src/server/services/membership-service"
 import { applyWalletChange, getWalletByUserId } from "@/src/server/services/wallet-service"
+import { serializeUserGeneration } from "@/src/server/services/generation-response-serializers"
 import { syncFeedbackCaseAfterGenerationProcessed } from "@/src/server/services/generation-feedback-service"
+import { buildAndSaveGenerationInteractiveMapWithRetry } from "@/src/server/services/generation-interactive-map-service"
 import {
   createGenerationNo,
   createGenerationVariantGroupNo,
@@ -79,6 +81,7 @@ type GenerationRecordPublicRow = Pick<
   | "status"
   | "watermarkEnabled"
   | "inputPayload"
+  | "interactiveMap"
   | "errorMessage"
   | "downloadFileName"
   | "createdAt"
@@ -209,12 +212,12 @@ function sanitizeAttempt(value: unknown): GenerateImageAttempt | null {
     attempt: asNumber(record.attempt) ?? 1,
     ok: record.ok === true,
     model,
-    requestId: asString(record.requestId) ?? null,
     status: asNumber(record.status),
     contentType: asString(record.contentType) ?? null,
     error: asString(record.error)?.slice(0, 500) ?? null,
     durationMs: asNumber(record.durationMs),
-    endpoint: asString(record.endpoint),
+    requestedCount: asNumber(record.requestedCount),
+    returnedCount: asNumber(record.returnedCount),
   }
 }
 
@@ -273,6 +276,7 @@ export function serializeGenerationRecord(record: GenerationRecordPublicRow) {
     cost: record.costCredits,
     status: record.status as GenerationStatus,
     watermarkEnabled: Boolean(record.watermarkEnabled),
+    interactiveMap: record.interactiveMap,
     errorMessage: sanitizePublicGenerationErrorMessage(record.errorMessage),
     downloadFileName: record.downloadFileName,
     createdAt: record.createdAt,
@@ -365,8 +369,8 @@ function serializeGenerationVariantGroup(items: GenerationRecordPublicRow[]) {
   )
 
   return {
-    id: getVariantGroupNo(first),
     variantGroupNo: getVariantGroupNo(first),
+    title: first.topic,
     topic: first.topic,
     style: first.style,
     provider: first.provider as StoredImageProvider,
@@ -384,25 +388,15 @@ function serializeGenerationVariantGroup(items: GenerationRecordPublicRow[]) {
     createdAt: first.createdAt,
     updatedAt,
     items: sortedItems.map((item) => ({
-      id: String(item.id),
-      generationNo: item.generationNo,
-      variantGroupNo: getVariantGroupNo(item),
+      ...serializeUserGeneration(item, {
+        variantGroupNo: getVariantGroupNo(item),
+        variantIndex: getVariantIndex(item),
+        variantCount: getVariantCount(item),
+      }),
+      provider: item.provider as StoredImageProvider,
+      status: item.status as GenerationStatus,
       variantIndex: getVariantIndex(item),
       variantCount: getVariantCount(item),
-      topic: item.topic,
-      style: item.style,
-      provider: item.provider as StoredImageProvider,
-      imageUrl: item.imageUrl,
-      cost: item.costCredits,
-      status: item.status as GenerationStatus,
-      watermarkEnabled: Boolean(item.watermarkEnabled),
-      qualityStatus: item.qualityStatus,
-      billingMode: item.billingMode,
-      regenerationIndex: item.regenerationIndex,
-      errorMessage: sanitizePublicGenerationErrorMessage(item.errorMessage),
-      downloadFileName: item.downloadFileName,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
     })),
   }
 }
@@ -460,6 +454,22 @@ function isPendingGenerationRecord(record: GenerationRecordRow) {
     record.status === "queued" ||
     (record.status === "processing" && !record.startedAt)
   )
+}
+
+async function tryBuildGenerationInteractiveMap(
+  recordId: number,
+  generationNo: string,
+) {
+  try {
+    await buildAndSaveGenerationInteractiveMapWithRetry(recordId, {
+      generationNo,
+    })
+  } catch (error) {
+    console.warn("[generation] interactive map build skipped after success:", {
+      generationNo,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 }
 
 function sortGenerationRecordsByVariantIndex<T extends GenerationRecordRow>(
@@ -549,6 +559,7 @@ async function resetGenerationRecordsForFallback(records: GenerationRecordRow[])
     .update(generationRecords)
     .set({
       status: "queued",
+      interactiveMap: null,
       queuedAt: now,
       startedAt: null,
       completedAt: null,
@@ -1116,6 +1127,10 @@ export async function processGeneration(recordId: number) {
     )
     timings.persistMs = Date.now() - persistStartedAt
     timings.totalMs = Date.now() - totalStartedAt
+    const generateResult = {
+      ...(sanitizeGenerationDetailPayload(generated) ?? {}),
+      timings,
+    }
 
     await db
       .update(generationRecords)
@@ -1124,10 +1139,7 @@ export async function processGeneration(recordId: number) {
         status: "success",
         imageUrl,
         expandResult: expanded as unknown as Record<string, unknown>,
-        generateResult: {
-          ...(sanitizeGenerationDetailPayload(generated) ?? {}),
-          timings,
-        },
+        generateResult,
         errorMessage: null,
         completedAt: nowIso(),
         updatedAt: nowIso(),
@@ -1135,6 +1147,10 @@ export async function processGeneration(recordId: number) {
       .where(eq(generationRecords.id, processingRecord.id))
 
     await syncFeedbackCaseAfterGenerationProcessed(processingRecord.id)
+    await tryBuildGenerationInteractiveMap(
+      processingRecord.id,
+      processingRecord.generationNo,
+    )
 
     const [finalRecord] = await db
       .select()
@@ -1368,6 +1384,7 @@ export async function processGenerationVariantGroup(input: {
         .where(eq(generationRecords.id, record.id))
 
       await syncFeedbackCaseAfterGenerationProcessed(record.id)
+      await tryBuildGenerationInteractiveMap(record.id, record.generationNo)
     } catch (error) {
       timings.totalMs = Date.now() - totalStartedAt
       await markGenerationRecordFailed(
@@ -1470,6 +1487,7 @@ export async function listGenerationsByUser(userId: number, page = 1, pageSize =
         status: generationRecords.status,
         watermarkEnabled: generationRecords.watermarkEnabled,
         inputPayload: generationRecords.inputPayload,
+        interactiveMap: generationRecords.interactiveMap,
         errorMessage: generationRecords.errorMessage,
         downloadFileName: generationRecords.downloadFileName,
         createdAt: generationRecords.createdAt,
@@ -1525,6 +1543,7 @@ export async function listGenerationVariantGroupsByUser(
       status: generationRecords.status,
       watermarkEnabled: generationRecords.watermarkEnabled,
       inputPayload: generationRecords.inputPayload,
+      interactiveMap: generationRecords.interactiveMap,
       errorMessage: generationRecords.errorMessage,
       downloadFileName: generationRecords.downloadFileName,
       createdAt: generationRecords.createdAt,
@@ -1639,6 +1658,7 @@ export async function listAdminGenerations(filters?: {
         costCredits: generationRecords.costCredits,
         status: generationRecords.status,
         imageUrl: generationRecords.imageUrl,
+        interactiveMap: generationRecords.interactiveMap,
         generateResult: generationRecords.generateResult,
         errorMessage: generationRecords.errorMessage,
         createdAt: generationRecords.createdAt,

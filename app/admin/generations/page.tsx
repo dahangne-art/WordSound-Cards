@@ -19,7 +19,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime, formatGenerationCharge } from "@/lib/format"
 import { getImageProviderLabel } from "@/lib/packages"
-import type { GenerateImageAttempt, GenerationBatchPayload } from "@/types/generator"
+import type {
+  GenerateImageAttempt,
+  GenerationBatchItemPayload,
+  GenerationBatchPayload,
+  GenerationInteractiveMapPayload,
+} from "@/types/generator"
 import type { PaginationMeta } from "@/types/pagination"
 
 const PAGE_SIZE = 20
@@ -41,15 +46,25 @@ type AdminGeneration = {
   model?: string
   attempts?: GenerateImageAttempt[]
   imageUrl: string | null
+  interactiveMap?: GenerationInteractiveMapPayload | null
   cost: number
   status: string
   errorMessage?: string | null
   createdAt: string
 }
 
-type AdminBatch = GenerationBatchPayload & {
+type AdminBatch = Omit<GenerationBatchPayload, "id" | "items"> & {
+  id: string
   userId: string
   email?: string
+  items: Array<
+    GenerationBatchItemPayload & {
+      id: string
+      upstream?: string
+      model?: string
+      attempts?: GenerateImageAttempt[]
+    }
+  >
 }
 
 type AdminView = "records" | "batches"
@@ -113,6 +128,41 @@ function AttemptList({ attempts }: { attempts?: GenerateImageAttempt[] }) {
           {attempt.error && !attempt.ok ? ` · ${attempt.error}` : ""}
         </div>
       ))}
+    </div>
+  )
+}
+
+function InteractiveMapSummary({
+  interactiveMap,
+}: {
+  interactiveMap?: GenerationInteractiveMapPayload | null
+}) {
+  if (!interactiveMap) {
+    return <span className="text-xs text-muted-foreground">无</span>
+  }
+
+  const diagnostics = interactiveMap.diagnostics
+  const qualityScore = diagnostics?.qualityScore
+  return (
+    <div className="space-y-0.5 text-xs">
+      <div>
+        {interactiveMap.status}
+        {typeof qualityScore === "number" ? ` · ${qualityScore}分` : ""}
+      </div>
+      <div className="text-muted-foreground">
+        匹配 {diagnostics?.matchedCount ?? interactiveMap.words.length} · 缺失{" "}
+        {diagnostics?.missingCount ?? interactiveMap.missingWords.length} · 额外{" "}
+        {diagnostics?.extraCount ?? interactiveMap.extraWords.length}
+      </div>
+      <div className="text-muted-foreground">
+        气泡 {diagnostics?.bubbleMatchedCount ?? 0}/{diagnostics?.bubbleCount ?? 0}
+        {diagnostics?.visionUsed ? " · vision" : ""}
+      </div>
+      {diagnostics?.qualityFlags?.length ? (
+        <div className="text-muted-foreground">
+          {diagnostics.qualityFlags.join(", ")}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -356,6 +406,7 @@ export default function AdminGenerationsPage() {
                 <TableHead>候选组</TableHead>
                 <TableHead>风格</TableHead>
                 <TableHead>线路</TableHead>
+                <TableHead>热区诊断</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead>消耗</TableHead>
                 <TableHead>时间</TableHead>
@@ -408,6 +459,9 @@ export default function AdminGenerationsPage() {
                       {getAttemptSummary(record)}
                     </div>
                     <AttemptList attempts={record.attempts} />
+                  </TableCell>
+                  <TableCell>
+                    <InteractiveMapSummary interactiveMap={record.interactiveMap} />
                   </TableCell>
                   <TableCell>{record.status}</TableCell>
                   <TableCell className="tabular-nums">
@@ -581,6 +635,7 @@ export default function AdminGenerationsPage() {
                       <TableHead>主题</TableHead>
                       <TableHead>风格</TableHead>
                       <TableHead>线路</TableHead>
+                      <TableHead>热区诊断</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>失败原因</TableHead>
                     </TableRow>
@@ -624,6 +679,9 @@ export default function AdminGenerationsPage() {
                             {getAttemptSummary(item)}
                           </div>
                           <AttemptList attempts={item.attempts} />
+                        </TableCell>
+                        <TableCell>
+                          <InteractiveMapSummary interactiveMap={item.interactiveMap} />
                         </TableCell>
                         <TableCell>{item.status}</TableCell>
                         <TableCell className="max-w-xs break-words text-xs text-muted-foreground">

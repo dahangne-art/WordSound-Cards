@@ -155,9 +155,37 @@ async function applySchemaFileDdl() {
   }
 }
 
+async function getColumnType(tableName: string, columnName: string) {
+  const [rows] = await pool.query(`SHOW COLUMNS FROM \`${tableName}\` LIKE ?`, [
+    columnName,
+  ])
+  if (!Array.isArray(rows) || rows.length === 0) return null
+
+  const [row] = rows as Array<{ Type?: string }>
+  return row?.Type?.toLowerCase() ?? null
+}
+
+async function ensureTextColumn(tableName: string, columnName: string) {
+  const columnType = await getColumnType(tableName, columnName)
+  if (!columnType || columnType.includes("text")) return
+
+  await pool.query(
+    `ALTER TABLE \`${tableName}\` MODIFY COLUMN \`${columnName}\` TEXT NOT NULL`,
+  )
+}
+
+async function applyCompatibilitySchemaPatches() {
+  await ensureTextColumn("generation_records", "topic")
+  await ensureTextColumn("generation_feedback_cases", "topic")
+  await ensureTextColumn("generation_feedback_events", "topic_snapshot")
+}
+
 export async function ensureDatabaseSchema() {
   if (!schemaInitializationPromise) {
-    schemaInitializationPromise = applySchemaFileDdl().catch((error) => {
+    schemaInitializationPromise = (async () => {
+      await applySchemaFileDdl()
+      await applyCompatibilitySchemaPatches()
+    })().catch((error) => {
       schemaInitializationPromise = null
       throw error
     })

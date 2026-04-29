@@ -85,6 +85,122 @@ export interface WordItem {
   zh: string
 }
 
+export type NormalizedBox = {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type PixelBox = NormalizedBox
+
+export type InteractiveWordStatus = 1 | 2 | 3
+
+export interface GenerationInteractiveWordPayload {
+  expectedEn: string
+  ocrText: string
+  status: 1 | 2
+  correctedEn: string
+  ipa: string
+  zh: string
+  box: NormalizedBox
+  hotspotBox: NormalizedBox
+  rawBox: PixelBox
+  ocrIds: string[]
+  confidence: number
+  audioUrl: string
+  reason?: string
+}
+
+export interface GenerationInteractiveExtraWordPayload {
+  status: 3
+  ocrText: string
+  box: NormalizedBox
+  hotspotBox: NormalizedBox
+  rawBox: PixelBox
+  ocrIds: string[]
+  confidence: number
+  reason?: string
+}
+
+export interface GenerationInteractiveMissingWordPayload {
+  expectedEn: string
+  ipa: string
+  zh: string
+  reason?: string
+}
+
+export interface GenerationInteractiveMapPayload {
+  version: 1
+  status: "processing" | "success" | "partial" | "failed" | "skipped"
+  imageWidth: number
+  imageHeight: number
+  source: {
+    ocr: "paddleocr" | "none"
+    ocrVersion?: string | null
+    matcher:
+      | "llm"
+      | "rules"
+      | "vision"
+      | "rules_and_llm"
+      | "llm_and_vision"
+      | "rules_and_vision"
+      | "none"
+    matchedAt: string
+    requestId?: string | null
+  }
+  words: GenerationInteractiveWordPayload[]
+  extraWords: GenerationInteractiveExtraWordPayload[]
+  missingWords: GenerationInteractiveMissingWordPayload[]
+  diagnostics?: {
+    ocrItemCount: number
+    matchedCount: number
+    extraCount: number
+    missingCount: number
+    qualityScore?: number
+    qualityFlags?: string[]
+    bubbleCount?: number
+    bubbleMatchedCount?: number
+    visionUsed?: boolean
+    warnings?: string[]
+    errorMessage?: string
+  }
+}
+
+export interface GenerationInteractiveDisplayWordPayload {
+  expectedEn: string
+  status: 1 | 2
+  correctedEn: string
+  ipa: string
+  zh: string
+  hotspotBox: NormalizedBox
+  ocrIds: string[]
+  audioUrl: string
+}
+
+export interface GenerationInteractiveDisplayMapPayload {
+  version?: 1
+  status?: "success" | "partial" | "failed" | "skipped"
+  imageWidth: number
+  imageHeight: number
+  words: GenerationInteractiveDisplayWordPayload[]
+}
+
+export type PublicAudioCardInteractiveMapStatus =
+  | GenerationInteractiveMapPayload["status"]
+  | "none"
+
+export interface PublicAudioCardPayload {
+  generationNo: string
+  status: GenerationStatus
+  title: string
+  topic: string
+  imageUrl: string | null
+  inviteCode?: string | null
+  interactiveMapStatus?: PublicAudioCardInteractiveMapStatus
+  interactiveMap?: GenerationInteractiveDisplayMapPayload | null
+}
+
 export interface ExpandedScene {
   scene: {
     en: string
@@ -107,6 +223,25 @@ export interface GenerateImageAttempt {
   endpoint?: string
   requestedCount?: number
   returnedCount?: number
+}
+
+export interface AdminGenerationAttemptSummary {
+  upstream?: ImageGenerationUpstream | string | null
+  attempt?: number | null
+  ok: boolean
+  model?: string | null
+  status?: number | null
+  contentType?: string | null
+  error?: string | null
+  durationMs?: number | null
+  requestedCount?: number | null
+  returnedCount?: number | null
+}
+
+export interface SuperadminGenerationAttemptDiagnostics
+  extends AdminGenerationAttemptSummary {
+  endpoint?: string | null
+  requestId?: string | null
 }
 
 export interface GenerateImageResponse {
@@ -151,11 +286,12 @@ export interface GenerationBatchCreateItem {
 }
 
 export interface GenerationVariantItemPayload {
-  id: string
+  id?: string
   generationNo: string
   variantGroupNo?: string | null
   variantIndex: number
   variantCount: number
+  title?: string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -166,6 +302,7 @@ export interface GenerationVariantItemPayload {
   qualityStatus?: GenerationQualityStatus | string
   billingMode?: GenerationBillingMode | string
   regenerationIndex?: number
+  interactiveMap?: GenerationInteractiveMapPayload | null
   errorMessage?: string | null
   downloadFileName?: string | null
   createdAt: string
@@ -173,8 +310,9 @@ export interface GenerationVariantItemPayload {
 }
 
 export interface GenerationVariantGroupPayload {
-  id: string
+  id?: string
   variantGroupNo: string
+  title?: string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -192,7 +330,7 @@ export interface GenerationVariantGroupPayload {
 }
 
 export interface GenerationBatchExportPayload {
-  id: string
+  id?: string
   exportNo: string
   batchNo?: string
   status: GenerationBatchExportStatus
@@ -208,19 +346,17 @@ export interface GenerationBatchExportPayload {
 }
 
 export interface GenerationBatchItemPayload {
-  id: string
+  id?: string
   generationNo: string
   batchIndex: number
   variantGroupNo?: string | null
   variantIndex?: number | null
   variantCount?: number | null
   variantTotalCostCredits?: number | null
+  title?: string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
-  upstream?: ImageGenerationUpstream
-  model?: string
-  attempts?: GenerateImageAttempt[]
   imageUrl: string | null
   cost: number
   status: GenerationStatus
@@ -228,6 +364,7 @@ export interface GenerationBatchItemPayload {
   qualityStatus?: GenerationQualityStatus | string
   billingMode?: GenerationBillingMode | string
   regenerationIndex?: number
+  interactiveMap?: GenerationInteractiveMapPayload | null
   errorMessage?: string | null
   downloadFileName?: string | null
   createdAt: string
@@ -235,8 +372,9 @@ export interface GenerationBatchItemPayload {
 }
 
 export interface GenerationBatchTopicGroupPayload {
-  id: string
+  id?: string
   batchIndex: number
+  title?: string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -306,7 +444,7 @@ export interface GenerationFeedbackEventPayload {
 }
 
 export interface GenerationBatchPayload {
-  id: string
+  id?: string
   batchNo: string
   title: string
   style: CardStyle | string
@@ -333,4 +471,64 @@ export interface GenerationBatchPayload {
   latestExport?: GenerationBatchExportPayload | null
   items: GenerationBatchItemPayload[]
   topicGroups?: GenerationBatchTopicGroupPayload[]
+}
+
+export type UserGenerationBatchItemPayload = GenerationBatchItemPayload
+export type UserGenerationBatchTopicGroupPayload = GenerationBatchTopicGroupPayload
+export type UserGenerationBatchExportPayload = GenerationBatchExportPayload
+export type UserGenerationBatchPayload = GenerationBatchPayload
+
+export interface UserGenerationPayload {
+  generationNo: string
+  title: string
+  topic: string
+  style: CardStyle | string
+  provider?: StoredImageProvider | string | null
+  imageUrl: string | null
+  cost: number
+  status: GenerationStatus | string
+  errorMessage?: string | null
+  variantGroupNo?: string | null
+  variantIndex?: number | null
+  variantCount?: number | null
+  variantTotalCostCredits?: number | null
+  batchIndex?: number | null
+  qualityStatus?: GenerationQualityStatus | string
+  regenerationIndex?: number
+  watermarkEnabled: boolean
+  interactiveMap?: GenerationInteractiveMapPayload | null
+  downloadFileName?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface UserGenerationFeedbackCasePayload {
+  caseNo: string
+  topic: string
+  style: string
+  provider: StoredImageProvider | string
+  aspectRatio: string
+  status: GenerationFeedbackCaseStatus | string
+  autoRegenerationAttemptCount: number
+  autoRegenerationSuccessCount: number
+  maxAutoRegenerations: number
+  refundedCredits: number
+  refundedAt?: string | null
+  contactEmail?: string | null
+  contactPhone?: string | null
+  notifyChannel?: string | null
+  notifyStatus?: string | null
+  followupNote?: string | null
+  createdAt: string
+  updatedAt: string
+  lastReportedAt?: string | null
+  resolvedAt?: string | null
+  closedAt?: string | null
+}
+
+export interface UserGenerationQualityFeedbackResponse {
+  case: UserGenerationFeedbackCasePayload
+  nextAction: "regenerating" | "contact_required" | "already_processing"
+  generation: UserGenerationPayload | null
+  didRefund: boolean
 }

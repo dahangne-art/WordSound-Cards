@@ -23,14 +23,13 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError, apiFetch } from "@/lib/api-client"
 import type {
-  GenerationFeedbackCasePayload,
-  GenerationFeedbackEventPayload,
   GenerationFeedbackProblemType,
+  UserGenerationFeedbackCasePayload,
 } from "@/types/generator"
 
 export type FeedbackGenerationPayload = {
-  id: string
   generationNo: string
+  title?: string
   topic: string
   style: string
   provider?: string
@@ -43,8 +42,7 @@ export type FeedbackGenerationPayload = {
 }
 
 type FeedbackResponse = {
-  case: GenerationFeedbackCasePayload
-  event: GenerationFeedbackEventPayload | null
+  case: UserGenerationFeedbackCasePayload
   nextAction: "regenerating" | "contact_required" | "already_processing"
   generation: FeedbackGenerationPayload | null
   didRefund: boolean
@@ -91,7 +89,7 @@ export function GenerationQualityFeedbackDialog({
     generation: FeedbackGenerationPayload,
     context: {
       didRefund: boolean
-      feedbackCase: GenerationFeedbackCasePayload
+      feedbackCase: UserGenerationFeedbackCasePayload
     },
   ) => void
   onContactSubmitted?: () => void
@@ -103,7 +101,7 @@ export function GenerationQualityFeedbackDialog({
   const [submittingContact, setSubmittingContact] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resultCase, setResultCase] =
-    useState<GenerationFeedbackCasePayload | null>(null)
+    useState<UserGenerationFeedbackCasePayload | null>(null)
   const [contactMode, setContactMode] = useState(false)
   const [email, setEmail] = useState(defaultEmail ?? "")
   const [phone, setPhone] = useState(defaultPhone ?? "")
@@ -116,7 +114,7 @@ export function GenerationQualityFeedbackDialog({
   const [pendingAcknowledgement, setPendingAcknowledgement] = useState<{
     generation: FeedbackGenerationPayload
     didRefund: boolean
-    feedbackCase: GenerationFeedbackCasePayload
+    feedbackCase: UserGenerationFeedbackCasePayload
   } | null>(null)
 
   const contactInvalid = useMemo(

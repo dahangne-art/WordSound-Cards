@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/mysql-core"
 
 import type { AnnouncementContent } from "@/types/announcement"
+import type { GenerationInteractiveMapPayload } from "@/types/generator"
 
 export const users = mysqlTable(
   "users",
@@ -148,6 +149,26 @@ export const userSessions = mysqlTable(
       table.revokedAt,
       table.expiredAt,
     ),
+  }),
+)
+
+export const userFeatureUsages = mysqlTable(
+  "user_feature_usages",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    userId: bigint("user_id", { mode: "number", unsigned: true }).notNull(),
+    featureKey: varchar("feature_key", { length: 64 }).notNull(),
+    usedCount: int("used_count", { unsigned: true }).notNull().default(0),
+    createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
+    updatedAt: datetime("updated_at", { mode: "string", fsp: 3 }).notNull(),
+    lastUsedAt: datetime("last_used_at", { mode: "string", fsp: 3 }),
+  },
+  (table) => ({
+    userFeatureUnique: uniqueIndex("uk_user_feature_usages_user_feature").on(
+      table.userId,
+      table.featureKey,
+    ),
+    userIdx: index("idx_user_feature_usages_user_id").on(table.userId),
   }),
 )
 
@@ -562,7 +583,7 @@ export const generationRecords = mysqlTable(
     qualityStatus: varchar("quality_status", { length: 30 })
       .notNull()
       .default("normal"),
-    topic: varchar("topic", { length: 255 }).notNull(),
+    topic: text("topic").notNull(),
     style: varchar("style", { length: 50 }).notNull(),
     provider: varchar("provider", { length: 30 }).notNull().default("gemini"),
     costCredits: int("cost_credits").notNull(),
@@ -578,6 +599,8 @@ export const generationRecords = mysqlTable(
     inputPayload: json("input_payload").$type<Record<string, unknown> | null>(),
     expandResult: json("expand_result").$type<Record<string, unknown> | null>(),
     generateResult: json("generate_result").$type<Record<string, unknown> | null>(),
+    interactiveMap:
+      json("interactive_map").$type<GenerationInteractiveMapPayload | null>(),
     errorMessage: varchar("error_message", { length: 500 }),
     downloadFileName: varchar("download_file_name", { length: 180 }),
     queuedAt: datetime("queued_at", { mode: "string", fsp: 3 }),
@@ -636,7 +659,7 @@ export const generationFeedbackCases = mysqlTable(
       mode: "number",
       unsigned: true,
     }),
-    topic: varchar("topic", { length: 255 }).notNull(),
+    topic: text("topic").notNull(),
     normalizedTopic: varchar("normalized_topic", { length: 255 }).notNull(),
     sceneKey: varchar("scene_key", { length: 64 }).notNull(),
     promptHash: varchar("prompt_hash", { length: 64 }),
@@ -720,7 +743,7 @@ export const generationFeedbackEvents = mysqlTable(
     problemType: varchar("problem_type", { length: 50 }),
     problemNote: varchar("problem_note", { length: 1000 }),
     imageUrlSnapshot: varchar("image_url_snapshot", { length: 500 }),
-    topicSnapshot: varchar("topic_snapshot", { length: 255 }).notNull(),
+    topicSnapshot: text("topic_snapshot").notNull(),
     inputPayloadSnapshot: json("input_payload_snapshot").$type<Record<string, unknown> | null>(),
     expandResultSnapshot: json("expand_result_snapshot").$type<Record<string, unknown> | null>(),
     promptSnapshot: longtext("prompt_snapshot"),

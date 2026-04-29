@@ -111,6 +111,42 @@
 
 建议使用公有空间或已绑定可直接访问的 CDN/自定义域名。当前前端直接渲染图片 URL；如果你要用私有空间，需要再补下载签名逻辑。
 
+## RapidOCR 单词定位
+
+音频词卡的可点击单词热区默认使用 RapidOCR。图片生成成功后会先显示图片成功，后台继续生成 `interactiveMap`；前端只有在 `interactiveMap.words` 准备好后才允许打开音频网站。
+
+本地 Windows：
+
+```powershell
+.\.venv-paddleocr\Scripts\python.exe -m venv .venv-rapidocr
+.\.venv-rapidocr\Scripts\python.exe -m pip install --upgrade pip
+.\.venv-rapidocr\Scripts\python.exe -m pip install -r scripts\requirements-rapidocr.txt
+.\.venv-rapidocr\Scripts\python.exe scripts\rapidocr-card-ocr.py airport-vocab-gpt-image-2-1536x864.png --output .codex-test-logs\rapidocr-smoke.json --min-score 0.5
+```
+
+Linux / 宝塔服务器：
+
+```bash
+python3.12 -m venv .venv-rapidocr
+.venv-rapidocr/bin/python -m pip install --upgrade pip
+.venv-rapidocr/bin/python -m pip install -r scripts/requirements-rapidocr.txt
+.venv-rapidocr/bin/python scripts/rapidocr-card-ocr.py path/to/sample.png --output /tmp/rapidocr-smoke.json --min-score 0.5
+```
+
+生产环境变量：
+
+```env
+OCR_ENABLED=true
+OCR_PYTHON_PATH=.venv-rapidocr/bin/python
+OCR_SCRIPT_PATH=scripts/rapidocr-card-ocr.py
+OCR_TIMEOUT_MS=30000
+OCR_MIN_SCORE=0.5
+CARD_BUBBLE_DETECTION_ENABLED=true
+CARD_BUBBLE_TIMEOUT_MS=30000
+```
+
+旧的 `PADDLEOCR_*` 变量仍兼容；新部署建议只填 `OCR_*`。RapidOCR 首次运行会下载 onnx 模型，建议部署后先手动跑一次 smoke test 预热。
+
 ## 本地体验建议
 
 - 首次使用先到 `/login` 注册账号

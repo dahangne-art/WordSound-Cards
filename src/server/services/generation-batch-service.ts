@@ -33,8 +33,8 @@ import {
   getSanitizedGenerationResultSummary,
   processGeneration,
   processGenerationVariantGroup,
-  serializeGenerationRecord,
 } from "@/src/server/services/generation-service"
+import { serializeUserGeneration } from "@/src/server/services/generation-response-serializers"
 import {
   createGenerationBatchNo,
   createGenerationNo,
@@ -60,7 +60,7 @@ import {
   type StoredImageProvider,
 } from "@/types/generator"
 
-const BATCH_TOPIC_MAX_LENGTH = 120
+const BATCH_TOPIC_MAX_LENGTH = 2000
 const DEFAULT_BATCH_PROCESSING_CONCURRENCY = 2
 const STALE_PROCESSING_MINUTES = 20
 const activeGenerationBatchIds = new Set<number>()
@@ -323,9 +323,12 @@ function latestBatchUpdatedAt(batch: BatchRow, items: GenerationRow[]) {
 function serializeBatchExport(
   row: BatchExportRow,
   batchNo?: string,
+  options?: {
+    includeInternalId?: boolean
+  },
 ): GenerationBatchExportPayload {
   return {
-    id: String(row.id),
+    ...(options?.includeInternalId ? { id: String(row.id) } : {}),
     exportNo: row.exportNo,
     batchNo,
     status: row.status as GenerationBatchExportPayload["status"],
@@ -341,7 +344,61 @@ function serializeBatchExport(
   }
 }
 
-function serializeBatchTopicGroups(batch: BatchRow, items: GenerationRow[]) {
+function serializeBatchItem(
+  batch: BatchRow,
+  item: GenerationRow,
+  groupItems: GenerationRow[],
+  options?: {
+    includeInternalId?: boolean
+    includeAttempts?: boolean
+  },
+) {
+  const variantGroupNo = getRecordVariantGroupNo(item, batch.batchNo)
+  const variantIndex = getRecordVariantIndex(item)
+  const variantCount = getRecordVariantCount(item)
+
+  return {
+    ...(options?.includeInternalId ? { id: String(item.id) } : {}),
+    ...serializeUserGeneration(item, {
+      batchIndex: item.batchIndex ?? 0,
+      variantGroupNo,
+      variantIndex,
+      variantCount,
+      variantTotalCostCredits: getRecordVariantTotalCost(item, groupItems),
+    }),
+    batchIndex: item.batchIndex ?? 0,
+    provider: item.provider as StoredImageProvider,
+    status: item.status as "queued" | "processing" | "success" | "failed",
+    variantGroupNo,
+    variantIndex,
+    variantCount,
+    variantTotalCostCredits: getRecordVariantTotalCost(item, groupItems),
+    ...(options?.includeAttempts
+      ? getSanitizedGenerationResultSummary(item.generateResult)
+      : {}),
+  }
+}
+
+function getVariantGroupItems(
+  batch: BatchRow,
+  item: GenerationRow,
+  items: GenerationRow[],
+) {
+  const variantGroupNo = getRecordVariantGroupNo(item, batch.batchNo)
+  return items.filter(
+    (candidate) =>
+      getRecordVariantGroupNo(candidate, batch.batchNo) === variantGroupNo,
+  )
+}
+
+function serializeBatchTopicGroups(
+  batch: BatchRow,
+  items: GenerationRow[],
+  options?: {
+    includeInternalId?: boolean
+    includeAttempts?: boolean
+  },
+) {
   const selectedVariants = getSelectedVariants(batch)
   const groups = new Map<number, GenerationRow[]>()
 
@@ -400,8 +457,9 @@ function serializeBatchTopicGroups(batch: BatchRow, items: GenerationRow[]) {
       const variantGroupNo = getRecordVariantGroupNo(first, batch.batchNo)
 
       return {
-        id: variantGroupNo,
+        ...(options?.includeInternalId ? { id: variantGroupNo } : {}),
         batchIndex,
+        title: first.topic,
         topic: first.topic,
         style: first.style,
         provider: first.provider as StoredImageProvider,
@@ -418,27 +476,9 @@ function serializeBatchTopicGroups(batch: BatchRow, items: GenerationRow[]) {
         queuedCount: counts.queued,
         totalCostCredits: getRecordVariantTotalCost(first, sortedItems),
         refundedCredits,
-        items: sortedItems.map((item) => ({
-          id: String(item.id),
-          generationNo: item.generationNo,
-          variantGroupNo: getRecordVariantGroupNo(item, batch.batchNo),
-          variantIndex: getRecordVariantIndex(item),
-          variantCount: getRecordVariantCount(item),
-          topic: item.topic,
-          style: item.style,
-          provider: item.provider as StoredImageProvider,
-          imageUrl: item.imageUrl,
-          cost: item.costCredits,
-          status: item.status as "queued" | "processing" | "success" | "failed",
-          watermarkEnabled: Boolean(item.watermarkEnabled),
-          qualityStatus: item.qualityStatus,
-          billingMode: item.billingMode,
-          regenerationIndex: item.regenerationIndex,
-          errorMessage: item.errorMessage,
-          downloadFileName: item.downloadFileName,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-        })),
+        items: sortedItems.map((item) =>
+          serializeBatchItem(batch, item, sortedItems, options),
+        ),
         updatedAt,
       }
     })
@@ -449,11 +489,14 @@ function serializeBatch(
   items: GenerationRow[],
   latestExport?: BatchExportRow | null,
   options?: {
+    includeInternalId?: boolean
     includeAttempts?: boolean
   },
 ) {
   const liveCounts = items.length ? countBatchItems(items) : null
-  const topicGroups = items.length ? serializeBatchTopicGroups(batch, items) : []
+  const topicGroups = items.length
+    ? serializeBatchTopicGroups(batch, items, options)
+    : []
   const payload = getInputPayload(batch.inputPayload)
   const variantCount = getBatchVariantCount(batch, items)
   const topicCount =
@@ -482,7 +525,7 @@ function serializeBatch(
     : (batch.status as GenerationBatchStatus)
 
   return {
-    id: String(batch.id),
+    ...(options?.includeInternalId ? { id: String(batch.id) } : {}),
     batchNo: batch.batchNo,
     title: batch.title,
     style: batch.style,
@@ -506,15 +549,19 @@ function serializeBatch(
     updatedAt: items.length ? latestBatchUpdatedAt(batch, items) : batch.updatedAt,
     startedAt: batch.startedAt,
     completedAt: batch.completedAt,
-    latestExport: latestExport ? serializeBatchExport(latestExport, batch.batchNo) : null,
-    items: items.map((item) => ({
-      ...serializeGenerationRecord(item),
-      ...(options?.includeAttempts
-        ? getSanitizedGenerationResultSummary(item.generateResult)
-        : {}),
-      generationNo: item.generationNo,
-      batchIndex: item.batchIndex ?? 0,
-    })),
+    latestExport: latestExport
+      ? serializeBatchExport(latestExport, batch.batchNo, {
+          includeInternalId: options?.includeInternalId,
+        })
+      : null,
+    items: items.map((item) =>
+      serializeBatchItem(
+        batch,
+        item,
+        getVariantGroupItems(batch, item, items),
+        options,
+      ),
+    ),
     topicGroups,
   }
 }
@@ -615,6 +662,7 @@ export async function createGenerationBatch(input: {
 
     if (existing) {
       return {
+        batchId: existing.id,
         batchNo: existing.batchNo,
         shouldProcess: false,
       }
@@ -789,20 +837,22 @@ export async function createGenerationBatch(input: {
     }
 
     return {
+      batchId: batch.id,
       batchNo,
       shouldProcess: true,
     }
   })
 
-  const batch = await getGenerationBatchByNo(result.batchNo, input.userId, {
+  const batchResult = await getGenerationBatchByNo(result.batchNo, input.userId, {
     reconcileStale: false,
   })
-  if (!batch) {
+  if (!batchResult) {
     throw new Error("批次读取失败")
   }
 
   return {
-    batch,
+    batch: batchResult.batch,
+    batchId: result.batchId,
     shouldProcess: result.shouldProcess,
   }
 }
@@ -1104,7 +1154,10 @@ export async function getGenerationBatchByNo(
   if (!rows) return null
 
   const latestExport = await getLatestBatchExport(rows.batch.id)
-  return serializeBatch(rows.batch, rows.items, latestExport)
+  return {
+    batch: serializeBatch(rows.batch, rows.items, latestExport),
+    batchId: batch.id,
+  }
 }
 
 export async function updateGenerationBatchSelectedVariant(input: {
@@ -1172,14 +1225,14 @@ export async function updateGenerationBatchSelectedVariant(input: {
     return batch.id
   })
 
-  const batch = await getGenerationBatchByNo(input.batchNo, input.userId, {
+  const batchResult = await getGenerationBatchByNo(input.batchNo, input.userId, {
     reconcileStale: false,
   })
-  if (!batch) {
+  if (!batchResult) {
     throw new Error("批次读取失败")
   }
 
-  return batch
+  return batchResult.batch
 }
 
 export async function listGenerationBatchesByUser(input: {
@@ -1316,6 +1369,7 @@ export async function retryFailedGenerationBatchItems(input: {
           watermarkedImageUrl: null,
           watermarkRenderVersion: null,
           watermarkRenderedAt: null,
+          interactiveMap: null,
           errorMessage: null,
           queuedAt: now,
           startedAt: null,
@@ -1341,15 +1395,16 @@ export async function retryFailedGenerationBatchItems(input: {
   })
 
   await refreshGenerationBatchStats(result.batchId)
-  const batch = await getGenerationBatchByNo(input.batchNo, input.userId, {
+  const batchResult = await getGenerationBatchByNo(input.batchNo, input.userId, {
     reconcileStale: false,
   })
-  if (!batch) {
+  if (!batchResult) {
     throw new Error("批次读取失败")
   }
 
   return {
-    batch,
+    batch: batchResult.batch,
+    batchId: result.batchId,
     shouldProcess: result.shouldProcess,
   }
 }
@@ -1418,7 +1473,9 @@ export async function listAdminGenerationBatches(filters?: {
         getLatestBatchExport(row.batch.id),
       ])
       return {
-        ...serializeBatch(row.batch, rows?.items ?? [], latestExport),
+        ...serializeBatch(row.batch, rows?.items ?? [], latestExport, {
+          includeInternalId: true,
+        }),
         userId: String(row.batch.userId),
         email: row.email,
       }
@@ -1460,6 +1517,7 @@ export async function getAdminGenerationBatchByNo(batchNo: string) {
   const latestExport = await getLatestBatchExport(row.batch.id)
   return {
     ...serializeBatch(rows.batch, rows.items, latestExport, {
+      includeInternalId: true,
       includeAttempts: true,
     }),
     userId: String(row.batch.userId),

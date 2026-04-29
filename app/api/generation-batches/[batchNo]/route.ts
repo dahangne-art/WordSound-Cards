@@ -5,6 +5,7 @@ import {
   getGenerationBatchByNo,
   processGenerationBatch,
 } from "@/src/server/services/generation-batch-service"
+import { buildMissingGenerationInteractiveMapsForBatch } from "@/src/server/services/generation-interactive-map-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail, ok } from "@/src/server/utils/http"
 
@@ -24,20 +25,33 @@ export async function GET(
   try {
     const user = await requireUser()
     const { batchNo } = await context.params
-    const batch = await getGenerationBatchByNo(batchNo, user.id)
+    const batchResult = await getGenerationBatchByNo(batchNo, user.id)
 
-    if (!batch) {
+    if (!batchResult) {
       return fail("批次不存在", 404)
     }
 
+    const { batch, batchId } = batchResult
     if (!isTerminalStatus(batch.status) && batch.queuedCount > 0) {
       after(async () => {
         try {
-          await processGenerationBatch(Number(batch.id))
+          await processGenerationBatch(batchId)
         } catch (error) {
           console.error("[api/generation-batches] recovery process failed:", {
             batchNo: batch.batchNo,
             error,
+          })
+        }
+      })
+    }
+    if (isTerminalStatus(batch.status)) {
+      after(async () => {
+        try {
+          await buildMissingGenerationInteractiveMapsForBatch(batchId)
+        } catch (error) {
+          console.warn("[api/generation-batches] interactive map backfill failed:", {
+            batchNo: batch.batchNo,
+            error: error instanceof Error ? error.message : String(error),
           })
         }
       })

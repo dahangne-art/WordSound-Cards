@@ -5,7 +5,7 @@ type IthnikGatewayScope = "text" | "image"
 
 export type IthnikMessage = {
   role: IthnikRole
-  content: string
+  content: string | Array<Record<string, unknown>>
 }
 
 type IthnikChatOptions = {
@@ -461,16 +461,22 @@ function extractAssistantTexts(data: unknown): string[] {
   const choices = readRecord(data, "choices")
   if (Array.isArray(choices)) {
     for (const choice of choices) {
-      const content =
-        choice && typeof choice === "object"
-          ? (choice as Record<string, unknown>).message &&
-            typeof (choice as Record<string, unknown>).message === "object"
-            ? ((choice as Record<string, unknown>).message as Record<string, unknown>)
-                .content
-            : null
+      if (!choice || typeof choice !== "object") continue
+
+      const choiceRecord = choice as Record<string, unknown>
+      const message =
+        choiceRecord.message && typeof choiceRecord.message === "object"
+          ? (choiceRecord.message as Record<string, unknown>)
           : null
-      const text = normalizeTextContent(content)
-      if (text) texts.push(text)
+
+      for (const content of [
+        message?.content,
+        choiceRecord.text,
+        message?.reasoning_content,
+      ]) {
+        const text = normalizeTextContent(content)
+        if (text && !texts.includes(text)) texts.push(text)
+      }
     }
   }
 

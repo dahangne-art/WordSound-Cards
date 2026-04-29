@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   try {
     const user = await requireUser()
     const body = createBatchSchema.parse(await request.json())
-    const { batch, shouldProcess } = await createGenerationBatch({
+    const { batch, batchId, shouldProcess } = await createGenerationBatch({
       userId: user.id,
       topics: body.topics,
       items: body.items,
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     if (shouldProcess) {
       after(async () => {
         try {
-          await processGenerationBatch(Number(batch.id))
+          await processGenerationBatch(batchId)
         } catch (error) {
           console.error("[api/generation-batches] background process failed:", {
             batchNo: batch.batchNo,

@@ -39,6 +39,7 @@ export async function GET(request: Request) {
         model: record.model,
         attempts: record.attempts,
         imageUrl: record.imageUrl,
+        interactiveMap: record.interactiveMap,
         cost: record.costCredits,
         status: record.status,
         errorMessage: record.errorMessage,

@@ -32,7 +32,7 @@ export async function POST(
     const { batchNo } = await context.params
     const rawBody = await request.json().catch(() => undefined)
     const body = retrySchema.parse(rawBody)
-    const { batch, shouldProcess } = await retryFailedGenerationBatchItems({
+    const { batch, batchId, shouldProcess } = await retryFailedGenerationBatchItems({
       batchNo,
       userId: user.id,
       mode: body?.mode,
@@ -41,7 +41,7 @@ export async function POST(
     if (shouldProcess) {
       after(async () => {
         try {
-          await processGenerationBatch(Number(batch.id))
+          await processGenerationBatch(batchId)
         } catch (error) {
           console.error("[api/generation-batches] retry process failed:", {
             batchNo,

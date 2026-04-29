@@ -118,6 +118,23 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
   KEY `idx_user_sessions_user_revoked_expired` (`user_id`, `revoked_at`, `expired_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `user_feature_usages` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `feature_key` VARCHAR(64) NOT NULL,
+  `used_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `last_used_at` DATETIME(3) NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_feature_usages_user_feature` (`user_id`, `feature_key`),
+  KEY `idx_user_feature_usages_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `user_feature_usages`
+  ADD UNIQUE KEY IF NOT EXISTS `uk_user_feature_usages_user_feature` (`user_id`, `feature_key`),
+  ADD KEY IF NOT EXISTS `idx_user_feature_usages_user_id` (`user_id`);
+
 CREATE TABLE IF NOT EXISTS `auth_attempts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `scope` VARCHAR(40) NOT NULL,
@@ -360,7 +377,7 @@ CREATE TABLE IF NOT EXISTS `generation_records` (
   `regeneration_index` INT UNSIGNED NOT NULL DEFAULT 0,
   `billing_mode` VARCHAR(30) NOT NULL DEFAULT 'normal',
   `quality_status` VARCHAR(30) NOT NULL DEFAULT 'normal',
-  `topic` VARCHAR(255) NOT NULL,
+  `topic` TEXT NOT NULL,
   `style` VARCHAR(50) NOT NULL,
   `provider` VARCHAR(30) NOT NULL DEFAULT 'gemini',
   `cost_credits` INT NOT NULL,
@@ -373,6 +390,7 @@ CREATE TABLE IF NOT EXISTS `generation_records` (
   `input_payload` JSON NULL,
   `expand_result` JSON NULL,
   `generate_result` JSON NULL,
+  `interactive_map` JSON NULL,
   `error_message` VARCHAR(500) NULL,
   `download_file_name` VARCHAR(180) NULL,
   `queued_at` DATETIME(3) NULL,
@@ -409,6 +427,7 @@ ALTER TABLE `generation_records`
   ADD COLUMN IF NOT EXISTS `watermarked_image_url` VARCHAR(500) NULL AFTER `watermark_enabled`,
   ADD COLUMN IF NOT EXISTS `watermark_render_version` INT NULL AFTER `watermarked_image_url`,
   ADD COLUMN IF NOT EXISTS `watermark_rendered_at` DATETIME(3) NULL AFTER `watermark_render_version`,
+  ADD COLUMN IF NOT EXISTS `interactive_map` JSON NULL AFTER `generate_result`,
   ADD COLUMN IF NOT EXISTS `download_file_name` VARCHAR(180) NULL AFTER `error_message`,
   ADD COLUMN IF NOT EXISTS `queued_at` DATETIME(3) NULL AFTER `download_file_name`,
   ADD COLUMN IF NOT EXISTS `started_at` DATETIME(3) NULL AFTER `queued_at`,
@@ -427,7 +446,7 @@ CREATE TABLE IF NOT EXISTS `generation_feedback_cases` (
   `user_id` BIGINT UNSIGNED NOT NULL,
   `root_generation_id` BIGINT UNSIGNED NOT NULL,
   `latest_generation_id` BIGINT UNSIGNED NULL,
-  `topic` VARCHAR(255) NOT NULL,
+  `topic` TEXT NOT NULL,
   `normalized_topic` VARCHAR(255) NOT NULL,
   `scene_key` VARCHAR(64) NOT NULL,
   `prompt_hash` VARCHAR(64) NULL,
@@ -473,7 +492,7 @@ CREATE TABLE IF NOT EXISTS `generation_feedback_events` (
   `problem_type` VARCHAR(50) NULL,
   `problem_note` VARCHAR(1000) NULL,
   `image_url_snapshot` VARCHAR(500) NULL,
-  `topic_snapshot` VARCHAR(255) NOT NULL,
+  `topic_snapshot` TEXT NOT NULL,
   `input_payload_snapshot` JSON NULL,
   `expand_result_snapshot` JSON NULL,
   `prompt_snapshot` LONGTEXT NULL,

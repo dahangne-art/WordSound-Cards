@@ -56,10 +56,11 @@ export function GenerationVariantThumb({
   const StatusIcon = meta.icon
   const previewUrl = isSuccess
     ? getGenerationAssetUrl(item.generationNo, "preview", {
-        watermarkVersion,
+        watermarkVersion: item.updatedAt ? Date.parse(item.updatedAt) : watermarkVersion,
         watermarkEnabled: item.watermarkEnabled,
       })
     : null
+  const title = item.title ?? item.topic
 
   return (
     <button
@@ -85,7 +86,7 @@ export function GenerationVariantThumb({
           <GenerationPreviewImage
             assetUrl={previewUrl}
             fallbackSrc={item.imageUrl}
-            alt={`${item.topic} 第 ${index + 1} 张`}
+            alt={`${title} 第 ${index + 1} 张`}
             className="object-contain"
             sizes="9rem"
           />

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import Image from "next/image"
 import { Search, X } from "lucide-react"
 
@@ -21,6 +21,7 @@ type GenerationPreviewImageProps = {
   fallbackSrc?: string | null
   className?: string
   containerClassName?: string
+  containerStyle?: CSSProperties
   priority?: boolean
   sizes?: string
   enablePreview?: boolean
@@ -34,6 +35,7 @@ export function GenerationPreviewImage({
   fallbackSrc,
   className,
   containerClassName,
+  containerStyle,
   priority,
   sizes,
   enablePreview = false,
@@ -65,6 +67,20 @@ export function GenerationPreviewImage({
     />
   )
 
+  if (!enablePreview && (containerClassName || containerStyle)) {
+    return (
+      <span
+        className={cn(
+          "relative block h-full w-full overflow-visible",
+          containerClassName,
+        )}
+        style={containerStyle}
+      >
+        {image}
+      </span>
+    )
+  }
+
   if (!enablePreview) {
     return image
   }
@@ -78,6 +94,7 @@ export function GenerationPreviewImage({
             "group relative block h-full w-full cursor-zoom-in overflow-hidden focus:outline-none",
             containerClassName,
           )}
+          style={containerStyle}
           aria-label={`查看${alt}大图`}
           title="点击查看大图"
         >

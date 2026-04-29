@@ -29,29 +29,29 @@ export async function POST(
     const { generationNo } = await context.params
     const body = schema.parse(await request.json())
 
-    const result = await submitGenerationQualityFeedback({
-      userId: user.id,
-      generationNo,
-      problemType: body.problemType,
-      problemNote: body.problemNote,
-      requestId: body.requestId,
-    })
+    const { publicResult, backgroundGenerationId } =
+      await submitGenerationQualityFeedback({
+        userId: user.id,
+        generationNo,
+        problemType: body.problemType,
+        problemNote: body.problemNote,
+        requestId: body.requestId,
+      })
 
-    if (result.generation?.id && result.nextAction === "regenerating") {
-      const generationId = Number(result.generation.id)
+    if (backgroundGenerationId && publicResult.nextAction === "regenerating") {
       after(async () => {
         try {
-          await processGeneration(generationId)
+          await processGeneration(backgroundGenerationId)
         } catch (error) {
           console.error("[api/generation-quality-feedback] process failed:", {
-            generationNo: result.generation?.generationNo,
+            generationNo: publicResult.generation?.generationNo,
             error,
           })
         }
       })
     }
 
-    return ok(result)
+    return ok(publicResult)
   } catch (error) {
     if (error instanceof z.ZodError) {
       return fail("请求参数不合法", 400)

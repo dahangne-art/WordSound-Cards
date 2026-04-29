@@ -14,6 +14,10 @@ import {
   generationRecords,
   users,
 } from "@/src/server/db/schema"
+import {
+  serializeUserFeedbackCase,
+  serializeUserGeneration,
+} from "@/src/server/services/generation-response-serializers"
 import { applyWalletChange } from "@/src/server/services/wallet-service"
 import {
   createGenerationFeedbackCaseNo,
@@ -152,12 +156,12 @@ function getGenerateResultSummary(record: GenerationRow) {
               attempt: asNumber(item.attempt),
               ok: item.ok === true,
               model: asString(item.model),
-              requestId: asString(item.requestId),
               status: asNumber(item.status),
               contentType: asString(item.contentType),
               error: asString(item.error)?.slice(0, 500) ?? null,
               durationMs: asNumber(item.durationMs),
-              endpoint: asString(item.endpoint),
+              requestedCount: asNumber(item.requestedCount),
+              returnedCount: asNumber(item.returnedCount),
             }
           : null
       })
@@ -166,7 +170,6 @@ function getGenerateResultSummary(record: GenerationRow) {
   return {
     upstream: asString(generateResult.upstream),
     model: asString(generateResult.model),
-    requestId: asString(generateResult.requestId),
     warning: asString(generateResult.warning),
     timings: sanitizeJsonSnapshot(generateResult.timings),
     attempts: attempts?.filter(Boolean),
@@ -261,7 +264,6 @@ function serializeFeedbackEvent(row: FeedbackEventRow, caseNo?: string) {
     provider: row.provider,
     model: row.model,
     upstream: row.upstream,
-    requestId: row.requestId,
     createdAt: row.createdAt,
   }
 }
@@ -766,14 +768,24 @@ export async function submitGenerationQualityFeedback(input: {
     } as const
   })
 
+  const shouldProcessGeneration =
+    result.nextAction === "regenerating" &&
+    result.generation &&
+    (result.generation.status === "queued" ||
+      result.generation.status === "processing")
+  const backgroundGenerationId =
+    shouldProcessGeneration && result.generation ? result.generation.id : null
+
   return {
-    case: serializeFeedbackCase(result.feedbackCase),
-    event: result.event
-      ? serializeFeedbackEvent(result.event, result.feedbackCase.caseNo)
-      : null,
-    nextAction: result.nextAction,
-    generation: serializeGenerationSummary(result.generation),
-    didRefund: result.didRefund,
+    publicResult: {
+      case: serializeUserFeedbackCase(result.feedbackCase),
+      nextAction: result.nextAction,
+      generation: result.generation
+        ? serializeUserGeneration(result.generation)
+        : null,
+      didRefund: result.didRefund,
+    },
+    backgroundGenerationId,
   }
 }
 
@@ -861,7 +873,7 @@ export async function submitGenerationFeedbackContact(input: {
   })
 
   return {
-    case: serializeFeedbackCase(feedbackCase),
+    case: serializeUserFeedbackCase(feedbackCase),
   }
 }
 
