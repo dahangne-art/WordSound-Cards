@@ -454,29 +454,31 @@ function LoginForm() {
             ) : null}
 
             {mode !== "reset" ? (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={mode === "login" ? "account" : "email"}>
-                {mode === "login" ? "邮箱或手机号" : "邮箱"}
-              </Label>
-              <Input
-                id={mode === "login" ? "account" : "email"}
-                type={mode === "login" ? "text" : "email"}
-                value={mode === "login" ? loginAccount : email}
-                onChange={(e) => {
-                  if (mode === "login") {
-                    setLoginAccount(e.target.value)
-                    setLoginCaptcha(null)
-                    setCaptchaAnswer("")
-                  } else {
-                    setEmail(e.target.value)
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={mode === "login" ? "account" : "email"}>
+                  {mode === "login" ? "邮箱或手机号" : "邮箱"}
+                </Label>
+                <Input
+                  id={mode === "login" ? "account" : "email"}
+                  type={mode === "login" ? "text" : "email"}
+                  value={mode === "login" ? loginAccount : email}
+                  onChange={(e) => {
+                    if (mode === "login") {
+                      setLoginAccount(e.target.value)
+                      setLoginCaptcha(null)
+                      setCaptchaAnswer("")
+                    } else {
+                      setEmail(e.target.value)
+                    }
+                  }}
+                  placeholder={
+                    mode === "login" ? "邮箱或手机号" : "you@example.com"
                   }
-                }}
-                placeholder={mode === "login" ? "邮箱或手机号" : "you@example.com"}
-                disabled={loading}
-                autoComplete={mode === "login" ? "username" : "email"}
-                required
-              />
-            </div>
+                  disabled={loading}
+                  autoComplete={mode === "login" ? "username" : "email"}
+                  required
+                />
+              </div>
             ) : null}
 
             <div className="flex flex-col gap-2">

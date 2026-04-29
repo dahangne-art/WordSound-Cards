@@ -13,6 +13,21 @@ import { nowIso } from "@/src/server/utils/time"
 
 type Executor = any
 
+const LEDGER_REMARK_MAX_LENGTH = 255
+const TRUNCATION_SUFFIX = "..."
+
+function normalizeLedgerRemark(remark?: string | null) {
+  const normalized = remark?.trim()
+  if (!normalized) return null
+
+  const chars = Array.from(normalized)
+  if (chars.length <= LEDGER_REMARK_MAX_LENGTH) return normalized
+
+  return `${chars
+    .slice(0, LEDGER_REMARK_MAX_LENGTH - TRUNCATION_SUFFIX.length)
+    .join("")}${TRUNCATION_SUFFIX}`
+}
+
 export async function ensureWallet(userId: number, executor: Executor = db) {
   const [wallet] = await executor
     .select()
@@ -121,7 +136,7 @@ export async function applyWalletChange(
     balanceAfter: nextBalance,
     relatedOrderId: input.relatedOrderId ?? null,
     relatedGenerationId: input.relatedGenerationId ?? null,
-    remark: input.remark ?? null,
+    remark: normalizeLedgerRemark(input.remark),
     operatorUserId: input.operatorUserId ?? null,
     createdAt: nowIso(),
   })

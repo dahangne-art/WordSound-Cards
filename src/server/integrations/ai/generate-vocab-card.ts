@@ -29,6 +29,7 @@ const OPENAI_1024_IMAGE_TIMEOUT_MS = 300_000
 const FLX_IMAGE_BASE_URL = "https://flxapi.cc/v1"
 const FLX_IMAGE_MODEL = "gpt-image-2"
 const FLX_IMAGE_TIMEOUT_MS = 300_000
+const FLX_IMAGE_ATTEMPTS_PER_CANDIDATE = 1
 const ITHNIK_LEGACY_NANOBANANA_IMAGE_MODEL = "gemini-3.1-flash-image-preview"
 const FREE_FALLBACK_IMAGE_API_URL = "https://justicewonderful.top/api/generate"
 const FREE_FALLBACK_IMAGE_API_MODEL = "justicewonderful-generate"
@@ -59,6 +60,7 @@ type ImagePipelineCandidate = {
   model: string
   endpoint?: string
   supportsMultiImageCount?: boolean
+  attemptsPerCandidate?: number
   run: (input: ImagePipelineInput) => Promise<ImagePipelineResult>
 }
 
@@ -152,6 +154,21 @@ function parseTimeoutMs(value: string | null | undefined, fallback: number) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
+function parseBooleanEnv(value: string | null | undefined, fallback: boolean) {
+  const normalized = value?.trim().toLowerCase()
+  if (!normalized) return fallback
+
+  if (["1", "true", "yes", "on", "enabled"].includes(normalized)) {
+    return true
+  }
+
+  if (["0", "false", "no", "off", "disabled"].includes(normalized)) {
+    return false
+  }
+
+  return fallback
+}
+
 function normalizeImageCount(value: unknown) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return 1
@@ -223,6 +240,8 @@ function disableMultiNForUpstream(
 type OpenAiImageGatewayConfig = {
   upstream: Extract<ImageGenerationUpstream, "flxapi" | "openai_1024">
   label: string
+  enabledEnvNames?: string[]
+  defaultEnabled?: boolean
   apiKeyEnvNames: string[]
   baseUrlEnvNames: string[]
   modelEnvNames: string[]
@@ -235,6 +254,13 @@ type OpenAiImageGatewayConfig = {
 
 function readConfiguredEnv(names: string[], fallback: string) {
   return readEnv(...names) ?? fallback
+}
+
+function isOpenAiImageGatewayEnabled(config: OpenAiImageGatewayConfig) {
+  return parseBooleanEnv(
+    readEnv(...(config.enabledEnvNames ?? [])),
+    config.defaultEnabled ?? true,
+  )
 }
 
 function getOpenAiImageGatewayApiKey(
@@ -288,6 +314,8 @@ function buildOpenAiImageGenerationsUrl(config: OpenAiImageGatewayConfig) {
 const FLX_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
   upstream: "flxapi",
   label: "FLX API",
+  enabledEnvNames: ["FLX_IMAGE_ENABLED"],
+  defaultEnabled: true,
   apiKeyEnvNames: ["FLX_IMAGE_API_KEY"],
   baseUrlEnvNames: ["FLX_IMAGE_BASE_URL"],
   modelEnvNames: ["FLX_IMAGE_MODEL"],
@@ -742,13 +770,7 @@ async function generateImageWithFreeFallbackApi({
 }
 
 function getPipelineCandidates(): ImagePipelineCandidate[] {
-  return [
-    {
-      upstream: "flxapi",
-      model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
-      endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
-      run: generateImageWithFlxApi,
-    },
+  const candidates: ImagePipelineCandidate[] = [
     {
       upstream: "openai_1024",
       model: getOpenAiImageGatewayModel(OPENAI_1024_IMAGE_GATEWAY),
@@ -783,6 +805,18 @@ function getPipelineCandidates(): ImagePipelineCandidate[] {
       run: generateImageWithFreeFallbackApi,
     },
   ]
+
+  if (isOpenAiImageGatewayEnabled(FLX_IMAGE_GATEWAY)) {
+    candidates.push({
+      upstream: "flxapi",
+      model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
+      attemptsPerCandidate: FLX_IMAGE_ATTEMPTS_PER_CANDIDATE,
+      run: generateImageWithFlxApi,
+    })
+  }
+
+  return candidates
 }
 
 function toFailedAttempt(
@@ -917,9 +951,12 @@ export async function generateVocabularyCardImages(input: {
   )
 
   for (const candidate of candidates) {
+    const attemptsPerCandidate =
+      candidate.attemptsPerCandidate ?? IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE
+
     for (
       let attemptNumber = 1;
-      attemptNumber <= IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE;
+      attemptNumber <= attemptsPerCandidate;
       attemptNumber += 1
     ) {
       const startedAt = Date.now()
@@ -1001,8 +1038,7 @@ export async function generateVocabularyCardImages(input: {
           status: failedAttempt.status,
           requestId: failedAttempt.requestId,
           multiImageRequest: requestedCount > 1,
-          willRetry:
-            attemptNumber < IMAGE_PIPELINE_ATTEMPTS_PER_CANDIDATE,
+          willRetry: attemptNumber < attemptsPerCandidate,
           durationMs: failedAttempt.durationMs,
           message: failedAttempt.error,
         })

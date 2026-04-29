@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, count, desc, eq, like, sql } from "drizzle-orm"
+import { and, count, desc, eq, like } from "drizzle-orm"
 
 import { REGISTER_GIFT_CREDITS } from "@/src/server/config/business"
 import { hashPassword, verifyPassword } from "@/src/server/auth/password"

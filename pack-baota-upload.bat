@@ -101,6 +101,8 @@ echo.
 echo Server after unzip:
 echo 1. Create/update .env.local based on .env.example
 echo    Fill DB/session/payment/SMS/storage/image API settings as needed
+echo    Merge newly added AI gateway vars when server .env.local is older:
+echo      OPENAI_IMAGE_* / FLX_IMAGE_* / ITHNIK_* / NEWAPI_* / OCR_* / CARD_BUBBLE_*
 echo    WeChat browser pay also needs WX_APP_SECRET and correct APP_BASE_URL/WX_NOTIFY_URL
 echo    WeChat OA console must allow the web auth domain for your site
 echo 2. pnpm install
@@ -109,7 +111,21 @@ echo    Note: current init script only runs drizzle\0001_init.sql
 echo    If you need newer standalone SQL files such as drizzle\0002_announcements.sql, run them manually
 echo 4. Optional: set ADMIN_EMAIL, then run pnpm admin:bootstrap
 echo 5. pnpm build
-echo 6. pnpm start
+echo 6. Restart the app via BaoTa/PM2 after build
+echo    If you run manually: pm2 restart dancikapian
+echo.
+echo RapidOCR setup on server ^(before pnpm start, after unzip/pnpm install^):
+echo   python3.12 -m venv .venv-rapidocr
+echo   .venv-rapidocr/bin/python -m pip install --upgrade pip
+echo   .venv-rapidocr/bin/python -m pip install -r scripts/requirements-rapidocr.txt
+echo   Set env:
+echo     OCR_ENABLED=true
+echo     OCR_PYTHON_PATH=.venv-rapidocr/bin/python
+echo     OCR_SCRIPT_PATH=scripts/rapidocr-card-ocr.py
+echo     OCR_TIMEOUT_MS=30000
+echo     OCR_MIN_SCORE=0.5
+echo   Optional prewarm:
+echo     .venv-rapidocr/bin/python scripts/rapidocr-card-ocr.py path/to/sample.png --output /tmp/rapidocr-smoke.json --min-score 0.5
 echo.
 echo If the server still shows old pages, stop the app, delete server .next, then run pnpm build again.
 echo Keep server public\uploads across deploys; it stores generated images, watermarks, and exports.
