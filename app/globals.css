@@ -161,4 +161,64 @@
       linear-gradient(to bottom, color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px);
     background-size: 32px 32px;
   }
+
+  @keyframes audio-card-scan {
+    0% {
+      transform: translateX(-140%) skewX(-10deg);
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.8;
+    }
+    55% {
+      opacity: 0.55;
+    }
+    100% {
+      transform: translateX(360%) skewX(-10deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes audio-card-breathe {
+    0%,
+    100% {
+      transform: translateY(0);
+      box-shadow: 0 0 0 rgba(184, 95, 23, 0);
+    }
+    50% {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(184, 95, 23, 0.12);
+    }
+  }
+
+  @keyframes audio-card-coach-pop {
+    0% {
+      transform: translateY(-6px) scale(0.98);
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+  }
+
+  .audio-card-scan {
+    animation: audio-card-scan 2.8s ease-in-out infinite;
+  }
+
+  .audio-card-breathe {
+    animation: audio-card-breathe 2.8s ease-in-out infinite;
+  }
+
+  .audio-card-coach-pop {
+    animation: audio-card-coach-pop 180ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .audio-card-scan,
+    .audio-card-breathe,
+    .audio-card-coach-pop {
+      animation: none;
+    }
+  }
 }

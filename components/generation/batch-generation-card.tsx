@@ -1,14 +1,21 @@
 "use client"
 
-import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, RotateCw, XCircle } from "lucide-react"
+import { useState } from "react"
+import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, QrCode, RotateCw, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import {
+  downloadFileFromResponse,
+  getQrDownloadUsageLabel,
+  toQrDownloadFileName,
+} from "@/lib/download-file"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
 import { getImageProviderLabel } from "@/lib/packages"
 import type { GenerationBatchItemPayload } from "@/types/generator"
+import type { QrDownloadUsage } from "@/types/user"
 
 function getStatusMeta(status: string) {
   if (status === "success") {
@@ -42,16 +49,22 @@ function getStatusMeta(status: string) {
 export function BatchGenerationCard({
   item,
   watermarkVersion,
+  qrDownloadUsage,
   retrying,
   onRetryFailed,
+  onQrDownloaded,
   onQualityFeedback,
 }: {
   item: GenerationBatchItemPayload
   watermarkVersion?: number | null
+  qrDownloadUsage?: QrDownloadUsage | null
   retrying?: boolean
   onRetryFailed?: () => void | Promise<unknown>
+  onQrDownloaded?: () => void | Promise<unknown>
   onQualityFeedback?: (generationNo: string) => void
 }) {
+  const [message, setMessage] = useState<string | null>(null)
+  const [downloadingQr, setDownloadingQr] = useState(false)
   const status = getStatusMeta(item.status)
   const StatusIcon = status.icon
   const proxiedPreviewUrl =
@@ -74,12 +87,20 @@ export function BatchGenerationCard({
           watermarkEnabled: item.watermarkEnabled,
         })
       : null
+  const downloadQrUrl =
+    item.status === "success" && item.generationNo
+      ? getGenerationAssetUrl(item.generationNo, "download-qr", {
+          watermarkVersion,
+          watermarkEnabled: item.watermarkEnabled,
+        })
+      : null
   const qualityFeedbackLabel =
     item.qualityStatus === "followup_pending"
       ? "已记录"
       : item.qualityStatus === "reported"
         ? "已反馈"
         : null
+  const title = item.title ?? item.topic
 
   async function handleRetry() {
     if (retrying) return
@@ -91,6 +112,24 @@ export function BatchGenerationCard({
     }
   }
 
+  async function handleDownloadQr() {
+    if (!downloadQrUrl || downloadingQr) return
+
+    setDownloadingQr(true)
+    setMessage(null)
+    try {
+      await downloadFileFromResponse(
+        downloadQrUrl,
+        toQrDownloadFileName(item.downloadFileName || `${title}.png`),
+      )
+      await onQrDownloaded?.()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "二维码图片下载失败")
+    } finally {
+      setDownloadingQr(false)
+    }
+  }
+
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative h-52 bg-secondary">
@@ -98,7 +137,7 @@ export function BatchGenerationCard({
           <GenerationPreviewImage
             assetUrl={previewUrl}
             fallbackSrc={fallbackPreviewUrl}
-            alt={item.topic}
+            alt={title}
             className="object-contain"
             enablePreview
             sizes="(min-width: 768px) 30vw, 90vw"
@@ -123,7 +162,7 @@ export function BatchGenerationCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="break-words text-sm font-medium leading-5">
-              {item.topic}
+              {title}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               {getImageProviderLabel(item.provider)} · {item.style}
@@ -161,6 +200,18 @@ export function BatchGenerationCard({
           </p>
         ) : null}
 
+        {downloadQrUrl ? (
+          <p className="text-xs text-muted-foreground">
+            {getQrDownloadUsageLabel(qrDownloadUsage)}
+          </p>
+        ) : null}
+
+        {message ? (
+          <p className="rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+            {message}
+          </p>
+        ) : null}
+
         <div className="flex items-center gap-2">
           {downloadUrl ? (
             <Button variant="outline" size="sm" className="flex-1" asChild>
@@ -168,6 +219,22 @@ export function BatchGenerationCard({
                 <Download className="h-4 w-4" />
                 下载
               </a>
+            </Button>
+          ) : null}
+          {downloadQrUrl ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1"
+              disabled={downloadingQr}
+              onClick={() => void handleDownloadQr()}
+            >
+              {downloadingQr ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <QrCode className="h-4 w-4" />
+              )}
+              {downloadingQr ? "下载中" : "二维码"}
             </Button>
           ) : null}
           {item.status === "success" && item.generationNo && !qualityFeedbackLabel ? (

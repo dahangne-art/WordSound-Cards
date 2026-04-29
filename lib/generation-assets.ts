@@ -1,6 +1,6 @@
 export function getGenerationAssetUrl(
   generationNo: string,
-  mode: "preview" | "download",
+  mode: "preview" | "download" | "download-qr",
   watermark?:
     | number
     | null
@@ -29,4 +29,20 @@ export function getGenerationAssetUrl(
   }
 
   return `/api/generations/${generationNo}/asset?${params.toString()}`
+}
+
+export function getPublicAudioCardAssetUrl(generationNo: string) {
+  return `/api/audio-cards/${encodeURIComponent(generationNo)}/asset`
+}
+
+export function getAudioCardPageUrl(
+  generationNo: string,
+  inviteCode?: string | null,
+) {
+  const path = `/audio-card/${encodeURIComponent(generationNo)}`
+  const normalizedInviteCode = inviteCode?.trim()
+  if (!normalizedInviteCode) return path
+
+  const params = new URLSearchParams({ invite: normalizedInviteCode })
+  return `${path}?${params.toString()}`
 }

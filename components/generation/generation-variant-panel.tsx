@@ -1,16 +1,25 @@
 "use client"
 
-import { Download, Loader2, RefreshCw } from "lucide-react"
+import { Download, ExternalLink, Loader2, QrCode, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { InteractiveGenerationImage } from "@/components/generation/interactive-generation-image"
 import { GenerationVariantThumb } from "@/components/generation/generation-variant-thumb"
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
-import { getGenerationAssetUrl } from "@/lib/generation-assets"
+import { getQrDownloadUsageLabel } from "@/lib/download-file"
+import {
+  getAudioCardPageUrl,
+  getGenerationAssetUrl,
+} from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
+import type { QrDownloadUsage } from "@/types/user"
 
 function isSuccessfulVariant(item: GenerationVariantPanelItem) {
   return item.status === "success" && Boolean(item.imageUrl)
+}
+
+function hasReadyAudioCard(item: GenerationVariantPanelItem) {
+  return Boolean(item.interactiveMap?.words?.length)
 }
 
 function isTerminalVariant(item: GenerationVariantPanelItem) {
@@ -47,9 +56,13 @@ export function GenerationVariantPanel({
   styleLabel,
   totalCostCredits,
   downloadingAll,
+  downloadingCurrentWithQr,
+  qrDownloadUsage,
+  inviteCode,
   onSelect,
   onUnavailableSelect,
   onDownloadCurrent,
+  onDownloadCurrentWithQr,
   onDownloadAll,
   onRegenerate,
   onQualityFeedback,
@@ -60,9 +73,13 @@ export function GenerationVariantPanel({
   styleLabel?: string
   totalCostCredits?: number | null
   downloadingAll?: boolean
+  downloadingCurrentWithQr?: boolean
+  qrDownloadUsage?: QrDownloadUsage | null
+  inviteCode?: string | null
   onSelect: (generationNo: string) => void
   onUnavailableSelect?: (item: GenerationVariantPanelItem) => void
   onDownloadCurrent?: () => void
+  onDownloadCurrentWithQr?: () => void
   onDownloadAll?: () => void
   onRegenerate?: () => void
   onQualityFeedback?: (generationNo: string) => void
@@ -101,22 +118,27 @@ export function GenerationVariantPanel({
     refundedCredits,
   })
   const selectedPreviewUrl = selectedItem
-    ? getGenerationAssetUrl(selectedItem.generationNo, "preview", {
-        watermarkVersion,
+    ? `${getGenerationAssetUrl(selectedItem.generationNo, "preview", {
+        watermarkVersion:
+          selectedItem.updatedAt ? Date.parse(selectedItem.updatedAt) : watermarkVersion,
         watermarkEnabled: selectedItem.watermarkEnabled,
-      })
+      })}`
     : null
   const isGroupDone = sortedItems.length > 0 && processingItems.length === 0
+  const selectedTitle = selectedItem
+    ? selectedItem.title ?? selectedItem.topic
+    : sortedItems[0]?.title ?? sortedItems[0]?.topic ?? "候选图生成"
 
   return (
     <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
       <div className="relative aspect-[16/9] bg-secondary">
         {selectedItem ? (
           <>
-            <GenerationPreviewImage
+            <InteractiveGenerationImage
               assetUrl={selectedPreviewUrl}
               fallbackSrc={selectedItem.imageUrl}
-              alt={`${selectedItem.topic} 第 ${selectedIndex || 1} 张`}
+              alt={`${selectedTitle} 第 ${selectedIndex || 1} 张`}
+              interactiveMap={selectedItem.interactiveMap}
               className="object-contain"
               enablePreview
               sizes="(min-width: 768px) 56rem, 100vw"
@@ -151,27 +173,74 @@ export function GenerationVariantPanel({
       <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">
-            {selectedItem?.topic ?? sortedItems[0]?.topic ?? "候选图生成"}
+            {selectedTitle}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>{summary}</span>
             {styleLabel ? <span>· {styleLabel}</span> : null}
             <span>· 共 {totalCost} credits</span>
             {refundedCredits > 0 ? <span>· 已退回 {refundedCredits} credits</span> : null}
+            {selectedItem && onDownloadCurrentWithQr ? (
+              <span>· {getQrDownloadUsageLabel(qrDownloadUsage)}</span>
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-none sm:flex sm:flex-wrap sm:items-center">
+          {selectedItem && hasReadyAudioCard(selectedItem) ? (
+            <Button variant="outline" size="sm" className="rounded-full sm:rounded-md" asChild>
+              <a
+                href={getAudioCardPageUrl(selectedItem.generationNo, inviteCode)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink className="h-4 w-4" />
+                打开音频网站
+              </a>
+            </Button>
+          ) : selectedItem ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full sm:rounded-md"
+              disabled
+            >
+              <Loader2 className="h-4 w-4 animate-spin" />
+              音频网站生成中
+            </Button>
+          ) : null}
           {selectedItem && onDownloadCurrent ? (
-            <Button variant="outline" size="sm" onClick={onDownloadCurrent}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full sm:rounded-md"
+              onClick={onDownloadCurrent}
+            >
               <Download className="h-4 w-4" />
               下载当前图
+            </Button>
+          ) : null}
+          {selectedItem && onDownloadCurrentWithQr ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full sm:rounded-md"
+              onClick={onDownloadCurrentWithQr}
+              disabled={Boolean(downloadingCurrentWithQr)}
+            >
+              {downloadingCurrentWithQr ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <QrCode className="h-4 w-4" />
+              )}
+              {downloadingCurrentWithQr ? "下载中" : "下载带二维码"}
             </Button>
           ) : null}
           {onDownloadAll ? (
             <Button
               variant="outline"
               size="sm"
+              className="rounded-full sm:rounded-md"
               onClick={onDownloadAll}
               disabled={successfulItems.length <= 0 || Boolean(downloadingAll)}
             >
@@ -187,6 +256,7 @@ export function GenerationVariantPanel({
             <Button
               variant="outline"
               size="sm"
+              className="rounded-full sm:rounded-md"
               onClick={() => onQualityFeedback(selectedItem.generationNo)}
             >
               <RefreshCw className="h-4 w-4" />
@@ -194,7 +264,11 @@ export function GenerationVariantPanel({
             </Button>
           ) : null}
           {onRegenerate ? (
-            <Button size="sm" onClick={onRegenerate}>
+            <Button
+              size="sm"
+              className="rounded-full sm:rounded-md"
+              onClick={onRegenerate}
+            >
               <RefreshCw className="h-4 w-4" />
               {total > 1 ? "重新生成这一组" : "再生成一张"}
             </Button>

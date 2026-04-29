@@ -1,5 +1,6 @@
 import "server-only"
 
+import QRCode from "qrcode"
 import sharp from "sharp"
 import { eq } from "drizzle-orm"
 
@@ -22,6 +23,20 @@ type UserRow = typeof users.$inferSelect
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
+}
+
+function escapeSvgText(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+}
+
+function truncateText(value: string, maxLength: number) {
+  const normalized = value.trim().replace(/\s+/g, " ")
+  if (normalized.length <= maxLength) return normalized
+  return `${normalized.slice(0, Math.max(maxLength - 1, 1))}…`
 }
 
 function shouldUseWatermark(record: GenerationRecordRow, user: UserRow) {
@@ -123,6 +138,89 @@ function sanitizeDownloadFileName(input: string) {
     .replace(/^_+|_+$/g, "")
 
   return sanitized || "vocab-card"
+}
+
+async function renderQrDownloadImage(input: {
+  baseAsset: ImageAsset
+  topic: string
+  audioCardUrl: string
+}) {
+  const baseBuffer = await sharp(input.baseAsset.buffer).rotate().png().toBuffer()
+  const baseMeta = await sharp(baseBuffer).metadata()
+  const imageWidth = baseMeta.width
+  const imageHeight = baseMeta.height
+
+  if (!imageWidth || !imageHeight) {
+    throw new Error("原始图片尺寸读取失败")
+  }
+
+  const footerHeight = clamp(Math.round(imageHeight * 0.16), 120, 220)
+  const horizontalPadding = clamp(Math.round(imageWidth * 0.04), 24, 64)
+  const gap = clamp(Math.round(imageWidth * 0.025), 16, 36)
+  const maxQrSizeByWidth = Math.max(imageWidth - horizontalPadding * 2, 48)
+  const qrSize = Math.min(
+    clamp(Math.round(footerHeight * 0.72), 88, 160),
+    maxQrSizeByWidth,
+  )
+  const qrLeft = clamp(
+    imageWidth - horizontalPadding - qrSize,
+    horizontalPadding,
+    Math.max(imageWidth - qrSize, horizontalPadding),
+  )
+  const qrTop = imageHeight + Math.round((footerHeight - qrSize) / 2)
+  const textWidth = Math.max(qrLeft - gap - horizontalPadding, 120)
+  const titleFontSize = clamp(Math.round(footerHeight * 0.2), 20, 32)
+  const bodyFontSize = clamp(Math.round(footerHeight * 0.12), 14, 18)
+  const captionFontSize = clamp(Math.round(footerHeight * 0.09), 11, 14)
+  const titleMaxChars = Math.max(
+    8,
+    Math.floor(textWidth / (titleFontSize * 0.62)),
+  )
+  const topicLabel = truncateText(input.topic || "单词卡片", titleMaxChars)
+  const qrRawBuffer = await QRCode.toBuffer(input.audioCardUrl, {
+    type: "png",
+    errorCorrectionLevel: "M",
+    margin: 1,
+    scale: 8,
+    color: {
+      dark: "#111111",
+      light: "#ffffff",
+    },
+  })
+  const qrBuffer = await sharp(qrRawBuffer)
+    .resize({
+      width: qrSize,
+      height: qrSize,
+      fit: "contain",
+      background: "#ffffff",
+    })
+    .png()
+    .toBuffer()
+  const footerSvg = Buffer.from(`
+    <svg width="${imageWidth}" height="${footerHeight}" viewBox="0 0 ${imageWidth} ${footerHeight}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${imageWidth}" height="${footerHeight}" fill="#ffffff"/>
+      <line x1="0" y1="0.5" x2="${imageWidth}" y2="0.5" stroke="#e7e1d8" stroke-width="1"/>
+      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.36)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${titleFontSize}" font-weight="700" fill="#1f1b16">${escapeSvgText(topicLabel)}</text>
+      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.61)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${bodyFontSize}" font-weight="600" fill="#3b332a">长按扫码听发音</text>
+      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.79)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${captionFontSize}" fill="#7a6f63">打开这张单词卡的互动音频页面</text>
+    </svg>
+  `)
+
+  return sharp({
+    create: {
+      width: imageWidth,
+      height: imageHeight + footerHeight,
+      channels: 4,
+      background: "#ffffff",
+    },
+  })
+    .composite([
+      { input: baseBuffer, left: 0, top: 0 },
+      { input: footerSvg, left: 0, top: imageHeight },
+      { input: qrBuffer, left: qrLeft, top: qrTop },
+    ])
+    .png()
+    .toBuffer()
 }
 
 async function buildWatermarkOverlay(
@@ -254,6 +352,29 @@ export async function resolveGenerationDownloadAsset(
 
   return {
     asset,
+    fileName,
+  }
+}
+
+export async function resolveGenerationQrDownloadAsset(
+  record: GenerationRecordRow,
+  user: UserRow,
+  audioCardUrl: string,
+) {
+  const assetUrl = await resolveGenerationAssetUrl(record, user)
+  const asset = await resolveImageAsset(assetUrl)
+  const buffer = await renderQrDownloadImage({
+    baseAsset: asset,
+    topic: record.topic,
+    audioCardUrl,
+  })
+  const fileName = `${sanitizeDownloadFileName(record.topic)}-qr.png`
+
+  return {
+    asset: {
+      buffer,
+      mediaType: "image/png",
+    },
     fileName,
   }
 }

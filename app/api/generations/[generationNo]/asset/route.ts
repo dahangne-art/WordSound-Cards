@@ -4,7 +4,20 @@ import {
   buildGenerationDownloadFileName,
   getGenerationByNo,
 } from "@/src/server/services/generation-service"
-import { resolveGenerationDownloadAsset, resolveGenerationAssetUrl } from "@/src/server/services/watermark-render-service"
+import { ensureUserInviteCode } from "@/src/server/services/invitation-service"
+import {
+  assertQrDownloadAllowed,
+  consumeQrDownloadUsage,
+  isQrDownloadLimitExceededError,
+  QR_DOWNLOAD_LIMIT_EXCEEDED_CODE,
+  QR_DOWNLOAD_LIMIT_MESSAGE,
+} from "@/src/server/services/user-feature-usage-service"
+import {
+  resolveGenerationDownloadAsset,
+  resolveGenerationAssetUrl,
+  resolveGenerationQrDownloadAsset,
+} from "@/src/server/services/watermark-render-service"
+import { getPublicAppOrigin } from "@/src/server/utils/app-origin"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail } from "@/src/server/utils/http"
 
@@ -26,7 +39,7 @@ export async function GET(
     if (!record) {
       return fail("生成记录不存在", 404)
     }
-    if (!record.imageUrl) {
+    if (record.status !== "success" || !record.imageUrl) {
       return fail("图片尚未生成完成", 409)
     }
 
@@ -51,6 +64,32 @@ export async function GET(
       })
     }
 
+    if (mode === "download-qr") {
+      await assertQrDownloadAllowed(user)
+      const origin = getPublicAppOrigin(request)
+      const inviteCode = await ensureUserInviteCode(record.userId)
+      const audioCardUrl = new URL(
+        `/audio-card/${encodeURIComponent(generationNo)}`,
+        origin,
+      )
+      audioCardUrl.searchParams.set("invite", inviteCode)
+      const { asset, fileName } = await resolveGenerationQrDownloadAsset(
+        record,
+        user,
+        audioCardUrl.toString(),
+      )
+      await consumeQrDownloadUsage(user)
+
+      return new Response(asset.buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": asset.mediaType,
+          "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          "Cache-Control": "private, no-store",
+        },
+      })
+    }
+
     const assetUrl = await resolveGenerationAssetUrl(record, user)
     const asset = await resolveImageAsset(assetUrl)
     return new Response(asset.buffer, {
@@ -68,6 +107,13 @@ export async function GET(
       mode,
       error,
     })
+    if (isQrDownloadLimitExceededError(error)) {
+      return fail(QR_DOWNLOAD_LIMIT_MESSAGE, 403, {
+        code: QR_DOWNLOAD_LIMIT_EXCEEDED_CODE,
+        reason: QR_DOWNLOAD_LIMIT_EXCEEDED_CODE,
+        entitlement: error.entitlement,
+      })
+    }
     return errorToResponse(error)
   }
 }

@@ -19,6 +19,7 @@ import type {
   GenerationBatchRetryMode,
   GenerationBatchTopicGroupPayload,
 } from "@/types/generator"
+import type { QrDownloadUsage } from "@/types/user"
 
 type BatchFilter = "all" | "available" | "unavailable" | "failed"
 
@@ -56,7 +57,10 @@ export function BatchResultPanel({
   downloading,
   retrying,
   exporting,
+  qrDownloadUsage,
+  inviteCode,
   onDownloadAll,
+  onQrDownloaded,
   onRetryFailed,
   onExportZip,
   onExportAllSuccessZip,
@@ -68,7 +72,10 @@ export function BatchResultPanel({
   downloading?: boolean
   retrying?: boolean
   exporting?: boolean
+  qrDownloadUsage?: QrDownloadUsage | null
+  inviteCode?: string | null
   onDownloadAll: () => void
+  onQrDownloaded?: () => void | Promise<unknown>
   onRetryFailed?: (mode?: GenerationBatchRetryMode) => void | Promise<unknown>
   onExportZip?: () => void | Promise<unknown>
   onExportAllSuccessZip?: () => void | Promise<unknown>
@@ -164,9 +171,10 @@ export function BatchResultPanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+          <div className="grid w-full grid-cols-1 gap-2 md:w-auto md:grid-cols-none md:flex md:flex-wrap md:items-center md:justify-end">
             <Button
               size="sm"
+              className="rounded-full md:rounded-md"
               onClick={() => void handleDownloadAll()}
               disabled={!selectedDownloadCount || downloading || exporting}
             >
@@ -183,6 +191,7 @@ export function BatchResultPanel({
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-full md:rounded-md"
                 onClick={() => void handleDownloadAllSuccess()}
                 disabled={!completedItems.length || downloading || exporting}
               >
@@ -195,6 +204,7 @@ export function BatchResultPanel({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="rounded-full md:rounded-md"
                   onClick={() =>
                     void runOptionalAction(() =>
                       onRetryFailed?.("retry_unavailable_topics"),
@@ -208,6 +218,7 @@ export function BatchResultPanel({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="rounded-full md:rounded-md"
                   onClick={() =>
                     void runOptionalAction(() =>
                       onRetryFailed?.("retry_failed_variants"),
@@ -223,6 +234,7 @@ export function BatchResultPanel({
               <Button
                 variant="outline"
                 size="sm"
+                className="rounded-full md:rounded-md"
                 onClick={() => void runOptionalAction(onRetryFailed)}
                 disabled={retryDisabled}
               >
@@ -230,7 +242,7 @@ export function BatchResultPanel({
                 {retrying ? "提交重试中" : "重试失败项"}
               </Button>
             )}
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" className="rounded-full md:rounded-md" asChild>
               <Link href="/dashboard/history">查看历史</Link>
             </Button>
           </div>
@@ -274,7 +286,7 @@ export function BatchResultPanel({
             <div className="grid gap-2 md:grid-cols-2">
               {completedItems.map((item) => (
                 <a
-                  key={item.id}
+                  key={item.generationNo}
                   href={getGenerationAssetUrl(
                     item.generationNo,
                     "download",
@@ -285,7 +297,8 @@ export function BatchResultPanel({
                   )}
                   className="truncate rounded-md border border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  {String(item.batchIndex).padStart(2, "0")} · {item.topic}
+                  {String(item.batchIndex).padStart(2, "0")} ·{" "}
+                  {item.title ?? item.topic}
                 </a>
               ))}
             </div>
@@ -346,11 +359,14 @@ export function BatchResultPanel({
           <div className="grid gap-4 md:grid-cols-2">
             {visibleGroups.map((group) => (
               <BatchTopicVariantCard
-                key={group.id}
+                key={group.variantGroupNo}
                 group={group}
                 watermarkVersion={watermarkVersion}
+                qrDownloadUsage={qrDownloadUsage}
+                inviteCode={inviteCode}
                 retrying={retrying}
                 onSelect={onSelectTopicVariant}
+                onQrDownloaded={onQrDownloaded}
                 onQualityFeedback={onQualityFeedback}
               />
             ))}
@@ -364,11 +380,13 @@ export function BatchResultPanel({
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((item) => (
             <BatchGenerationCard
-              key={item.id}
+              key={item.generationNo}
               item={item}
               watermarkVersion={watermarkVersion}
+              qrDownloadUsage={qrDownloadUsage}
               retrying={retrying}
               onRetryFailed={onRetryFailed}
+              onQrDownloaded={onQrDownloaded}
               onQualityFeedback={onQualityFeedback}
             />
           ))}

@@ -1,20 +1,34 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, XCircle } from "lucide-react"
+import { CheckCircle2, Clock3, Download, ExternalLink, ImageIcon, Loader2, QrCode, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
-import { getGenerationAssetUrl } from "@/lib/generation-assets"
+import { InteractiveGenerationImage } from "@/components/generation/interactive-generation-image"
+import {
+  downloadFileFromResponse,
+  getQrDownloadUsageLabel,
+  toQrDownloadFileName,
+} from "@/lib/download-file"
+import {
+  getAudioCardPageUrl,
+  getGenerationAssetUrl,
+} from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
 import type {
   GenerationBatchTopicGroupPayload,
   GenerationVariantItemPayload,
 } from "@/types/generator"
+import type { QrDownloadUsage } from "@/types/user"
 
 function isSuccessful(item: GenerationVariantItemPayload) {
   return item.status === "success" && Boolean(item.imageUrl)
+}
+
+function hasReadyAudioCard(item: GenerationVariantItemPayload) {
+  return Boolean(item.interactiveMap?.words?.length)
 }
 
 function getGroupStatusLabel(status: string) {
@@ -36,17 +50,24 @@ function getStatusIcon(status: string) {
 export function BatchTopicVariantCard({
   group,
   watermarkVersion,
+  qrDownloadUsage,
+  inviteCode,
   retrying,
   onSelect,
+  onQrDownloaded,
   onQualityFeedback,
 }: {
   group: GenerationBatchTopicGroupPayload
   watermarkVersion?: number | null
+  qrDownloadUsage?: QrDownloadUsage | null
+  inviteCode?: string | null
   retrying?: boolean
   onSelect?: (input: { batchIndex: number; generationNo: string }) => void | Promise<unknown>
+  onQrDownloaded?: () => void | Promise<unknown>
   onQualityFeedback?: (generationNo: string) => void
 }) {
   const [message, setMessage] = useState<string | null>(null)
+  const [downloadingQr, setDownloadingQr] = useState(false)
   const sortedItems = [...group.items].sort(
     (left, right) => left.variantIndex - right.variantIndex,
   )
@@ -75,6 +96,13 @@ export function BatchTopicVariantCard({
         watermarkEnabled: selectedItem.watermarkEnabled,
       })
     : null
+  const selectedDownloadQrUrl = selectedItem
+    ? getGenerationAssetUrl(selectedItem.generationNo, "download-qr", {
+        watermarkVersion,
+        watermarkEnabled: selectedItem.watermarkEnabled,
+      })
+    : null
+  const title = group.title ?? group.topic
 
   async function handleSelect(item: GenerationVariantItemPayload) {
     if (!isSuccessful(item)) {
@@ -97,6 +125,24 @@ export function BatchTopicVariantCard({
     }
   }
 
+  async function handleDownloadQr() {
+    if (!selectedItem || !selectedDownloadQrUrl || downloadingQr) return
+
+    setDownloadingQr(true)
+    setMessage(null)
+    try {
+      await downloadFileFromResponse(
+        selectedDownloadQrUrl,
+        toQrDownloadFileName(selectedItem.downloadFileName || `${title}.png`),
+      )
+      await onQrDownloaded?.()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "二维码图片下载失败")
+    } finally {
+      setDownloadingQr(false)
+    }
+  }
+
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="space-y-3 p-4">
@@ -106,7 +152,7 @@ export function BatchTopicVariantCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="break-words text-sm font-medium leading-5">
-              {group.topic}
+              {title}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{group.variantCount}x 候选图</span>
@@ -130,10 +176,11 @@ export function BatchTopicVariantCard({
         <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-border bg-secondary">
           {selectedItem && selectedPreviewUrl ? (
             <>
-              <GenerationPreviewImage
+              <InteractiveGenerationImage
                 assetUrl={selectedPreviewUrl}
                 fallbackSrc={selectedItem.imageUrl}
-                alt={`${group.topic} 第 ${selectedIndex || 1} 张`}
+                alt={`${title} 第 ${selectedIndex || 1} 张`}
+                interactiveMap={selectedItem.interactiveMap}
                 className="object-contain"
                 enablePreview
                 sizes="(min-width: 1024px) 28vw, 90vw"
@@ -183,7 +230,7 @@ export function BatchTopicVariantCard({
                         watermarkEnabled: item.watermarkEnabled,
                       })}
                       fallbackSrc={item.imageUrl}
-                      alt={`${group.topic} 第 ${item.variantIndex} 张`}
+                      alt={`${title} 第 ${item.variantIndex} 张`}
                       className="object-contain"
                       sizes="6rem"
                     />
@@ -222,17 +269,50 @@ export function BatchTopicVariantCard({
           <div className="text-xs text-muted-foreground">
             共 {group.totalCostCredits} credits
             {refundedCredits > 0 ? ` · 已退回 ${refundedCredits} credits` : ""}
+            {selectedItem ? ` · ${getQrDownloadUsageLabel(qrDownloadUsage)}` : ""}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {selectedItem && hasReadyAudioCard(selectedItem) ? (
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href={getAudioCardPageUrl(selectedItem.generationNo, inviteCode)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  打开音频网站
+                </a>
+              </Button>
+            ) : selectedItem ? (
+              <Button variant="outline" size="sm" disabled>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                音频网站生成中
+              </Button>
+            ) : null}
             {selectedDownloadUrl ? (
               <Button variant="outline" size="sm" asChild>
                 <a
                   href={selectedDownloadUrl}
-                  download={selectedItem?.downloadFileName || `${group.topic}.png`}
+                  download={selectedItem?.downloadFileName || `${title}.png`}
                 >
                   <Download className="h-4 w-4" />
                   下载已选图
                 </a>
+              </Button>
+            ) : null}
+            {selectedDownloadQrUrl ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={downloadingQr}
+                onClick={() => void handleDownloadQr()}
+              >
+                {downloadingQr ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <QrCode className="h-4 w-4" />
+                )}
+                {downloadingQr ? "下载中" : "二维码图"}
               </Button>
             ) : null}
             {selectedItem && onQualityFeedback ? (
