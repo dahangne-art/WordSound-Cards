@@ -15,6 +15,7 @@ export async function apiFetch<T>(
   init?: RequestInit,
 ): Promise<T> {
   const response = await fetch(input, {
+    credentials: "same-origin",
     ...init,
     headers: {
       "Content-Type": "application/json",

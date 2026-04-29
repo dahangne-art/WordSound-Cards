@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { getRequestIp } from "@/src/server/auth/request"
 import {
+  sendResetPasswordSmsCode,
   sendRegisterSmsCode,
   VerificationCodeRateLimitError,
 } from "@/src/server/services/verification-code-service"
@@ -10,13 +11,17 @@ import { fail, ok } from "@/src/server/utils/http"
 
 const schema = z.object({
   phone: z.string().min(1),
-  purpose: z.literal("register").default("register"),
+  purpose: z.enum(["register", "reset_password"]).default("register"),
 })
 
 export async function POST(request: Request) {
   try {
     const body = schema.parse(await request.json())
-    const result = await sendRegisterSmsCode({
+    const sender =
+      body.purpose === "reset_password"
+        ? sendResetPasswordSmsCode
+        : sendRegisterSmsCode
+    const result = await sender({
       phone: body.phone,
       clientIp: getRequestIp(request),
       userAgent: request.headers.get("user-agent"),

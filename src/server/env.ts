@@ -30,6 +30,16 @@ const envSchema = z.object({
   PRIMARY_IMAGE_API_URL: z.string().optional(),
   PRIMARY_IMAGE_API_MODEL: z.string().optional(),
   PRIMARY_IMAGE_API_TIMEOUT_MS: z.string().optional(),
+  OCR_ENABLED: z.string().optional(),
+  OCR_PYTHON_PATH: z.string().optional(),
+  OCR_SCRIPT_PATH: z.string().optional(),
+  OCR_TIMEOUT_MS: z.string().optional(),
+  OCR_MIN_SCORE: z.string().optional(),
+  PADDLEOCR_ENABLED: z.string().default("false"),
+  PADDLEOCR_PYTHON_PATH: z.string().optional(),
+  PADDLEOCR_SCRIPT_PATH: z.string().default("scripts/rapidocr-card-ocr.py"),
+  PADDLEOCR_TIMEOUT_MS: z.string().default("30000"),
+  PADDLEOCR_MIN_SCORE: z.string().default("0.5"),
   ALIYUN_SMS_ACCESS_KEY_ID: z.string().optional(),
   ALIYUN_SMS_ACCESS_KEY_SECRET: z.string().optional(),
   ALIYUN_SMS_SIGN_NAME: z.string().optional(),
@@ -40,6 +50,10 @@ const envSchema = z.object({
   VERIFICATION_CODE_TTL_MINUTES: z.string().default("5"),
   VERIFICATION_CODE_SEND_COOLDOWN_SECONDS: z.string().default("60"),
   VERIFICATION_CODE_MAX_SENDS_PER_MINUTE: z.string().default("2"),
+  VERIFICATION_CODE_MAX_SENDS_PER_HOUR: z.string().default("5"),
+  VERIFICATION_CODE_MAX_SENDS_PER_DAY: z.string().default("10"),
+  VERIFICATION_CODE_MAX_IP_SENDS_PER_HOUR: z.string().default("30"),
+  VERIFICATION_CODE_MAX_IP_SENDS_PER_DAY: z.string().default("100"),
   VERIFICATION_CODE_MAX_VERIFY_ATTEMPTS: z.string().default("5"),
 })
 
@@ -78,6 +92,22 @@ export const env = {
   verificationCodeMaxSendsPerMinute: Math.max(
     1,
     Number.parseInt(parsed.VERIFICATION_CODE_MAX_SENDS_PER_MINUTE, 10) || 2,
+  ),
+  verificationCodeMaxSendsPerHour: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_SENDS_PER_HOUR, 10) || 5,
+  ),
+  verificationCodeMaxSendsPerDay: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_SENDS_PER_DAY, 10) || 10,
+  ),
+  verificationCodeMaxIpSendsPerHour: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_IP_SENDS_PER_HOUR, 10) || 30,
+  ),
+  verificationCodeMaxIpSendsPerDay: Math.max(
+    1,
+    Number.parseInt(parsed.VERIFICATION_CODE_MAX_IP_SENDS_PER_DAY, 10) || 100,
   ),
   verificationCodeMaxVerifyAttempts: Math.max(
     1,

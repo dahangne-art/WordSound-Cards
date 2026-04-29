@@ -1,7 +1,7 @@
 import "server-only"
 
 import { cookies } from "next/headers"
-import { and, eq, gt, isNull, sql } from "drizzle-orm"
+import { and, eq, gt, isNull } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
 import { userSessions, users } from "@/src/server/db/schema"
@@ -119,9 +119,9 @@ export async function getCurrentUserRecord() {
     .select({
       id: users.id,
       userNo: users.userNo,
-      inviteCode: sql<string | null>`null`,
-      invitedByUserId: sql<number | null>`null`,
-      invitedByInviteCodeId: sql<number | null>`null`,
+      inviteCode: users.inviteCode,
+      invitedByUserId: users.invitedByUserId,
+      invitedByInviteCodeId: users.invitedByInviteCodeId,
       email: users.email,
       phone: users.phone,
       passwordHash: users.passwordHash,

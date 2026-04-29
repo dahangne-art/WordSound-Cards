@@ -4,9 +4,14 @@ import { and, count, desc, eq, like, sql } from "drizzle-orm"
 
 import { REGISTER_GIFT_CREDITS } from "@/src/server/config/business"
 import { hashPassword, verifyPassword } from "@/src/server/auth/password"
+import { revokeAllSessionsForUser } from "@/src/server/auth/session"
 import { db } from "@/src/server/db"
 import { users } from "@/src/server/db/schema"
 import { createUserNo } from "@/src/server/utils/id"
+import {
+  normalizeChinaMobilePhone,
+  normalizePhoneForLookup,
+} from "@/src/server/utils/phone"
 import {
   buildPaginationMeta,
   normalizePagination,
@@ -23,9 +28,9 @@ import {
 const userReadColumns = {
   id: users.id,
   userNo: users.userNo,
-  inviteCode: sql<string | null>`null`,
-  invitedByUserId: sql<number | null>`null`,
-  invitedByInviteCodeId: sql<number | null>`null`,
+  inviteCode: users.inviteCode,
+  invitedByUserId: users.invitedByUserId,
+  invitedByInviteCodeId: users.invitedByInviteCodeId,
   email: users.email,
   phone: users.phone,
   passwordHash: users.passwordHash,
@@ -46,17 +51,13 @@ const userReadColumns = {
   updatedAt: users.updatedAt,
 }
 
-function normalizePhone(phone: string) {
-  return phone.trim().replace(/[\s-]/g, "")
-}
-
 export function normalizeLoginIdentifier(identifier: string) {
   const normalized = identifier.trim()
   if (normalized.includes("@")) {
     return normalized.toLowerCase()
   }
 
-  return normalizePhone(normalized)
+  return normalizePhoneForLookup(normalized)
 }
 
 export async function getUserByEmail(email: string) {
@@ -69,14 +70,17 @@ export async function getUserByEmail(email: string) {
   return user ?? null
 }
 
-export async function getUserByPhone(phone: string) {
-  const normalized = normalizePhone(phone)
+async function getUserByNormalizedPhone(normalizedPhone: string) {
   const [user] = await db
     .select(userReadColumns)
     .from(users)
-    .where(eq(users.phone, normalized))
+    .where(eq(users.phone, normalizedPhone))
     .limit(1)
   return user ?? null
+}
+
+export async function getUserByPhone(phone: string) {
+  return getUserByNormalizedPhone(normalizeChinaMobilePhone(phone))
 }
 
 export async function getUserByLoginIdentifier(identifier: string) {
@@ -87,7 +91,7 @@ export async function getUserByLoginIdentifier(identifier: string) {
     return getUserByEmail(normalized)
   }
 
-  return getUserByPhone(normalized)
+  return getUserByNormalizedPhone(normalized)
 }
 
 export async function getUserById(userId: number) {
@@ -108,7 +112,9 @@ export async function createUser(input: {
   clientIp?: string | null
 }) {
   const normalizedEmail = input.email.trim().toLowerCase()
-  const normalizedPhone = input.phone ? normalizePhone(input.phone) || null : null
+  const normalizedPhone = input.phone
+    ? normalizeChinaMobilePhone(input.phone) || null
+    : null
   const existing = await getUserByEmail(normalizedEmail)
   if (existing) {
     throw new Error("邮箱已注册，请直接登录")
@@ -216,6 +222,27 @@ export async function authenticateUser(input: {
     throw new Error("登录失败")
   }
   return refreshed
+}
+
+export async function resetUserPasswordByPhone(input: {
+  phone: string
+  newPassword: string
+}) {
+  const normalizedPhone = normalizeChinaMobilePhone(input.phone)
+  const user = await getUserByNormalizedPhone(normalizedPhone)
+  if (!user || user.status !== "active") {
+    throw new Error("验证码不正确或已过期")
+  }
+
+  await db
+    .update(users)
+    .set({
+      passwordHash: hashPassword(input.newPassword),
+      updatedAt: nowIso(),
+    })
+    .where(eq(users.id, user.id))
+
+  await revokeAllSessionsForUser(user.id)
 }
 
 function serializeWatermarkConfig(user: NonNullable<Awaited<ReturnType<typeof getUserById>>>) {

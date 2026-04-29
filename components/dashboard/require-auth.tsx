@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 
 import { useAuth } from "@/lib/auth-context"
@@ -9,12 +9,13 @@ import { useAuth } from "@/lib/auth-context"
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, ready } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
 
   useEffect(() => {
     if (ready && !user) {
-      router.replace("/login?next=/dashboard")
+      router.replace(`/login?next=${encodeURIComponent(pathname || "/dashboard")}`)
     }
-  }, [ready, user, router])
+  }, [ready, user, router, pathname])
 
   if (!ready || !user) {
     return (

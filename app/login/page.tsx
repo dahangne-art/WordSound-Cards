@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useEffect, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Loader2 } from "lucide-react"
@@ -21,6 +22,11 @@ type LoginCaptcha = {
   question: string
   token: string
 }
+
+type AuthMode = "login" | "register" | "reset"
+type VerificationCodePurpose = "register" | "reset_password"
+
+const LOGIN_MASCOT_IMAGE = "/ip-concepts/ip-login-welcome-peek.jpg"
 
 function readLoginCaptcha(data: unknown): LoginCaptcha | null {
   if (!data || typeof data !== "object") return null
@@ -47,29 +53,70 @@ function readLoginCaptcha(data: unknown): LoginCaptcha | null {
   }
 }
 
+function normalizeNextPath(value: string | null) {
+  const fallback = "/dashboard"
+  const candidate = value?.trim()
+
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) {
+    return fallback
+  }
+
+  try {
+    const parsed = new URL(candidate, "https://app.local")
+    if (parsed.origin !== "https://app.local" || parsed.pathname === "/login") {
+      return fallback
+    }
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return fallback
+  }
+}
+
+function readRetryAfterSeconds(error: unknown) {
+  if (!(error instanceof ApiError)) return null
+  if (!error.data || typeof error.data !== "object") return null
+
+  const retryAfterSeconds = (error.data as { retryAfterSeconds?: unknown })
+    .retryAfterSeconds
+  return typeof retryAfterSeconds === "number" ? retryAfterSeconds : null
+}
+
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { login, register } = useAuth()
+  const { login, register, ready, user } = useAuth()
 
-  const [mode, setMode] = useState<"login" | "register">("login")
+  const [mode, setMode] = useState<AuthMode>("login")
   const [loginAccount, setLoginAccount] = useState("")
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
   const [verificationCode, setVerificationCode] = useState("")
+  const [resetPhone, setResetPhone] = useState("")
+  const [resetVerificationCode, setResetVerificationCode] = useState("")
+  const [resetPassword, setResetPassword] = useState("")
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState("")
   const [inviteCode, setInviteCode] = useState("")
   const [inviteCodeInitialized, setInviteCodeInitialized] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [sendingCode, setSendingCode] = useState(false)
-  const [codeCountdown, setCodeCountdown] = useState(0)
+  const [sendingCodePurpose, setSendingCodePurpose] =
+    useState<VerificationCodePurpose | null>(null)
+  const [registerCodeCountdown, setRegisterCodeCountdown] = useState(0)
+  const [resetCodeCountdown, setResetCodeCountdown] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loginCaptcha, setLoginCaptcha] = useState<LoginCaptcha | null>(null)
   const [captchaAnswer, setCaptchaAnswer] = useState("")
 
-  const next = searchParams.get("next") || "/dashboard"
+  const next = normalizeNextPath(searchParams.get("next"))
+
+  useEffect(() => {
+    if (ready && user) {
+      router.replace(next)
+    }
+  }, [next, ready, router, user])
 
   useEffect(() => {
     if (inviteCodeInitialized) return
@@ -91,14 +138,24 @@ function LoginForm() {
   }, [searchParams, inviteCodeInitialized])
 
   useEffect(() => {
-    if (codeCountdown <= 0) return
+    if (registerCodeCountdown <= 0) return
 
     const timer = window.setTimeout(() => {
-      setCodeCountdown((current) => Math.max(0, current - 1))
+      setRegisterCodeCountdown((current) => Math.max(0, current - 1))
     }, 1000)
 
     return () => window.clearTimeout(timer)
-  }, [codeCountdown])
+  }, [registerCodeCountdown])
+
+  useEffect(() => {
+    if (resetCodeCountdown <= 0) return
+
+    const timer = window.setTimeout(() => {
+      setResetCodeCountdown((current) => Math.max(0, current - 1))
+    }, 1000)
+
+    return () => window.clearTimeout(timer)
+  }, [resetCodeCountdown])
 
   useEffect(() => {
     if (mode !== "login") {
@@ -107,16 +164,17 @@ function LoginForm() {
     }
   }, [mode])
 
-  async function sendVerificationCode() {
+  async function sendVerificationCode(purpose: VerificationCodePurpose) {
     setError(null)
     setNotice(null)
 
-    if (!phone.trim()) {
+    const targetPhone = purpose === "reset_password" ? resetPhone : phone
+    if (!targetPhone.trim()) {
       setError("请填写手机号")
       return
     }
 
-    setSendingCode(true)
+    setSendingCodePurpose(purpose)
     try {
       const data = await apiFetch<{
         cooldownSeconds: number
@@ -124,17 +182,31 @@ function LoginForm() {
       }>("/api/auth/verification-code", {
         method: "POST",
         body: JSON.stringify({
-          phone: phone.trim(),
-          purpose: "register",
+          phone: targetPhone.trim(),
+          purpose,
         }),
       })
 
-      setCodeCountdown(data.cooldownSeconds || 60)
-      setNotice("验证码已发送")
+      const countdown = data.cooldownSeconds || 60
+      if (purpose === "reset_password") {
+        setResetCodeCountdown(countdown)
+        setNotice("如果账号存在，验证码已发送")
+      } else {
+        setRegisterCodeCountdown(countdown)
+        setNotice("验证码已发送")
+      }
     } catch (err) {
+      const retryAfterSeconds = readRetryAfterSeconds(err)
+      if (retryAfterSeconds) {
+        if (purpose === "reset_password") {
+          setResetCodeCountdown(retryAfterSeconds)
+        } else {
+          setRegisterCodeCountdown(retryAfterSeconds)
+        }
+      }
       setError(err instanceof Error ? err.message : "验证码发送失败")
     } finally {
-      setSendingCode(false)
+      setSendingCodePurpose(null)
     }
   }
 
@@ -144,6 +216,7 @@ function LoginForm() {
     setNotice(null)
     const trimmedLoginAccount = loginAccount.trim()
     const trimmedEmail = email.trim()
+    const trimmedResetPhone = resetPhone.trim()
     if (mode === "login" && (!trimmedLoginAccount || !password)) {
       setError("请填写邮箱或手机号和密码")
       return
@@ -154,6 +227,20 @@ function LoginForm() {
     }
     if (mode === "register" && (!phone.trim() || !verificationCode.trim())) {
       setError("请填写手机号和验证码")
+      return
+    }
+    if (
+      mode === "reset" &&
+      (!trimmedResetPhone ||
+        !resetVerificationCode.trim() ||
+        !resetPassword ||
+        !resetPasswordConfirm)
+    ) {
+      setError("请填写手机号、验证码和新密码")
+      return
+    }
+    if (mode === "reset" && resetPassword !== resetPasswordConfirm) {
+      setError("两次输入的新密码不一致")
       return
     }
     if (mode === "login" && loginCaptcha && !captchaAnswer.trim()) {
@@ -175,7 +262,7 @@ function LoginForm() {
         )
         setLoginCaptcha(null)
         setCaptchaAnswer("")
-      } else {
+      } else if (mode === "register") {
         await register({
           email: trimmedEmail,
           phone: phone.trim(),
@@ -184,8 +271,26 @@ function LoginForm() {
           name: name.trim() || undefined,
           inviteCode: inviteCode.trim() || undefined,
         })
+      } else {
+        await apiFetch<{ reset: boolean }>("/api/auth/reset-password", {
+          method: "POST",
+          body: JSON.stringify({
+            phone: trimmedResetPhone,
+            verificationCode: resetVerificationCode.trim(),
+            newPassword: resetPassword,
+          }),
+        })
+        setMode("login")
+        setLoginAccount(trimmedResetPhone)
+        setPassword("")
+        setResetVerificationCode("")
+        setResetPassword("")
+        setResetPasswordConfirm("")
+        setResetCodeCountdown(0)
+        setNotice("密码已重置，请重新登录")
+        return
       }
-      router.push(next)
+      router.replace(next)
     } catch (err) {
       if (mode === "login" && err instanceof ApiError) {
         const captcha = readLoginCaptcha(err.data)
@@ -204,12 +309,41 @@ function LoginForm() {
     }
   }
 
+  function switchMode(nextMode: AuthMode) {
+    setMode(nextMode)
+    setError(null)
+    setNotice(null)
+  }
+
+  function openResetMode() {
+    const candidatePhone = loginAccount.trim()
+    if (candidatePhone && !candidatePhone.includes("@")) {
+      setResetPhone(candidatePhone)
+    }
+    switchMode("reset")
+  }
+
+  if (!ready || user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </main>
+    )
+  }
+
+  const tabsMode = mode === "reset" ? "login" : mode
+  const verificationPurpose: VerificationCodePurpose =
+    mode === "reset" ? "reset_password" : "register"
+  const activeCodeCountdown =
+    mode === "reset" ? resetCodeCountdown : registerCodeCountdown
+  const activeSendingCode = sendingCodePurpose === verificationPurpose
+
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-6 py-12">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(245,158,11,0.14),transparent_32%),radial-gradient(circle_at_bottom_left,rgba(15,118,110,0.12),transparent_28%)]" />
       <Link
         href="/"
-        className="relative mb-8 rounded-[1.75rem] border border-border/80 bg-card/90 px-4 py-3 shadow-[0_18px_45px_-30px_rgba(44,33,25,0.9)] transition-transform duration-200 hover:-translate-y-0.5"
+        className="relative mb-4 rounded-[1.75rem] border border-border/80 bg-card/90 px-4 py-3 shadow-[0_18px_45px_-30px_rgba(44,33,25,0.9)] transition-transform duration-200 hover:-translate-y-0.5 md:mb-8"
       >
         <BrandLockup
           caption="Word Card Studio"
@@ -219,14 +353,47 @@ function LoginForm() {
         />
       </Link>
 
-      <div className="relative w-full max-w-sm overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 shadow-[0_24px_70px_-36px_rgba(44,33,25,0.9)]">
+      <div className="pointer-events-none relative mb-5 h-[108px] w-[108px] overflow-hidden rounded-[2rem] border border-[#eadcc7] bg-[#fffdf7] p-1.5 shadow-[0_22px_52px_-36px_rgba(44,33,25,0.82)] md:hidden">
+        <Image
+          src={LOGIN_MASCOT_IMAGE}
+          alt=""
+          fill
+          sizes="108px"
+          className="object-cover"
+          priority
+        />
+      </div>
+
+      <div className="relative w-full max-w-sm">
+        <div
+          className="pointer-events-none absolute -right-24 top-6 z-0 hidden w-36 rounded-[2rem] border border-[#eadcc7] bg-[#fffdf7] p-2 shadow-[0_28px_70px_-44px_rgba(44,33,25,0.9)] md:block lg:-right-32 lg:w-44"
+          aria-hidden="true"
+        >
+          <div className="relative aspect-square overflow-hidden rounded-[1.5rem]">
+            <Image
+              src={LOGIN_MASCOT_IMAGE}
+              alt=""
+              fill
+              sizes="176px"
+              className="object-cover"
+              priority
+            />
+          </div>
+          <div className="mt-2 rounded-2xl bg-[#fff7e8] px-3 py-2 text-xs font-medium text-[#7c5f3c]">
+            {mode === "login"
+              ? "欢迎回来，继续生成你的教学词卡"
+              : "注册后先体验几次生成"}
+          </div>
+        </div>
+
+      <div className="relative z-10 overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 shadow-[0_24px_70px_-36px_rgba(44,33,25,0.9)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(249,115,22,0.12),transparent)]" />
         <h1 className="font-serif text-2xl font-semibold tracking-tight">
           {mode === "login" ? "登录账户" : "创建账户"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {mode === "login"
-            ? "登录后开始生成教学插画"
+            ? "欢迎回来，继续生成你的教学词卡"
             : `注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先体验 ${Math.floor(
                 REGISTER_GIFT_CREDITS / GENERATION_COST_CREDITS,
               )} 次生成`}
@@ -412,6 +579,7 @@ function LoginForm() {
         <p className="mt-6 text-center text-xs text-muted-foreground">
           首次使用请先注册，注册即赠送 {REGISTER_GIFT_CREDITS} credits
         </p>
+      </div>
       </div>
 
       <Link

@@ -50,12 +50,15 @@ type AuthContextValue = AuthState & {
   }) => Promise<User>
   logout: () => Promise<void>
   refreshAccount: () => Promise<void>
-  refresh: () => Promise<void>
+  refresh: () => Promise<boolean>
   refreshOrders: () => Promise<void>
   refreshGenerations: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+const SESSION_NOT_SAVED_MESSAGE =
+  "登录成功但浏览器没有保存登录状态，请确认正在使用 HTTPS 域名访问后重试"
 
 type ApiUserPayload = {
   id: string
@@ -79,14 +82,26 @@ type ApiUserPayload = {
     version?: number
     updatedAt?: string | null
   }
+  featureUsage?: {
+    qrDownload?: {
+      allowed: boolean
+      usedCount: number
+      limit: number | null
+      remaining: number | null
+      unlimited: boolean
+      reason?: string
+      message?: string
+    } | null
+  }
   wallet: {
     availableCredits: number
   }
 }
 
 type GenerationRecordApiPayload = {
-  id: string
+  id?: string
   generationNo?: string
+  title?: string
   topic: string
   style: string
   provider?: StoredImageProvider
@@ -142,6 +157,9 @@ function mapUser(user: ApiUserPayload | null): User | null {
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt ?? null,
     watermark: mapWatermarkSettings(user.watermark),
+    featureUsage: {
+      qrDownload: user.featureUsage?.qrDownload ?? null,
+    },
   }
 }
 
@@ -188,8 +206,9 @@ function mapRechargeRecord(
 
 function mapGenerationRecord(
   input: {
-    id: string
+    id?: string
     generationNo?: string
+    title?: string
     topic: string
     style: string
     provider?: StoredImageProvider
@@ -215,10 +234,13 @@ function mapGenerationRecord(
   },
   userId: string,
 ): GenerationRecord {
+  const generationNo = input.generationNo ?? input.id
+
   return {
-    id: input.id,
-    generationNo: input.generationNo,
+    id: input.id ?? generationNo ?? `${userId}-${input.createdAt}-${input.topic}`,
+    generationNo,
     userId,
+    title: input.title ?? input.topic,
     topic: input.topic,
     style: input.style,
     provider: input.provider,
@@ -401,6 +423,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setGenerations([])
         setGenerationGroups([])
       }
+
+      return true
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setUser(null)
@@ -409,7 +433,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setGenerations([])
         setGenerationGroups([])
         setReady(true)
-        return
+        return false
       }
 
       throw (error instanceof Error ? error : new Error("会话刷新失败"))
@@ -439,9 +463,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("登录失败")
       }
 
-      setUser(mapped)
-      setBalance(data.user.wallet.availableCredits)
-      await refresh()
+      const sessionReady = await refresh()
+      if (!sessionReady) {
+        throw new ApiError(SESSION_NOT_SAVED_MESSAGE, 401)
+      }
+
       return mapped
     },
     [refresh],
@@ -475,12 +501,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error("注册失败")
       }
 
-      setUser(mapped)
-      setBalance(data.user.wallet.availableCredits)
-      setRecharges([])
-      setGenerations([])
-      setGenerationGroups([])
-      await refresh()
+      const sessionReady = await refresh()
+      if (!sessionReady) {
+        throw new ApiError(SESSION_NOT_SAVED_MESSAGE, 401)
+      }
+
       return mapped
     },
     [refresh],
@@ -548,4 +573,8 @@ export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error("useAuth 必须在 <AuthProvider> 内使用")
   return ctx
+}
+
+export function useOptionalAuth() {
+  return useContext(AuthContext)
 }

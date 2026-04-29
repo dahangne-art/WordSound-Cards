@@ -15,6 +15,16 @@ export type WatermarkSettings = {
   updatedAt?: string | null
 }
 
+export type QrDownloadUsage = {
+  allowed: boolean
+  usedCount: number
+  limit: number | null
+  remaining: number | null
+  unlimited: boolean
+  reason?: string
+  message?: string
+}
+
 export type User = {
   id: string
   email: string
@@ -30,12 +40,16 @@ export type User = {
   updatedAt: string
   lastLoginAt?: string | null
   watermark: WatermarkSettings
+  featureUsage?: {
+    qrDownload?: QrDownloadUsage | null
+  }
 }
 
 export type GenerationRecord = {
   id: string
   generationNo?: string
   userId: string
+  title: string
   topic: string
   style: string
   provider?: StoredImageProvider

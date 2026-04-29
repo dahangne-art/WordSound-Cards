@@ -2,7 +2,14 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { LogOut, Settings2, Wallet, User as UserIcon } from "lucide-react"
+import {
+  History,
+  LogOut,
+  Settings2,
+  Stamp,
+  User as UserIcon,
+  Wallet,
+} from "lucide-react"
 
 import { BrandLockup } from "@/components/brand"
 import { Button } from "@/components/ui/button"
@@ -15,10 +22,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { useAuth } from "@/lib/auth-context"
+import { useOptionalAuth } from "@/lib/auth-context"
 
-export function SiteHeader() {
-  const { user, balance, ready, logout } = useAuth()
+export function SiteHeader({
+  loginHref = "/login",
+}: {
+  loginHref?: string
+} = {}) {
+  const auth = useOptionalAuth()
+  const user = auth?.user ?? null
+  const balance = auth?.balance ?? 0
+  const ready = auth?.ready ?? false
+  const logout = auth?.logout
   const router = useRouter()
 
   return (
@@ -85,6 +100,18 @@ export function SiteHeader() {
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
+                    <Link href="/dashboard/history">
+                      <History className="mr-2 h-4 w-4" />
+                      生成历史
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard/settings?tab=watermark">
+                      <Stamp className="mr-2 h-4 w-4" />
+                      我的水印
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
                     <Link href="/dashboard/settings">
                       <Settings2 className="mr-2 h-4 w-4" />
                       设置
@@ -99,7 +126,7 @@ export function SiteHeader() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={() => {
-                      void logout().then(() => {
+                      void logout?.().then(() => {
                         router.push("/")
                       })
                     }}
@@ -112,7 +139,7 @@ export function SiteHeader() {
             </>
           ) : ready ? (
             <Button size="sm" asChild>
-              <Link href="/login">登录</Link>
+              <Link href={loginHref}>登录</Link>
             </Button>
           ) : null}
         </div>
