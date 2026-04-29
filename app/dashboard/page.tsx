@@ -6,15 +6,20 @@ import {
   CheckCircle2,
   Clock3,
   Crown,
-  ImageIcon,
+  History,
+  Home,
   Loader2,
+  Settings2,
   Wallet,
   XCircle,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { MascotEmptyState } from "@/components/mascot-empty-state"
 import { useAuth } from "@/lib/auth-context"
 import { formatCurrency, formatDateTime, formatGenerationCharge, formatRelative } from "@/lib/format"
+import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import {
   formatGenerationRange,
   getImageProviderLabel,
@@ -39,7 +44,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight md:text-3xl">
           你好，{user?.name}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -47,15 +52,40 @@ export default function DashboardPage() {
         </p>
       </div>
 
+      <div className="grid grid-cols-2 gap-3 md:hidden">
+        {[
+          { href: "/", label: "开始生成", icon: Home, tone: "dark" },
+          { href: "/dashboard/history", label: "生成历史", icon: History },
+          { href: "/dashboard/recharge", label: "充值积分", icon: Wallet },
+          { href: "/dashboard/settings?tab=watermark", label: "机构水印", icon: Settings2 },
+        ].map((item) => {
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={
+                item.tone === "dark"
+                  ? "rounded-[1.15rem] bg-[#1c1917] p-4 text-white shadow-[0_18px_44px_-34px_rgba(28,25,23,0.9)]"
+                  : "rounded-[1.15rem] border border-border bg-card p-4 shadow-sm"
+              }
+            >
+              <Icon className="h-5 w-5" />
+              <div className="mt-3 text-sm font-semibold">{item.label}</div>
+            </Link>
+          )
+        })}
+      </div>
+
       {/* Balance + stats */}
       <div className="grid gap-4 md:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-foreground p-6 text-background md:col-span-1">
+        <div className="rounded-[1.35rem] border border-border bg-foreground p-5 text-background shadow-[0_18px_48px_-36px_rgba(28,25,23,0.85)] md:col-span-1 md:rounded-2xl md:p-6 md:shadow-none">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-background/70">
             <Wallet className="h-3.5 w-3.5" />
             当前余额
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="font-serif text-5xl font-semibold tabular-nums">
+            <span className="font-serif text-4xl font-semibold tabular-nums md:text-5xl">
               {balance}
             </span>
             <span className="text-sm text-background/70">credits</span>
@@ -75,11 +105,11 @@ export default function DashboardPage() {
           </Button>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:rounded-2xl md:p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
             当前会员
           </div>
-          <div className="mt-3 flex items-center gap-2 font-serif text-3xl font-semibold">
+          <div className="mt-3 flex items-center gap-2 font-serif text-2xl font-semibold md:text-3xl">
             <Crown className="h-6 w-6 text-foreground/70" />
             <span>
               {user?.vipTier === "super"
@@ -99,7 +129,7 @@ export default function DashboardPage() {
           </Button>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:rounded-2xl md:p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
             最近生成
           </div>
@@ -111,7 +141,7 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 md:col-span-2">
+        <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:col-span-2 md:rounded-2xl md:p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
             最近充值
           </div>
@@ -137,9 +167,9 @@ export default function DashboardPage() {
         </div>
 
         {recentGenerations.length === 0 ? (
-          <EmptyBlock
-            icon={<ImageIcon className="h-5 w-5" />}
-            title="暂无生成记录"
+          <MascotEmptyState
+            title="还没有生成记录"
+            description="先让词卡小助手帮你准备第一张教学卡片"
             action={
               <Button size="sm" variant="outline" asChild>
                 <Link href="/">去生成第一张</Link>
@@ -147,23 +177,50 @@ export default function DashboardPage() {
             }
           />
         ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden rounded-[1.15rem] border border-border bg-card md:rounded-xl">
             {recentGenerations.map((g) => (
               <li
-                key={g.id}
+                key={g.generationNo ?? g.id}
                 className="flex items-center gap-3 px-4 py-3 text-sm"
               >
-                {g.status === "success" ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-foreground/70" />
-                ) : g.status === "processing" ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-                ) : g.status === "queued" ? (
-                  <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <XCircle className="h-4 w-4 shrink-0 text-destructive" />
-                )}
+                <div className="relative h-14 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary md:h-8 md:w-8 md:rounded-full">
+                  {g.status === "success" && g.generationNo ? (
+                    <GenerationPreviewImage
+                      assetUrl={getGenerationAssetUrl(g.generationNo, "preview", {
+                        watermarkVersion: user?.watermark.version,
+                        watermarkEnabled: g.watermarkEnabled,
+                      })}
+                      fallbackSrc={g.imageUrl}
+                      alt={g.title ?? g.topic}
+                      className="object-cover md:hidden"
+                      sizes="4rem"
+                    />
+                  ) : null}
+                  <div className="absolute inset-0 hidden place-items-center md:grid">
+                    {g.status === "success" ? (
+                      <CheckCircle2 className="h-4 w-4 text-foreground/70" />
+                    ) : g.status === "processing" ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    ) : g.status === "queued" ? (
+                      <Clock3 className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <XCircle className="h-4 w-4 text-destructive" />
+                    )}
+                  </div>
+                  {g.status !== "success" ? (
+                    <div className="absolute inset-0 grid place-items-center md:hidden">
+                      {g.status === "processing" ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      ) : g.status === "queued" ? (
+                        <Clock3 className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <XCircle className="h-4 w-4 text-destructive" />
+                      )}
+                    </div>
+                  ) : null}
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{g.topic}</div>
+                  <div className="truncate font-medium">{g.title ?? g.topic}</div>
                   <div className="text-xs text-muted-foreground">
                     {formatRelative(g.createdAt)} ·{" "}
                     {getImageProviderLabel(g.provider)} · {g.style}

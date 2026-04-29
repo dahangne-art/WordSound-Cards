@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import { Check, Copy, Gift, Loader2, Users } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format"
 import type { PaginationMeta } from "@/types/pagination"
 
 const PAGE_SIZE = 20
+const INVITATION_MASCOT_IMAGE = "/ip-concepts/ip-invitation-gift.jpg"
 
 type InvitationSummary = {
   inviteCode: string
@@ -146,13 +148,34 @@ export default function InvitationPage() {
 
       {summary ? (
         <>
-          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="text-sm font-medium text-muted-foreground">
-              我的邀请码
+          <section className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm">
+            <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-muted-foreground">
+                  我的邀请码
+                </div>
+                <div className="mt-3 font-mono text-4xl font-semibold tracking-widest">
+                  {summary.inviteCode}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  词卡小助手会帮你把邀请链接准备好，分享给朋友或老师即可获得奖励。
+                </p>
+              </div>
+
+              <div
+                className="pointer-events-none relative h-28 w-28 shrink-0 self-center overflow-hidden rounded-[1.6rem] border border-[#eadcc7] bg-[#fffdf7] shadow-[0_20px_52px_-38px_rgba(44,33,25,0.78)] md:h-32 md:w-32"
+                aria-hidden="true"
+              >
+                <Image
+                  src={INVITATION_MASCOT_IMAGE}
+                  alt=""
+                  fill
+                  sizes="(min-width: 768px) 128px, 112px"
+                  className="object-cover"
+                />
+              </div>
             </div>
-            <div className="mt-3 font-mono text-4xl font-semibold tracking-widest">
-              {summary.inviteCode}
-            </div>
+
             <div className="mt-5 flex flex-col gap-3 md:flex-row">
               <Input
                 readOnly

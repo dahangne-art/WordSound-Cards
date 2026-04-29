@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import QRCode from "qrcode"
 import { Check, Hash, ImageIcon, Loader2, QrCode } from "lucide-react"
@@ -8,6 +9,7 @@ import { Check, Hash, ImageIcon, Loader2, QrCode } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { MobileActionBar } from "@/components/mobile/mobile-shell"
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { formatCurrency, formatDateTime } from "@/lib/format"
@@ -26,6 +28,8 @@ import {
 } from "@/lib/wechat-jsapi-pay"
 
 type RechargeMode = "times" | "credits"
+
+const RECHARGE_MASCOT_IMAGE = "/ip-concepts/ip-recharge-credits.jpg"
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -248,9 +252,9 @@ export default function RechargePage() {
   }, [currentOrderNo, currentCredits, paymentDialogOpen, refresh, refreshOrders])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-0">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight md:text-3xl">
           充值 credits
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -327,7 +331,7 @@ export default function RechargePage() {
           ) : null}
 
           <Button
-            className="mt-6 w-full"
+            className="mt-6 hidden w-full md:inline-flex"
             disabled={!estimate.canSubmit || submitting}
             onClick={() => void onBuy()}
           >
@@ -342,8 +346,29 @@ export default function RechargePage() {
           </Button>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="text-sm font-medium text-muted-foreground">充值预估</div>
+        <section className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-muted-foreground">
+                充值预估
+              </div>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                补充 credits 后可以继续生成
+              </p>
+            </div>
+            <div
+              className="pointer-events-none relative h-24 w-24 shrink-0 overflow-hidden rounded-[1.5rem] border border-[#eadcc7] bg-[#fffdf7] shadow-[0_18px_46px_-34px_rgba(44,33,25,0.72)] md:h-28 md:w-28"
+              aria-hidden="true"
+            >
+              <Image
+                src={RECHARGE_MASCOT_IMAGE}
+                alt=""
+                fill
+                sizes="(min-width: 768px) 112px, 96px"
+                className="object-cover"
+              />
+            </div>
+          </div>
           <dl className="mt-4 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-sm text-muted-foreground">到账积分</dt>
@@ -370,8 +395,39 @@ export default function RechargePage() {
         </section>
       </div>
 
+      <MobileActionBar
+        className="bottom-[4.75rem]"
+        meta={
+          estimate.message ? (
+            <span className="text-destructive">{estimate.message}</span>
+          ) : (
+            <span>
+              到账 {estimate.credits} credits · 应付{" "}
+              {formatCurrency(estimate.amountFen / 100)}
+            </span>
+          )
+        }
+      >
+        <Button
+          className="h-11 rounded-full"
+          disabled={!estimate.canSubmit || submitting}
+          onClick={() => void onBuy()}
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              正在创建订单…
+            </>
+          ) : wechatBrowser ? (
+            "微信内支付"
+          ) : (
+            "生成微信支付码"
+          )}
+        </Button>
+      </MobileActionBar>
+
       <Dialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>微信扫码支付</DialogTitle>
           </DialogHeader>

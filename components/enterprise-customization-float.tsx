@@ -125,7 +125,7 @@ function EnterprisePortalArtwork({ className }: { className?: string }) {
 
 function TriggerCard() {
   return (
-    <span className="group fixed right-4 top-28 z-10 hidden w-56 cursor-pointer text-left min-[1400px]:block">
+    <span className="group fixed right-4 top-28 z-10 hidden w-56 cursor-pointer text-left min-[1536px]:block">
       <span className="pointer-events-none absolute -inset-1 rounded-[1.55rem] bg-[linear-gradient(135deg,#f59e0b4d,#0f766e33,#1c19171a)] opacity-70 blur-md transition-opacity group-hover:opacity-100" />
       <span className="relative block overflow-hidden rounded-[1.25rem] border border-[#eadcc7] bg-[#fffaf1]/94 p-3.5 shadow-[0_18px_55px_-36px_rgba(28,25,23,0.75)] backdrop-blur-xl transition duration-200 group-hover:-translate-y-0.5 group-hover:border-[#ea580c]/45">
         <span className="mb-2.5 flex items-center justify-between">

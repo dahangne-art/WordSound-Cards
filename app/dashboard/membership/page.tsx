@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import QRCode from "qrcode"
 import { Check, Crown, Gift, Loader2, QrCode, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { MobileActionBar } from "@/components/mobile/mobile-shell"
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { formatCurrency, formatDateTime } from "@/lib/format"
@@ -21,6 +23,8 @@ import {
   type WechatJsapiPayParams,
 } from "@/lib/wechat-jsapi-pay"
 import type { MembershipPlan } from "@/types/user"
+
+const VIP_MASCOT_IMAGE = "/ip-concepts/ip-vip-membership.jpg"
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -219,9 +223,9 @@ export default function MembershipPage() {
   const giftCredits = plan?.giftCredits ?? VIP_MONTHLY_GIFT_CREDITS
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-0">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">会员中心</h1>
+        <h1 className="font-serif text-2xl font-semibold tracking-tight md:text-3xl">会员中心</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           当前会员：
           <span className="ml-1 font-medium text-foreground">
@@ -258,19 +262,45 @@ export default function MembershipPage() {
 
       {!loadingPlans && plan ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
-          <section className="rounded-2xl border border-foreground bg-card p-6 shadow-md">
-            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <Crown className="h-4 w-4" />
-              {plan.name}
+          <section className="overflow-hidden rounded-2xl border border-foreground bg-card p-6 shadow-md">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <Crown className="h-4 w-4" />
+                  {plan.name}
+                </div>
+
+                <div className="mt-3 flex items-baseline gap-1">
+                  <span className="font-serif text-5xl font-semibold tabular-nums">
+                    {formatCurrency(plan.amount)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    / {plan.durationDays} 天
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className="pointer-events-none relative h-24 w-24 shrink-0 overflow-hidden rounded-[1.5rem] border border-[#eadcc7] bg-[#fffdf7] shadow-[0_20px_52px_-38px_rgba(44,33,25,0.75)] md:h-32 md:w-32"
+                aria-hidden="true"
+              >
+                <Image
+                  src={VIP_MASCOT_IMAGE}
+                  alt=""
+                  fill
+                  sizes="(min-width: 768px) 128px, 96px"
+                  className="object-cover"
+                />
+              </div>
             </div>
 
-            <div className="mt-3 flex items-baseline gap-1">
-              <span className="font-serif text-5xl font-semibold tabular-nums">
-                {formatCurrency(plan.amount)}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                / {plan.durationDays} 天
-              </span>
+            <div className="mt-5 rounded-2xl border border-[#eadcc7] bg-[#fff7e8]/70 px-4 py-3">
+              <div className="text-sm font-semibold text-[#3b2617]">
+                解锁机构水印
+              </div>
+              <p className="mt-1 text-xs leading-5 text-[#7c5f3c]">
+                预览和下载图可自动叠加 Logo，适合机构统一出图。
+              </p>
             </div>
 
             <div className="mt-5 grid gap-3 text-sm">
@@ -287,7 +317,7 @@ export default function MembershipPage() {
             <p className="mt-4 text-sm text-muted-foreground">{plan.description}</p>
 
             <Button
-              className="mt-6 w-full"
+              className="mt-6 hidden w-full md:inline-flex"
               disabled={loadingId === plan.id}
               onClick={() => void onBuy(plan)}
             >
@@ -332,8 +362,39 @@ export default function MembershipPage() {
         </div>
       ) : null}
 
+      {!loadingPlans && plan ? (
+        <MobileActionBar
+          className="bottom-[4.75rem]"
+          meta={
+            <span>
+              {plan.name} · {formatCurrency(plan.amount)} /{" "}
+              {plan.durationDays} 天 · 赠送 {giftCredits} credits
+            </span>
+          }
+        >
+          <Button
+            className="h-11 rounded-full"
+            disabled={loadingId === plan.id}
+            onClick={() => void onBuy(plan)}
+          >
+            {loadingId === plan.id ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                处理中…
+              </>
+            ) : isCurrentTier ? (
+              "续费 VIP"
+            ) : wechatBrowser ? (
+              "微信内开通 VIP"
+            ) : (
+              "开通 VIP"
+            )}
+          </Button>
+        </MobileActionBar>
+      ) : null}
+
       <Dialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>微信扫码开通 VIP</DialogTitle>
           </DialogHeader>

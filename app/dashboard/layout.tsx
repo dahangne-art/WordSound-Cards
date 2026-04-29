@@ -1,5 +1,6 @@
 import { DashboardNav } from "@/components/dashboard/dashboard-nav"
 import { RequireAuth } from "@/components/dashboard/require-auth"
+import { MobileBottomNav, MobileHeader } from "@/components/mobile/mobile-shell"
 import { SiteHeader } from "@/components/site-header"
 
 export default function DashboardLayout({
@@ -9,11 +10,14 @@ export default function DashboardLayout({
 }) {
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader />
+      <div className="hidden md:block">
+        <SiteHeader />
+      </div>
+      <MobileHeader title="账户中心" subtitle="词卡生成与账户管理" />
       <RequireAuth>
-        <div className="mx-auto max-w-6xl px-4 py-8">
+        <div className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:py-8">
           <div className="flex flex-col gap-8 md:flex-row md:gap-10">
-            <aside className="md:w-48 md:shrink-0">
+            <aside className="hidden md:block md:w-48 md:shrink-0">
               <div className="md:sticky md:top-20">
                 <h2 className="mb-3 hidden px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground md:block">
                   账户中心
@@ -24,6 +28,7 @@ export default function DashboardLayout({
             <div className="min-w-0 flex-1">{children}</div>
           </div>
         </div>
+        <MobileBottomNav />
       </RequireAuth>
     </div>
   )

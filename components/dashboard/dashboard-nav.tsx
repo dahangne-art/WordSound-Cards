@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import {
   Crown,
   Gift,
@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Receipt,
   Settings2,
+  Stamp,
   Ticket,
   Wallet,
 } from "lucide-react"
@@ -24,10 +25,17 @@ const ITEMS = [
   { href: "/dashboard/history", label: "生成历史", icon: History },
   { href: "/dashboard/recharges", label: "充值记录", icon: Receipt },
   { href: "/dashboard/settings", label: "设置", icon: Settings2 },
+  {
+    href: "/dashboard/settings?tab=watermark",
+    label: "机构水印",
+    icon: Stamp,
+  },
 ] as const
 
 export function DashboardNav() {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const settingsTab = searchParams.get("tab")
 
   return (
     <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col md:gap-0.5">
@@ -36,7 +44,11 @@ export function DashboardNav() {
         const active =
           item.href === "/dashboard"
             ? pathname === "/dashboard"
-            : pathname.startsWith(item.href)
+            : item.href === "/dashboard/settings"
+              ? pathname === "/dashboard/settings" && settingsTab !== "watermark"
+              : item.href === "/dashboard/settings?tab=watermark"
+                ? pathname === "/dashboard/settings" && settingsTab === "watermark"
+                : pathname.startsWith(item.href)
         return (
           <Link
             key={item.href}

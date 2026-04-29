@@ -79,6 +79,7 @@ export function BatchWatermarkRow({
   checked,
   disabled,
   scope = "batch",
+  compact = false,
   onCheckedChange,
 }: {
   user: User | null
@@ -86,6 +87,7 @@ export function BatchWatermarkRow({
   checked: boolean
   disabled?: boolean
   scope?: WatermarkScope
+  compact?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   const state = getWatermarkState(user, ready, scope)
@@ -96,7 +98,12 @@ export function BatchWatermarkRow({
   const switchLabel = scope === "batch" ? "添加到本批次" : "添加到本次"
 
   return (
-    <div className="mb-2 flex flex-col gap-3 rounded-xl border border-border bg-background/70 px-3 py-3 text-left sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        "mb-2 flex flex-col gap-3 rounded-xl border border-border bg-background/70 px-3 py-3 text-left sm:flex-row sm:items-center sm:justify-between",
+        compact && "bg-card/80 sm:flex-col sm:items-stretch",
+      )}
+    >
       <div className="flex min-w-0 items-start gap-2">
         <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card">
           <Icon className="h-3.5 w-3.5 text-muted-foreground" />
@@ -111,9 +118,19 @@ export function BatchWatermarkRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+      <div
+        className={cn(
+          "flex shrink-0 flex-wrap items-center gap-2 sm:justify-end",
+          compact && "w-full",
+        )}
+      >
         {state.actionHref && state.actionLabel ? (
-          <Button variant="outline" size="sm" className="h-8 rounded-full px-3" asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn("h-8 rounded-full px-3", compact && "flex-1")}
+            asChild
+          >
             <Link href={state.actionHref}>{state.actionLabel}</Link>
           </Button>
         ) : null}
@@ -121,6 +138,7 @@ export function BatchWatermarkRow({
           className={cn(
             "flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground",
             switchDisabled ? "cursor-not-allowed opacity-70" : "",
+            compact && "min-h-9 flex-1 justify-between",
           )}
         >
           <span>{switchLabel}</span>

@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { AlertCircle, ChevronDown, ChevronUp, GripVertical, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,7 @@ import { STYLE_OPTIONS } from "@/lib/data"
 import { BATCH_MAX_TOPICS, BATCH_MIN_TOPICS } from "@/lib/packages"
 import type { CardStyle, ImageProvider } from "@/types/generator"
 
-export const BATCH_TOPIC_MAX_LENGTH = 120
+export const BATCH_TOPIC_MAX_LENGTH = 2000
 
 export type ParsedBatchTopic = {
   raw: string
@@ -110,6 +111,39 @@ export function BatchTopicEditor({
   const duplicateCount = parsed.filter((item) => item.duplicate).length
   const validation = getBatchTopicValidation(parsed, maxTopics, variantCount)
   const visibleItems = items ?? []
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingValue, setEditingValue] = useState("")
+  const editingInputRef = useRef<HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    if (!editingId) return
+    editingInputRef.current?.focus()
+    editingInputRef.current?.select()
+  }, [editingId])
+
+  function startEditing(item: BatchTopicDraft) {
+    if (disabled) return
+    setEditingId(item.id)
+    setEditingValue(item.topic)
+  }
+
+  function cancelEditing() {
+    setEditingId(null)
+    setEditingValue("")
+  }
+
+  function commitEditing(item: BatchTopicDraft) {
+    const nextTopic = normalizeBatchTopicLine(editingValue)
+    if (!nextTopic || nextTopic === item.topic) {
+      cancelEditing()
+      return
+    }
+
+    const lines = value.split(/\r?\n/g)
+    lines[item.line - 1] = nextTopic
+    onChange(lines.join("\n"))
+    cancelEditing()
+  }
 
   return (
     <div className="space-y-2">
@@ -167,9 +201,36 @@ export function BatchTopicEditor({
                 </span>
               </div>
               <div className="min-w-0">
-                <div className="break-words text-sm font-medium leading-5">
-                  {item.topic}
-                </div>
+                {editingId === item.id ? (
+                  <Textarea
+                    ref={editingInputRef}
+                    value={editingValue}
+                    onChange={(event) => setEditingValue(event.target.value)}
+                    onBlur={() => commitEditing(item)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        event.preventDefault()
+                        cancelEditing()
+                      }
+                      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                        event.preventDefault()
+                        commitEditing(item)
+                      }
+                    }}
+                    rows={2}
+                    className="min-h-0 resize-none rounded-md border-border bg-card px-2 py-1 text-sm font-medium leading-5 shadow-none focus-visible:ring-1"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onDoubleClick={() => startEditing(item)}
+                    className="line-clamp-2 w-full cursor-text break-words text-left text-sm font-medium leading-5 disabled:cursor-default"
+                    title={item.topic}
+                  >
+                    {item.topic}
+                  </button>
+                )}
                 <div className="mt-0.5 flex flex-wrap gap-2 text-xs text-muted-foreground">
                   {item.duplicate ? <span>重复主题</span> : null}
                   {item.tooLong ? (

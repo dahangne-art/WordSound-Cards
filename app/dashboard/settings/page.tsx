@@ -5,15 +5,14 @@ import Image from "next/image"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import {
-  Building2,
   ImagePlus,
   Loader2,
-  Settings2,
-  ShieldCheck,
   Trash2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { MascotEmptyState } from "@/components/mascot-empty-state"
+import { MobileActionBar } from "@/components/mobile/mobile-shell"
 import {
   Card,
   CardContent,
@@ -24,7 +23,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/lib/auth-context"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/format"
@@ -38,9 +36,6 @@ function hasActiveVip(user: { vipTier: string; vipExpireAt?: string | null }) {
 export default function DashboardSettingsPage() {
   const { user, ready, refresh } = useAuth()
   const searchParams = useSearchParams()
-  const [tab, setTab] = useState(
-    searchParams.get("tab") === "watermark" ? "watermark" : "account",
-  )
   const [institutionName, setInstitutionName] = useState("")
   const [enabled, setEnabled] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -62,10 +57,6 @@ export default function DashboardSettingsPage() {
     user?.watermark.enabled,
     user?.watermark.institutionName,
   ])
-
-  useEffect(() => {
-    setTab(searchParams.get("tab") === "watermark" ? "watermark" : "account")
-  }, [searchParams])
 
   async function handleSave() {
     setSaving(true)
@@ -168,29 +159,23 @@ export default function DashboardSettingsPage() {
   }
 
   const isVipActive = hasActiveVip(user)
+  const section =
+    searchParams.get("tab") === "watermark" ? "watermark" : "account"
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-0">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">设置</h1>
+        <h1 className="font-serif text-2xl font-semibold tracking-tight md:text-3xl">
+          {section === "watermark" ? "机构水印" : "设置"}
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          管理账户信息与机构水印配置。
+          {section === "watermark"
+            ? "上传机构 Logo，并设置默认水印偏好。"
+            : "管理当前账号的基础资料与会员状态。"}
         </p>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="gap-4">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="account">
-            <ShieldCheck className="h-4 w-4" />
-            账户信息
-          </TabsTrigger>
-          <TabsTrigger value="watermark">
-            <Settings2 className="h-4 w-4" />
-            机构水印
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="account">
+      {section === "account" ? (
           <Card>
             <CardHeader>
               <CardTitle>账户信息</CardTitle>
@@ -231,9 +216,7 @@ export default function DashboardSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="watermark">
+        ) : (
           <Card>
             <CardHeader>
               <CardTitle>机构水印</CardTitle>
@@ -360,7 +343,7 @@ export default function DashboardSettingsPage() {
                   {error ? <p className="text-sm text-destructive">{error}</p> : null}
                   {success ? <p className="text-sm text-emerald-600">{success}</p> : null}
 
-                  <div className="flex items-center gap-3">
+                  <div className="hidden items-center gap-3 md:flex">
                     <Button
                       type="button"
                       onClick={() => void handleSave()}
@@ -392,12 +375,12 @@ export default function DashboardSettingsPage() {
                         />
                       </div>
                     ) : (
-                      <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 text-center">
-                        <Building2 className="h-8 w-8 text-muted-foreground" />
-                        <div className="text-sm text-muted-foreground">
-                          暂未上传机构 Logo
-                        </div>
-                      </div>
+                      <MascotEmptyState
+                        className="aspect-[4/3] justify-center border-0 bg-transparent px-4 py-5 shadow-none"
+                        imageClassName="h-24 w-24 md:h-24 md:w-24"
+                        title="还没有上传机构 Logo"
+                        description="上传后，小助手会在预览和下载图上帮你自动叠加 Logo"
+                      />
                     )}
                   </div>
 
@@ -419,8 +402,42 @@ export default function DashboardSettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        )}
+
+      {section === "watermark" ? (
+        <MobileActionBar
+          className="bottom-[4.75rem]"
+          meta={
+            error ? (
+              <span className="text-destructive">{error}</span>
+            ) : success ? (
+              <span className="text-emerald-700">{success}</span>
+            ) : !isVipActive ? (
+              <span>开通 VIP 后可启用机构 Logo 水印</span>
+            ) : !user.watermark.logoUrl ? (
+              <span>请先上传机构 Logo，再保存水印偏好</span>
+            ) : (
+              <span>保存机构名称和默认水印偏好</span>
+            )
+          }
+        >
+          <Button
+            type="button"
+            className="h-11 rounded-full"
+            onClick={() => void handleSave()}
+            disabled={saving}
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                保存中
+              </>
+            ) : (
+              "保存设置"
+            )}
+          </Button>
+        </MobileActionBar>
+      ) : null}
     </div>
   )
 }

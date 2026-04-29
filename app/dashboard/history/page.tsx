@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, XCircle } from "lucide-react"
+import { CheckCircle2, Clock3, Download, ImageIcon, ListFilter, Loader2, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -11,6 +11,8 @@ import { GenerationVariantPanel } from "@/components/generation/generation-varia
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
 import { GenerationQualityFeedbackDialog } from "@/components/generation/generation-quality-feedback-dialog"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
+import { MascotEmptyState } from "@/components/mascot-empty-state"
+import { MobileStatusPill } from "@/components/mobile/mobile-shell"
 import { PaginationControls } from "@/components/pagination-controls"
 import {
   Table,
@@ -20,13 +22,26 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ApiError, apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { formatDateTime } from "@/lib/format"
 import { queueFailedBatchItemsOptimistically } from "@/lib/generation-batch-state"
+import {
+  downloadFileFromResponse,
+  toQrDownloadFileName,
+} from "@/lib/download-file"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { getImageProviderLabel } from "@/lib/packages"
+import { cn } from "@/lib/utils"
 import type {
   GenerationBatchExportMode,
   GenerationBatchExportPayload,
@@ -37,6 +52,7 @@ import type { PaginationMeta } from "@/types/pagination"
 import type { GenerationVariantGroup } from "@/types/user"
 
 type HistoryView = "images" | "batches"
+type HistoryStatusFilter = "all" | "success" | "processing" | "failed"
 
 const PAGE_SIZE = 20
 
@@ -75,6 +91,35 @@ function getSuccessfulVariantItems(group: GenerationVariantGroup | null) {
   )
 }
 
+function matchesHistoryStatus(status: string, filter: HistoryStatusFilter) {
+  if (filter === "all") return true
+  if (filter === "success") {
+    return status === "success" || status === "partial_success"
+  }
+  if (filter === "processing") {
+    return status === "queued" || status === "processing"
+  }
+  return status === "failed" || status === "cancelled"
+}
+
+function getHistoryStatusFilterLabel(filter: HistoryStatusFilter) {
+  if (filter === "success") return "已完成"
+  if (filter === "processing") return "进行中"
+  if (filter === "failed") return "失败"
+  return "全部状态"
+}
+
+function getHistoryPreviewGridClassName(
+  previewCount: number,
+  className: string,
+) {
+  return cn(
+    className,
+    "grid auto-rows-fr overflow-hidden border border-border bg-secondary p-1",
+    previewCount > 1 ? "grid-cols-2" : "grid-cols-1",
+  )
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
@@ -91,6 +136,8 @@ function getQualityRegenerationMessage(
 export default function HistoryPage() {
   const { user, refresh, refreshGenerations } = useAuth()
   const [view, setView] = useState<HistoryView>("images")
+  const [statusFilter, setStatusFilter] =
+    useState<HistoryStatusFilter>("all")
   const [imageGroups, setImageGroups] = useState<GenerationVariantGroup[]>([])
   const [imageGroupsPage, setImageGroupsPage] = useState(1)
   const [imageGroupsPagination, setImageGroupsPagination] =
@@ -114,6 +161,7 @@ export default function HistoryPage() {
     useState<string | null>(null)
   const [downloadingBatch, setDownloadingBatch] = useState(false)
   const [downloadingImageGroup, setDownloadingImageGroup] = useState(false)
+  const [downloadingImageQr, setDownloadingImageQr] = useState(false)
   const [retryingBatch, setRetryingBatch] = useState(false)
   const [exportingBatch, setExportingBatch] = useState(false)
   const [exportingBatchNo, setExportingBatchNo] = useState<string | null>(null)
@@ -238,7 +286,7 @@ export default function HistoryPage() {
             watermarkEnabled: item.watermarkEnabled,
           },
         )
-        link.download = item.downloadFileName || `${item.topic}.png`
+        link.download = item.downloadFileName || `${item.title ?? item.topic}.png`
         document.body.appendChild(link)
         link.click()
         link.remove()
@@ -252,6 +300,7 @@ export default function HistoryPage() {
   function openImageGroupDetail(group: GenerationVariantGroup) {
     const firstSuccessful = getSuccessfulVariantItems(group)[0]
     setSelectedImageGroup(group)
+    setImageFeedbackMessage(null)
     setSelectedImageGenerationNo(
       firstSuccessful?.generationNo ?? group.items[0]?.generationNo ?? null,
     )
@@ -266,10 +315,34 @@ export default function HistoryPage() {
       watermarkVersion: user.watermark.version,
       watermarkEnabled: item.watermarkEnabled,
     })
-    link.download = item.downloadFileName || `${item.topic}.png`
+    link.download = item.downloadFileName || `${item.title ?? item.topic}.png`
     document.body.appendChild(link)
     link.click()
     link.remove()
+  }
+
+  async function downloadVariantItemWithQr(item: GenerationVariantPanelItem) {
+    if (!user || item.status !== "success" || !item.imageUrl || downloadingImageQr) return
+
+    const baseFileName = item.downloadFileName || `${item.title ?? item.topic}.png`
+    setDownloadingImageQr(true)
+    setImageFeedbackMessage(null)
+    try {
+      await downloadFileFromResponse(
+        getGenerationAssetUrl(item.generationNo, "download-qr", {
+          watermarkVersion: user.watermark.version,
+          watermarkEnabled: item.watermarkEnabled,
+        }),
+        toQrDownloadFileName(baseFileName),
+      )
+      await refresh()
+    } catch (error) {
+      setImageFeedbackMessage(
+        error instanceof Error ? error.message : "二维码图片下载失败",
+      )
+    } finally {
+      setDownloadingImageQr(false)
+    }
   }
 
   function downloadSelectedImageVariant() {
@@ -281,6 +354,18 @@ export default function HistoryPage() {
 
     if (selected) {
       downloadVariantItem(selected)
+    }
+  }
+
+  async function downloadSelectedImageVariantWithQr() {
+    if (!selectedImageGroup) return
+    const selected =
+      selectedImageGroup.items.find(
+        (item) => item.generationNo === selectedImageGenerationNo,
+      ) ?? getSuccessfulVariantItems(selectedImageGroup)[0]
+
+    if (selected) {
+      await downloadVariantItemWithQr(selected)
     }
   }
 
@@ -494,6 +579,12 @@ export default function HistoryPage() {
   const batchTotalLabel = batchesPagination
     ? `${batchesPagination.total} 个`
     : "切换后加载"
+  const filteredImageGroups = imageGroups.filter((group) =>
+    matchesHistoryStatus(group.status, statusFilter),
+  )
+  const filteredBatches = batches.filter((batch) =>
+    matchesHistoryStatus(batch.status, statusFilter),
+  )
 
   return (
     <div className="space-y-6">
@@ -507,12 +598,56 @@ export default function HistoryPage() {
             {batchTotalLabel}
           </p>
         </div>
-        <Tabs value={view} onValueChange={(value) => setView(value as HistoryView)}>
-          <TabsList>
-            <TabsTrigger value="images">按候选图组</TabsTrigger>
-            <TabsTrigger value="batches">按批次</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs value={view} onValueChange={(value) => setView(value as HistoryView)}>
+            <TabsList>
+              <TabsTrigger value="images">按候选图组</TabsTrigger>
+              <TabsTrigger value="batches">按批次</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-full md:hidden"
+              >
+                <ListFilter className="h-4 w-4" />
+                {getHistoryStatusFilterLabel(statusFilter)}
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              className="rounded-t-[1.35rem] border-[#dfd0b8] bg-[#fffaf1] pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+            >
+              <SheetHeader className="px-5 pb-2 pt-5 text-left">
+                <SheetTitle>筛选历史记录</SheetTitle>
+                <SheetDescription>
+                  按当前页记录状态快速收拢列表。
+                </SheetDescription>
+              </SheetHeader>
+              <div className="grid gap-2 px-5 pb-5">
+                {(["all", "success", "processing", "failed"] as const).map(
+                  (filter) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      className={
+                        statusFilter === filter
+                          ? "rounded-2xl border border-[#1c1917] bg-[#1c1917] px-4 py-3 text-left text-sm font-medium text-white"
+                          : "rounded-2xl border border-[#eadcc7] bg-white/72 px-4 py-3 text-left text-sm font-medium text-[#1c1917]"
+                      }
+                      onClick={() => setStatusFilter(filter)}
+                    >
+                      {getHistoryStatusFilterLabel(filter)}
+                    </button>
+                  ),
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
 
       {view === "images" ? (
@@ -521,15 +656,16 @@ export default function HistoryPage() {
         ) : imageGroupsError ? (
           <div className="text-sm text-destructive">{imageGroupsError}</div>
         ) : imageGroups.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-            <ImageIcon className="h-6 w-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              你还没有生成过任何教学插画
-            </p>
-            <Button size="sm" variant="outline" asChild>
-              <Link href="/">去生成第一张</Link>
-            </Button>
-          </div>
+          <MascotEmptyState
+            className="py-12 md:py-16"
+            title="还没有生成过任何教学插画"
+            description="输入一个主题，小助手会把它整理成可下载的词卡。"
+            action={
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/">去生成第一张</Link>
+              </Button>
+            }
+          />
         ) : (
           <div className="space-y-3">
             {imageFeedbackMessage ? (
@@ -537,7 +673,130 @@ export default function HistoryPage() {
                 {imageFeedbackMessage}
               </div>
             ) : null}
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="space-y-3 md:hidden">
+              {filteredImageGroups.map((group) => {
+                const successfulItems = getSuccessfulVariantItems(group)
+                const previewItems = successfulItems.slice(0, 4)
+                const hasDownload = successfulItems.length > 0
+                const statusTone =
+                  group.status === "success"
+                    ? "success"
+                    : group.status === "failed"
+                      ? "danger"
+                      : group.status === "partial_success"
+                        ? "warning"
+                        : "neutral"
+
+                return (
+                  <article
+                    key={group.variantGroupNo}
+                    className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      className="grid w-full grid-cols-[6.5rem_minmax(0,1fr)] gap-3 p-3 text-left"
+                      onClick={() => openImageGroupDetail(group)}
+                    >
+                      <div
+                        className={getHistoryPreviewGridClassName(
+                          previewItems.length,
+                          "h-24 gap-1 rounded-xl",
+                        )}
+                      >
+                        {previewItems.length > 0 ? (
+                          previewItems.map((item) => (
+                            <div
+                              key={item.generationNo}
+                              className="relative overflow-hidden rounded-[6px] bg-background"
+                            >
+                              <GenerationPreviewImage
+                                assetUrl={
+                                  user
+                                    ? getGenerationAssetUrl(
+                                        item.generationNo,
+                                        "preview",
+                                        {
+                                          watermarkVersion:
+                                            user.watermark.version,
+                                          watermarkEnabled:
+                                            item.watermarkEnabled,
+                                        },
+                                      )
+                                    : null
+                                }
+                                fallbackSrc={item.imageUrl}
+                                alt={item.title ?? item.topic}
+                                className="object-cover"
+                                sizes="52px"
+                              />
+                            </div>
+                          ))
+                        ) : (
+                          <div className="grid h-full place-items-center">
+                            <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <MobileStatusPill tone={statusTone}>
+                            {getGroupStatusLabel(group.status)}
+                          </MobileStatusPill>
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                            -{group.totalCostCredits}
+                          </span>
+                        </div>
+                        <div className="mt-2 line-clamp-2 text-sm font-semibold leading-5">
+                          {group.title ?? group.topic}
+                        </div>
+                        <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-muted-foreground">
+                          <div>
+                            {group.variantCount}x 候选图 · 成功{" "}
+                            {group.successCount} / 失败 {group.failedCount}
+                          </div>
+                          <div>{formatDateTime(group.createdAt)}</div>
+                          {group.refundedCredits > 0 ? (
+                            <div>已退回 {group.refundedCredits} credits</div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </button>
+                    <div className="flex gap-2 border-t border-border px-3 py-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 rounded-full"
+                        onClick={() => openImageGroupDetail(group)}
+                      >
+                        查看
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 rounded-full"
+                        disabled={!hasDownload || downloadingImageGroup}
+                        onClick={() => void downloadImageGroupItems(group)}
+                      >
+                        <Download className="h-4 w-4" />
+                        下载全部
+                      </Button>
+                    </div>
+                  </article>
+                )
+              })}
+              {imageGroupsPagination ? (
+                <PaginationControls
+                  pagination={imageGroupsPagination}
+                  disabled={imageGroupsLoading}
+                  onPageChange={(nextPage) => {
+                    setImageGroupsPage(nextPage)
+                    void loadImageGroups(nextPage)
+                  }}
+                />
+              ) : null}
+            </div>
+
+            <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
               <Table className="min-w-full">
                 <TableHeader>
                   <TableRow>
@@ -556,7 +815,7 @@ export default function HistoryPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {imageGroups.map((group) => {
+                  {filteredImageGroups.map((group) => {
                     const successfulItems = getSuccessfulVariantItems(group)
                     const previewItems = successfulItems.slice(0, 4)
                     const hasDownload = successfulItems.length > 0
@@ -564,7 +823,12 @@ export default function HistoryPage() {
                     return (
                       <TableRow key={group.variantGroupNo}>
                         <TableCell>
-                          <div className="grid h-16 w-24 grid-cols-2 gap-1 overflow-hidden rounded-md border border-border bg-secondary p-1">
+                          <div
+                            className={getHistoryPreviewGridClassName(
+                              previewItems.length,
+                              "h-16 w-24 gap-1 rounded-md",
+                            )}
+                          >
                             {previewItems.length > 0 ? (
                               previewItems.map((item) => (
                                 <div
@@ -585,14 +849,14 @@ export default function HistoryPage() {
                                         : null
                                     }
                                     fallbackSrc={item.imageUrl}
-                                    alt={item.topic}
+                                    alt={item.title ?? item.topic}
                                     className="object-contain"
                                     sizes="48px"
                                   />
                                 </div>
                               ))
                             ) : (
-                              <div className="col-span-2 grid h-full place-items-center">
+                              <div className="grid h-full place-items-center">
                                 <ImageIcon className="h-4 w-4 text-muted-foreground" />
                               </div>
                             )}
@@ -610,7 +874,7 @@ export default function HistoryPage() {
                               <XCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-destructive" />
                             )}
                             <span className="break-words font-medium leading-6">
-                              {group.topic}
+                              {group.title ?? group.topic}
                             </span>
                           </div>
                           <div className="mt-0.5 text-xs text-muted-foreground md:hidden">
@@ -682,157 +946,290 @@ export default function HistoryPage() {
             <div className="text-sm text-destructive">{batchesError}</div>
           ) : null}
           {batches.length === 0 && !batchesLoading ? (
-            <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-              <ImageIcon className="h-6 w-6 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">还没有批量生成记录</p>
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/">去创建批次</Link>
-              </Button>
-            </div>
+            <MascotEmptyState
+              title="还没有批量生成记录"
+              description="批量主题完成后，可以在这里查看进度并导出。"
+              action={
+                <Button size="sm" variant="outline" className="rounded-full" asChild>
+                  <Link href="/">去创建批次</Link>
+                </Button>
+              }
+            />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>批次</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead className="text-right">规模</TableHead>
-                    <TableHead className="text-right">可用 / 成功</TableHead>
-                    <TableHead className="text-right">失败 / 处理中</TableHead>
-                    <TableHead className="text-right">消耗</TableHead>
-                    <TableHead>创建时间</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {batches.map((batch) => {
-                    const topicCount =
-                      batch.topicCount ?? batch.topicGroups?.length ?? batch.totalCount
-                    const variantCount =
-                      batch.variantCount ?? batch.topicGroups?.[0]?.variantCount ?? 1
-                    const totalVariantCount =
-                      batch.totalVariantCount ?? batch.totalCount
-                    const availableTopicCount =
-                      batch.availableTopicCount ??
-                      batch.topicGroups?.filter((group) => group.successCount > 0).length ??
-                      batch.successCount
-                    const activeCount = batch.queuedCount + batch.processingCount
+            <>
+              <div className="space-y-3 md:hidden">
+                {filteredBatches.map((batch) => {
+                  const topicCount =
+                    batch.topicCount ?? batch.topicGroups?.length ?? batch.totalCount
+                  const variantCount =
+                    batch.variantCount ?? batch.topicGroups?.[0]?.variantCount ?? 1
+                  const totalVariantCount =
+                    batch.totalVariantCount ?? batch.totalCount
+                  const availableTopicCount =
+                    batch.availableTopicCount ??
+                    batch.topicGroups?.filter((group) => group.successCount > 0)
+                      .length ??
+                    batch.successCount
+                  const activeCount = batch.queuedCount + batch.processingCount
+                  const statusTone =
+                    batch.status === "success"
+                      ? "success"
+                      : batch.status === "failed" || batch.status === "cancelled"
+                        ? "danger"
+                        : batch.status === "partial_success"
+                          ? "warning"
+                          : "neutral"
 
-                    return (
-                      <TableRow key={batch.id}>
-                        <TableCell>
-                          <div className="font-medium">{batch.title}</div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            {batch.batchNo} · {getImageProviderLabel(batch.provider)} ·
-                            机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"}
+                  return (
+                    <article
+                      key={batch.batchNo}
+                      className="rounded-[1.25rem] border border-border bg-card p-4 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="line-clamp-2 text-sm font-semibold leading-5">
+                            {batch.title}
                           </div>
-                        </TableCell>
-                        <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          <div>{topicCount} 主题</div>
-                          <div className="text-xs text-muted-foreground">
-                            每主题 {variantCount}x · 共 {totalVariantCount} 张
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {batch.batchNo}
                           </div>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          <div>{availableTopicCount}/{topicCount} 主题</div>
-                          <div className="text-xs text-muted-foreground">
-                            成功 {batch.successCount} 张
+                        </div>
+                        <MobileStatusPill tone={statusTone}>
+                          {getBatchStatusLabel(batch.status)}
+                        </MobileStatusPill>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-xl bg-secondary/50 px-3 py-2">
+                          <div className="text-muted-foreground">规模</div>
+                          <div className="mt-1 font-medium">
+                            {topicCount} 主题 · {totalVariantCount} 张
                           </div>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          <div>失败 {batch.failedCount} 张</div>
-                          <div className="text-xs text-muted-foreground">
-                            处理中 {activeCount} 张
+                        </div>
+                        <div className="rounded-xl bg-secondary/50 px-3 py-2">
+                          <div className="text-muted-foreground">可用主题</div>
+                          <div className="mt-1 font-medium">
+                            {availableTopicCount}/{topicCount}
                           </div>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          <div>-{batch.totalCostCredits}</div>
-                          {batch.refundedCredits > 0 ? (
-                            <div className="text-xs text-muted-foreground">
-                              退回 {batch.refundedCredits}
+                        </div>
+                        <div className="rounded-xl bg-secondary/50 px-3 py-2">
+                          <div className="text-muted-foreground">失败/处理中</div>
+                          <div className="mt-1 font-medium">
+                            {batch.failedCount} / {activeCount}
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-secondary/50 px-3 py-2">
+                          <div className="text-muted-foreground">消耗</div>
+                          <div className="mt-1 font-medium">
+                            -{batch.totalCostCredits}
+                            {batch.refundedCredits > 0
+                              ? ` · 退 ${batch.refundedCredits}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 text-xs leading-5 text-muted-foreground">
+                        每主题 {variantCount}x · {getImageProviderLabel(batch.provider)} ·
+                        机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"} ·{" "}
+                        {formatDateTime(batch.createdAt)}
+                      </div>
+
+                      <div className="mt-4 flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 rounded-full"
+                          disabled={
+                            availableTopicCount <= 0 ||
+                            exportingBatchNo === batch.batchNo
+                          }
+                          onClick={() => void exportBatchZip(batch, "selected")}
+                        >
+                          <Download className="h-4 w-4" />
+                          {exportingBatchNo === batch.batchNo ? "打包中" : "ZIP"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 rounded-full"
+                          onClick={() => void openBatchDetail(batch.batchNo)}
+                        >
+                          查看
+                        </Button>
+                      </div>
+                    </article>
+                  )
+                })}
+                {batchesPagination ? (
+                  <PaginationControls
+                    pagination={batchesPagination}
+                    disabled={batchesLoading}
+                    onPageChange={(nextPage) => {
+                      setBatchesPage(nextPage)
+                      void loadBatches(nextPage)
+                    }}
+                  />
+                ) : null}
+              </div>
+
+              <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>批次</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead className="text-right">规模</TableHead>
+                      <TableHead className="text-right">可用 / 成功</TableHead>
+                      <TableHead className="text-right">失败 / 处理中</TableHead>
+                      <TableHead className="text-right">消耗</TableHead>
+                      <TableHead>创建时间</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredBatches.map((batch) => {
+                      const topicCount =
+                        batch.topicCount ?? batch.topicGroups?.length ?? batch.totalCount
+                      const variantCount =
+                        batch.variantCount ?? batch.topicGroups?.[0]?.variantCount ?? 1
+                      const totalVariantCount =
+                        batch.totalVariantCount ?? batch.totalCount
+                      const availableTopicCount =
+                        batch.availableTopicCount ??
+                        batch.topicGroups?.filter((group) => group.successCount > 0).length ??
+                        batch.successCount
+                      const activeCount = batch.queuedCount + batch.processingCount
+
+                      return (
+                        <TableRow key={batch.batchNo}>
+                          <TableCell>
+                            <div className="font-medium">{batch.title}</div>
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              {batch.batchNo} · {getImageProviderLabel(batch.provider)} ·
+                              机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"}
                             </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={
-                                availableTopicCount <= 0 ||
-                                exportingBatchNo === batch.batchNo
-                              }
-                              onClick={() => void exportBatchZip(batch, "selected")}
-                            >
-                              <Download className="h-4 w-4" />
-                              {exportingBatchNo === batch.batchNo
-                                ? "打包中"
-                                : "已选 ZIP"}
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void openBatchDetail(batch.batchNo)}
-                            >
-                              查看
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-              {batchesPagination ? (
-                <PaginationControls
-                  pagination={batchesPagination}
-                  disabled={batchesLoading}
-                  onPageChange={(nextPage) => {
-                    setBatchesPage(nextPage)
-                    void loadBatches(nextPage)
-                  }}
-                />
-              ) : null}
-            </div>
+                          </TableCell>
+                          <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            <div>{topicCount} 主题</div>
+                            <div className="text-xs text-muted-foreground">
+                              每主题 {variantCount}x · 共 {totalVariantCount} 张
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            <div>{availableTopicCount}/{topicCount} 主题</div>
+                            <div className="text-xs text-muted-foreground">
+                              成功 {batch.successCount} 张
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            <div>失败 {batch.failedCount} 张</div>
+                            <div className="text-xs text-muted-foreground">
+                              处理中 {activeCount} 张
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            <div>-{batch.totalCostCredits}</div>
+                            {batch.refundedCredits > 0 ? (
+                              <div className="text-xs text-muted-foreground">
+                                退回 {batch.refundedCredits}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                          <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={
+                                  availableTopicCount <= 0 ||
+                                  exportingBatchNo === batch.batchNo
+                                }
+                                onClick={() => void exportBatchZip(batch, "selected")}
+                              >
+                                <Download className="h-4 w-4" />
+                                {exportingBatchNo === batch.batchNo
+                                  ? "打包中"
+                                  : "已选 ZIP"}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void openBatchDetail(batch.batchNo)}
+                              >
+                                查看
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+                {batchesPagination ? (
+                  <PaginationControls
+                    pagination={batchesPagination}
+                    disabled={batchesLoading}
+                    onPageChange={(nextPage) => {
+                      setBatchesPage(nextPage)
+                      void loadBatches(nextPage)
+                    }}
+                  />
+                ) : null}
+              </div>
+            </>
           )}
         </div>
       )}
 
       <Dialog open={imageGroupDetailOpen} onOpenChange={setImageGroupDetailOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto p-3 sm:max-w-5xl sm:p-6">
           <DialogHeader>
             <DialogTitle>候选图详情</DialogTitle>
           </DialogHeader>
           {selectedImageGroup ? (
-            <GenerationVariantPanel
-              items={selectedImageGroup.items}
-              selectedGenerationNo={selectedImageGenerationNo}
-              watermarkVersion={user?.watermark.version}
-              styleLabel={`${getImageProviderLabel(selectedImageGroup.provider)} · ${
-                selectedImageGroup.style
-              }`}
-              totalCostCredits={selectedImageGroup.totalCostCredits}
-              downloadingAll={downloadingImageGroup}
-              onSelect={setSelectedImageGenerationNo}
-              onUnavailableSelect={(item) => {
-                setImageFeedbackMessage(
-                  item.status === "failed"
-                    ? item.errorMessage || "这张候选图生成失败，已退回 credits"
-                    : "这张候选图还在生成中",
-                )
-              }}
-              onDownloadCurrent={downloadSelectedImageVariant}
-              onDownloadAll={() => void downloadImageGroupItems()}
-              onQualityFeedback={setQualityFeedbackGenerationNo}
-            />
+            <>
+              {imageFeedbackMessage ? (
+                <div className="rounded-[8px] border border-border bg-background px-4 py-3 text-sm text-muted-foreground">
+                  {imageFeedbackMessage}
+                </div>
+              ) : null}
+              <GenerationVariantPanel
+                items={selectedImageGroup.items}
+                selectedGenerationNo={selectedImageGenerationNo}
+                watermarkVersion={user?.watermark.version}
+                styleLabel={`${getImageProviderLabel(selectedImageGroup.provider)} · ${
+                  selectedImageGroup.style
+                }`}
+                totalCostCredits={selectedImageGroup.totalCostCredits}
+                downloadingAll={downloadingImageGroup}
+                downloadingCurrentWithQr={downloadingImageQr}
+                qrDownloadUsage={user?.featureUsage?.qrDownload}
+                inviteCode={user?.inviteCode}
+                onSelect={setSelectedImageGenerationNo}
+                onUnavailableSelect={(item) => {
+                  setImageFeedbackMessage(
+                    item.status === "failed"
+                      ? item.errorMessage || "这张候选图生成失败，已退回 credits"
+                      : "这张候选图还在生成中",
+                  )
+                }}
+                onDownloadCurrent={downloadSelectedImageVariant}
+                onDownloadCurrentWithQr={() =>
+                  void downloadSelectedImageVariantWithQr()
+                }
+                onDownloadAll={() => void downloadImageGroupItems()}
+                onQualityFeedback={setQualityFeedbackGenerationNo}
+              />
+            </>
           ) : null}
         </DialogContent>
       </Dialog>
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto p-3 sm:max-w-5xl sm:p-6">
           <DialogHeader>
             <DialogTitle>批次详情</DialogTitle>
           </DialogHeader>
@@ -840,10 +1237,13 @@ export default function HistoryPage() {
             <BatchResultPanel
               batch={selectedBatch}
               watermarkVersion={user?.watermark.version}
+              qrDownloadUsage={user?.featureUsage?.qrDownload}
+              inviteCode={user?.inviteCode}
               downloading={downloadingBatch}
               retrying={retryingBatch}
               exporting={exportingBatch}
               onDownloadAll={downloadSelectedBatchItems}
+              onQrDownloaded={refresh}
               onRetryFailed={retrySelectedBatchFailedItems}
               onExportZip={exportSelectedBatchZip}
               onExportAllSuccessZip={() => exportSelectedBatchZip("all_success")}

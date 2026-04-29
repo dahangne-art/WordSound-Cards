@@ -10,6 +10,9 @@ import {
   ChevronRight,
   Gift,
   Loader2,
+  MousePointerClick,
+  SlidersHorizontal,
+  Volume2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -41,6 +44,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -53,7 +69,14 @@ import { GenerationVariantPanel } from "@/components/generation/generation-varia
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
 import { VariantCountSelect } from "@/components/generation/variant-count-select"
 import { ApiError, apiFetch } from "@/lib/api-client"
-import { getGenerationAssetUrl } from "@/lib/generation-assets"
+import {
+  downloadFileFromResponse,
+  toQrDownloadFileName,
+} from "@/lib/download-file"
+import {
+  getAudioCardPageUrl,
+  getGenerationAssetUrl,
+} from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
@@ -79,6 +102,7 @@ import {
   type CardStyle,
   type GenerationBatchCreateItem,
   type GenerationStatus,
+  type GenerationInteractiveMapPayload,
   type ImageAspectRatio,
   type ImageProvider,
 } from "@/types/generator"
@@ -108,19 +132,62 @@ type BatchGenerationRequest = {
 }
 
 const GENERATION_POLL_INTERVAL_MS = 5000
+const GENERATION_DETAIL_REFRESH_ATTEMPTS = 5
 const MODEL_BUSY_FAILURE_MESSAGE =
   "因模型官方使用人数太多失败，非网站因素导致，请稍后再试，十分抱歉"
 
 const DEMO_IMAGES = [
   {
-    src: "/samples/aquarium.png",
-    caption: "水族馆 · Aquarium",
+    generationNo: "GEN202604262159586840",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604262159586840.png",
+    caption: "音乐会 · Concert",
+    prompt:
+      "听音乐会的场景，包括 concert, melody, rhythm, orchestra, audience, instrument, symphony, performance, tune, classic",
+    hint: "concert / melody / orchestra",
   },
   {
-    src: "/samples/train.png",
-    caption: "高铁列车 · High-speed Train",
+    generationNo: "GEN202604262300141555",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604262300141555.png",
+    caption: "原始森林 · Rainforest",
+    prompt: "原始森林场景词卡，包含 forest, monkey, fern, toucan, butterfly, tree, river 等单词",
+    hint: "forest / monkey / toucan",
+  },
+  {
+    generationNo: "GEN202604262300328617",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604262300328617.png",
+    caption: "赛里木湖 · Sayram Lake",
+    prompt: "赛里木湖自然场景词卡，包含 lake, mountain, snow, cloud, grass, swan, boat 等单词",
+    hint: "lake / mountain / swan",
+  },
+  {
+    generationNo: "GEN202604291659491455",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604291659491455.png",
+    caption: "衣帽间 · Dressing Room",
+    prompt: "衣帽间场景词卡，包含 drawer, hanger, coat, dress, shoes, mirror, scarf 等单词",
+    hint: "drawer / hanger / mirror",
+  },
+  {
+    generationNo: "GEN202604271307405503",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604271307405503.png",
+    caption: "剧场对话 · Theatre",
+    prompt: "剧场对话场景词卡，包含 private, conversation, theatre, seat, play, loudly, angry, attention 等单词",
+    hint: "theatre / seat / attention",
+  },
+  {
+    generationNo: "GEN202604292047131931",
+    src: "https://file.yboshi.com/uploads/generated/2026/04/GEN202604292047131931.png",
+    caption: "梅菜扣肉店 · Restaurant",
+    prompt: "中式餐馆场景词卡，包含 sign, steamer, plate, pork belly, chopsticks, bowl 等单词",
+    hint: "steamer / plate / chopsticks",
   },
 ]
+const AUDIO_CARD_ANNOUNCEMENT_STORAGE_KEY =
+  "word-card-audio-card-announcement-dismissed"
+const IP_ASSETS = {
+  homeHero: "/ip-concepts/ip-home-hero-assistant.jpg",
+  generating: "/ip-concepts/ip-generating-loading.jpg",
+  audioAnnouncement: "/ip-concepts/ip-audio-card-announcement.png",
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -170,15 +237,18 @@ function mapGenerationResult(input: {
   variantIndex?: number | null
   variantCount?: number | null
   variantTotalCostCredits?: number | null
+  title?: string
   topic: string
   style?: string
   provider?: ImageProvider
   imageUrl: string | null
   cost: number
   status: string
+  interactiveMap?: GenerationInteractiveMapPayload | null
   errorMessage?: string | null
   downloadFileName?: string | null
   watermarkEnabled?: boolean
+  updatedAt?: string
 }): GenerationResultItem | null {
   if (!input.generationNo) return null
 
@@ -188,15 +258,18 @@ function mapGenerationResult(input: {
     variantGroupNo: input.variantGroupNo ?? null,
     variantIndex: input.variantIndex ?? null,
     variantCount: input.variantCount ?? null,
+    title: input.title ?? input.topic,
     topic: input.topic,
     style: input.style,
     provider: input.provider,
     imageUrl: input.imageUrl,
     cost: input.cost,
     status: normalizeGenerationStatus(input.status),
+    interactiveMap: input.interactiveMap ?? null,
     errorMessage: input.errorMessage ?? null,
     downloadFileName: input.downloadFileName ?? null,
     watermarkEnabled: Boolean(input.watermarkEnabled),
+    updatedAt: input.updatedAt,
   }
 }
 
@@ -258,6 +331,7 @@ export function Workbench() {
   const [lastGenerationRequest, setLastGenerationRequest] =
     useState<GenerationRequest | null>(null)
   const [downloadingVariants, setDownloadingVariants] = useState(false)
+  const [downloadingQr, setDownloadingQr] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [modelBusyFailureOpen, setModelBusyFailureOpen] = useState(false)
   const [generationFeedbackMessage, setGenerationFeedbackMessage] =
@@ -273,6 +347,9 @@ export function Workbench() {
     useState<GenerationRequest | null>(null)
   const [pendingBatchRequest, setPendingBatchRequest] =
     useState<BatchGenerationRequest | null>(null)
+  const [audioCardAnnouncementOpen, setAudioCardAnnouncementOpen] =
+    useState(false)
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
   const generationRunIdRef = useRef(0)
   const modelBusyFailureKeyRef = useRef<string | null>(null)
   const resultSelectionTouchedRef = useRef(false)
@@ -370,6 +447,18 @@ export function Workbench() {
   useEffect(() => {
     workbenchModeRef.current = mode
   }, [mode])
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(AUDIO_CARD_ANNOUNCEMENT_STORAGE_KEY)) {
+        return
+      }
+    } catch {
+      // If localStorage is unavailable, still show the product update once.
+    }
+
+    setAudioCardAnnouncementOpen(true)
+  }, [])
 
   useEffect(() => {
     currentBatchNoRef.current = batch?.batchNo ?? null
@@ -806,6 +895,7 @@ export function Workbench() {
         generationNo: `pending-${runId}-${index + 1}`,
         variantIndex: index + 1,
         variantCount: currentVariantCount,
+        title: topic,
         topic,
         style: currentStyle,
         provider: currentProvider,
@@ -834,15 +924,18 @@ export function Workbench() {
           variantGroupNo?: string | null
           variantIndex?: number | null
           variantCount?: number | null
+          title?: string
           topic: string
           style: string
           provider?: ImageProvider
           imageUrl: string | null
           cost: number
           status: string
+          interactiveMap?: GenerationInteractiveMapPayload | null
           errorMessage?: string | null
           downloadFileName?: string | null
           watermarkEnabled?: boolean
+          updatedAt?: string
         }
         generations?: Array<{
           id?: string
@@ -850,15 +943,18 @@ export function Workbench() {
           variantGroupNo?: string | null
           variantIndex?: number | null
           variantCount?: number | null
+          title?: string
           topic: string
           style: string
           provider?: ImageProvider
           imageUrl: string | null
           cost: number
           status: string
+          interactiveMap?: GenerationInteractiveMapPayload | null
           errorMessage?: string | null
           downloadFileName?: string | null
           watermarkEnabled?: boolean
+          updatedAt?: string
         }>
       }>("/api/generations", {
         method: "POST",
@@ -896,6 +992,7 @@ export function Workbench() {
       if (allCreatedFinished && allCreatedSuccessful) {
         setStage("done")
         await Promise.allSettled([refresh(), refreshGenerations()])
+        void refreshSuccessfulGenerationDetails(createdResults, runId)
         return
       }
 
@@ -921,6 +1018,7 @@ export function Workbench() {
 
       setStage("done")
       await Promise.allSettled([refresh(), refreshGenerations()])
+      void refreshSuccessfulGenerationDetails(finalResults, runId)
     } catch (err) {
       console.error("[workbench] generation error:", err)
       const sessionExpired = err instanceof ApiError && err.status === 401
@@ -962,16 +1060,78 @@ export function Workbench() {
           ? {
               ...existing,
               ...item,
+              interactiveMap: item.interactiveMap ?? existing.interactiveMap ?? null,
             }
           : existing,
       ),
     )
   }
 
+  async function refreshSuccessfulGenerationDetails(
+    items: GenerationResultItem[],
+    runId: number,
+  ) {
+    const successItems = items.filter(isSuccessfulGeneration)
+    if (!successItems.length) return
+
+    for (let attempt = 0; attempt < GENERATION_DETAIL_REFRESH_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) {
+        await sleep(GENERATION_POLL_INTERVAL_MS)
+      }
+      if (generationRunIdRef.current !== runId) return
+
+      const settled = await Promise.allSettled(
+        successItems.map(async (item) => {
+          const data = await apiFetch<{
+            generation: {
+              id?: string
+              generationNo?: string
+              variantGroupNo?: string | null
+              variantIndex?: number | null
+              variantCount?: number | null
+              title?: string
+              topic: string
+              style?: string
+              provider?: ImageProvider
+              imageUrl: string | null
+              cost: number
+              status: string
+              interactiveMap?: GenerationInteractiveMapPayload | null
+              errorMessage?: string | null
+              downloadFileName?: string | null
+              watermarkEnabled?: boolean
+              updatedAt?: string
+            }
+          }>(`/api/generations/${item.generationNo}?_=${Date.now()}`, {
+            cache: "no-store",
+          })
+          return mapGenerationResult(data.generation)
+        }),
+      )
+
+      const mapped = settled
+        .map((result) => (result.status === "fulfilled" ? result.value : null))
+        .filter((item): item is GenerationResultItem => Boolean(item))
+
+      for (const item of mapped) {
+        updateGenerationResultItem(item, runId)
+      }
+
+      if (
+        mapped.length === successItems.length &&
+        mapped.every((item) => item.interactiveMap?.words.length)
+      ) {
+        return
+      }
+    }
+  }
+
   async function waitForGeneration(
     item: GenerationResultItem,
     runId: number,
   ): Promise<GenerationResultItem> {
+    let consecutivePollErrors = 0
+
     for (;;) {
       if (generationRunIdRef.current !== runId) {
         return item
@@ -985,24 +1145,62 @@ export function Workbench() {
         return item
       }
 
-      const data = await apiFetch<{
+      let data: {
         generation: {
           id?: string
           generationNo?: string
           variantGroupNo?: string | null
           variantIndex?: number | null
           variantCount?: number | null
+          title?: string
           topic: string
           style?: string
           provider?: ImageProvider
           imageUrl: string | null
           cost: number
           status: string
+          interactiveMap?: GenerationInteractiveMapPayload | null
           errorMessage?: string | null
           downloadFileName?: string | null
           watermarkEnabled?: boolean
+          updatedAt?: string
         }
-      }>(`/api/generations/${item.generationNo}`)
+      }
+
+      try {
+        data = await apiFetch<{
+          generation: {
+            id?: string
+            generationNo?: string
+            variantGroupNo?: string | null
+            variantIndex?: number | null
+            variantCount?: number | null
+            title?: string
+            topic: string
+            style?: string
+            provider?: ImageProvider
+            imageUrl: string | null
+            cost: number
+            status: string
+            interactiveMap?: GenerationInteractiveMapPayload | null
+            errorMessage?: string | null
+            downloadFileName?: string | null
+            watermarkEnabled?: boolean
+            updatedAt?: string
+          }
+        }>(`/api/generations/${item.generationNo}`)
+        consecutivePollErrors = 0
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          throw error
+        }
+
+        consecutivePollErrors += 1
+        if (consecutivePollErrors >= 12) {
+          throw error
+        }
+        continue
+      }
 
       const result = mapGenerationResult(data.generation)
       if (result) {
@@ -1189,6 +1387,7 @@ export function Workbench() {
     resultSelectionTouchedRef.current = false
     const regenerationItem: GenerationResultItem = {
       generationNo: generation.generationNo,
+      title: generation.title ?? generation.topic,
       topic: generation.topic,
       style: generation.style,
       provider: generation.provider,
@@ -1287,10 +1486,38 @@ export function Workbench() {
       watermarkEnabled: selectedResult.watermarkEnabled,
     })
     link.download =
-      selectedResult.downloadFileName || `${selectedResult.topic ?? "vocab-card"}.png`
+      selectedResult.downloadFileName ||
+      `${selectedResult.title ?? selectedResult.topic ?? "vocab-card"}.png`
     document.body.appendChild(link)
     link.click()
     link.remove()
+  }
+
+  async function handleDownloadWithQr() {
+    if (!selectedResult || !user || !isSuccessfulGeneration(selectedResult)) return
+    const baseFileName =
+      selectedResult.downloadFileName ||
+      `${selectedResult.title ?? selectedResult.topic ?? "vocab-card"}.png`
+    setDownloadingQr(true)
+    setError(null)
+    try {
+      await downloadFileFromResponse(
+        getGenerationAssetUrl(selectedResult.generationNo, "download-qr", {
+          watermarkVersion: user.watermark.version,
+          watermarkEnabled: selectedResult.watermarkEnabled,
+        }),
+        toQrDownloadFileName(baseFileName),
+      )
+      await refreshAccount()
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setError("登录状态已失效，请重新登录")
+      } else {
+        setError(err instanceof Error ? err.message : "二维码图片下载失败")
+      }
+    } finally {
+      setDownloadingQr(false)
+    }
   }
 
   async function handleDownloadAllVariants() {
@@ -1307,7 +1534,7 @@ export function Workbench() {
           watermarkVersion: user.watermark.version,
           watermarkEnabled: item.watermarkEnabled,
         })
-        link.download = item.downloadFileName || `${item.topic}.png`
+        link.download = item.downloadFileName || `${item.title ?? item.topic}.png`
         document.body.appendChild(link)
         link.click()
         link.remove()
@@ -1331,6 +1558,20 @@ export function Workbench() {
     )
   }
 
+  function dismissAudioCardAnnouncement() {
+    try {
+      window.localStorage.setItem(AUDIO_CARD_ANNOUNCEMENT_STORAGE_KEY, "1")
+    } catch {
+      // Ignore storage failures; closing the dialog should still work.
+    }
+    setAudioCardAnnouncementOpen(false)
+  }
+
+  function handleTryAudioCardNow() {
+    dismissAudioCardAnnouncement()
+    router.push(getAudioCardPageUrl(DEMO_IMAGES[0]!.generationNo, user?.inviteCode))
+  }
+
   function handleRegenerateCurrentGroup() {
     if (lastGenerationRequest) {
       requestGeneration(
@@ -1347,8 +1588,14 @@ export function Workbench() {
     requestGeneration()
   }
 
+  const selectedDemoImage = DEMO_IMAGES[demoIndex] ?? DEMO_IMAGES[0]!
+  const selectedDemoAudioCardUrl = getAudioCardPageUrl(
+    selectedDemoImage.generationNo,
+    user?.inviteCode,
+  )
+
   return (
-    <section className="relative z-20 mx-auto max-w-4xl px-6 pb-20 pt-12">
+    <section className="relative z-20 mx-auto max-w-6xl px-4 pb-24 pt-7 sm:px-6 md:pb-20 md:pt-12">
       <AlertDialog
         open={generationNoticeOpen}
         onOpenChange={(open) => {
@@ -1430,15 +1677,94 @@ export function Workbench() {
         onContactSubmitted={() => void handleQualityContactSubmitted()}
       />
 
-      <div className="flex flex-col items-center text-center">
-        <h1 className="font-serif text-5xl font-semibold tracking-tight text-balance lg:text-6xl">
-          一句话生成单词卡片
-        </h1>
-        <p className="mt-4 max-w-lg text-pretty text-muted-foreground">
-          输入一个主题或一组单词，自动生成教学插画。
-        </p>
+      <Dialog
+        open={audioCardAnnouncementOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            setAudioCardAnnouncementOpen(true)
+            return
+          }
+          dismissAudioCardAnnouncement()
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-[92vh] gap-0 overflow-hidden rounded-[1.75rem] border-[#cdeaf6] bg-white p-0 shadow-[0_34px_100px_-54px_rgba(14,116,144,0.9)] sm:max-w-[27rem]"
+        >
+          <div className="relative aspect-[16/11] bg-[#edf9ff]">
+            <Image
+              src={IP_ASSETS.audioAnnouncement}
+              alt=""
+              fill
+              sizes="432px"
+              className="object-cover"
+              priority
+            />
+          </div>
+          <DialogHeader className="px-5 pt-5 text-left">
+            <DialogTitle className="font-serif text-2xl leading-tight text-[#0f172a]">
+              现在已经支持网页播放音频了
+            </DialogTitle>
+            <DialogDescription className="mt-2 text-sm leading-6 text-[#667782]">
+              生成后的词卡可以打开成独立网页，点击单词就能播放发音，适合直接发给学生预习或课堂互动。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-row justify-end gap-2 px-5 pb-5 pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full px-4 text-[#667782]"
+              onClick={dismissAudioCardAnnouncement}
+            >
+              不用了
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full bg-[#0ea5e9] px-5 font-semibold text-white shadow-[0_16px_32px_-22px_rgba(14,165,233,0.95)] hover:bg-[#0284c7]"
+              onClick={handleTryAudioCardNow}
+            >
+              Try now
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-        <form onSubmit={handleSubmit} className="mt-8 w-full max-w-2xl">
+      <div className="relative">
+        <div
+          className="pointer-events-none absolute inset-x-[-16%] top-[-7rem] -z-10 h-[34rem] overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute inset-x-0 top-0 h-[24rem] bg-[radial-gradient(ellipse_at_top,#e8f7ff_0%,rgba(232,247,255,0.7)_34%,rgba(250,248,244,0)_72%)]" />
+          <div className="absolute left-1/2 top-10 h-72 w-[44rem] -translate-x-1/2 rounded-[50%] border border-[#b7e3f6]/55" />
+          <div className="absolute left-1/2 top-20 h-80 w-[58rem] -translate-x-1/2 rounded-[50%] border border-[#dbeef6]/70" />
+        </div>
+
+        <div className="flex flex-col items-center text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#cdeaf6] bg-white/78 px-3 py-1.5 text-xs font-medium text-[#1681ad] shadow-[0_16px_44px_-34px_rgba(14,116,144,0.9)] backdrop-blur">
+            <span className="relative h-7 w-7 overflow-hidden rounded-full border border-[#bfe5f8] bg-white">
+              <Image
+                src={IP_ASSETS.homeHero}
+                alt=""
+                fill
+                sizes="28px"
+                className="scale-125 object-cover"
+              />
+            </span>
+            从主题到可播放词卡
+          </div>
+
+          <h1 className="mt-5 max-w-[22rem] font-serif text-4xl font-semibold leading-[1.08] text-balance sm:max-w-4xl sm:text-5xl lg:text-[4rem]">
+            让
+            <span className="relative mx-2 inline-block px-1 text-[#0ea5e9]">
+              <span className="relative z-10 italic">Agent</span>
+              <span className="absolute inset-x-0 bottom-1 h-2 rotate-[-2deg] rounded-full bg-[#8bd8ff]/45" />
+            </span>
+            <span className="inline-block whitespace-nowrap">接手这张词卡</span>
+          </h1>
+          <p className="mt-4 max-w-xs text-sm leading-6 text-pretty text-[#6d7680] sm:max-w-2xl sm:text-base">
+            说出主题，它会继续帮你选词、组织画面、生成插画，最后变成能播放的教学卡片。
+          </p>
+
           <Tabs
             value={mode}
             onValueChange={(value) => {
@@ -1446,69 +1772,275 @@ export function Workbench() {
               workbenchModeRef.current = nextMode
               setMode(nextMode)
             }}
-            className="mb-3 items-center"
+            className="mt-6 flex w-full flex-col items-center"
           >
-            <TabsList className="rounded-full">
-              <TabsTrigger value="single" className="rounded-full px-4">
+            <TabsList className="grid h-auto w-full max-w-xs grid-cols-2 rounded-2xl border border-[#cfeaf7] bg-white/76 p-1 shadow-[0_20px_58px_-42px_rgba(14,116,144,0.9)] backdrop-blur sm:w-fit">
+              <TabsTrigger
+                value="single"
+                className="rounded-xl px-5 py-2 text-sm font-semibold text-[#60717b] data-[state=active]:bg-[#0ea5e9] data-[state=active]:text-white data-[state=active]:shadow-[0_12px_26px_-18px_rgba(14,165,233,0.95)]"
+              >
                 单张生成
               </TabsTrigger>
-              <TabsTrigger value="batch" className="rounded-full px-4">
+              <TabsTrigger
+                value="batch"
+                className="rounded-xl px-5 py-2 text-sm font-semibold text-[#60717b] data-[state=active]:bg-[#0ea5e9] data-[state=active]:text-white data-[state=active]:shadow-[0_12px_26px_-18px_rgba(14,165,233,0.95)]"
+              >
                 批量生成
               </TabsTrigger>
             </TabsList>
           </Tabs>
 
-          <div className="rounded-2xl border border-border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
-            {mode === "single" ? (
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="例如：机场候机厅的常见设施"
-                rows={2}
-                disabled={busy}
-                className="resize-none border-0 bg-transparent px-3 py-2 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault()
-                    requestGeneration()
+          <div className="mt-5 flex w-full max-w-sm items-center gap-3 rounded-[1.35rem] border border-[#cdeaf6] bg-white/78 px-3 py-2.5 text-left shadow-[0_18px_46px_-38px_rgba(14,116,144,0.85)] backdrop-blur md:hidden">
+            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#bfe5f8] bg-white">
+              <Image
+                src={IP_ASSETS.homeHero}
+                alt=""
+                fill
+                sizes="56px"
+                className="scale-110 object-cover"
+              />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-[#0f172a]">
+                词卡小助手
+              </span>
+              <span className="mt-0.5 block text-xs leading-5 text-[#6d7680]">
+                主题进来，词卡出去
+              </span>
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            className="relative mt-6 w-full max-w-5xl sm:mt-8"
+          >
+            <div
+              className="pointer-events-none absolute -right-3 -top-14 z-10 hidden lg:block xl:-right-8"
+              aria-hidden="true"
+            >
+              <div className="relative">
+                <div className="absolute inset-x-5 bottom-2 h-8 rounded-full bg-[#0f172a]/10 blur-xl" />
+                <div className="relative overflow-hidden rounded-[1.7rem] border border-[#cdeaf6] bg-white p-2 shadow-[0_24px_68px_-44px_rgba(14,116,144,0.85)]">
+                  <Image
+                    src={IP_ASSETS.homeHero}
+                    alt=""
+                    width={180}
+                    height={180}
+                    priority
+                    className="h-28 w-28 rounded-[1.25rem] object-cover xl:h-32 xl:w-32"
+                  />
+                </div>
+                <div className="absolute -left-28 top-4 rounded-2xl border border-[#cdeaf6] bg-white/88 px-3 py-2 text-left shadow-[0_16px_38px_-30px_rgba(14,116,144,0.75)] backdrop-blur">
+                  <div className="text-[11px] font-semibold text-[#0ea5e9]">
+                    词卡小助手
+                  </div>
+                  <div className="mt-0.5 whitespace-nowrap text-[10px] leading-4 text-[#6d7680]">
+                    主题进来，词卡出去
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden rounded-[1.65rem] border border-[#c9e7f4] bg-white/88 p-3 text-left shadow-[0_34px_110px_-58px_rgba(14,116,144,0.88)] backdrop-blur focus-within:ring-2 focus-within:ring-[#7dd3fc] md:rounded-[2.2rem] md:p-5">
+              <div
+                className="pointer-events-none absolute inset-x-10 bottom-0 h-20 bg-[#dff5ff]/70 blur-3xl"
+                aria-hidden="true"
+              />
+              <div className="relative">
+                {mode === "single" ? (
+                  <Textarea
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="输入一个主题，例如：机场候机厅的常见设施"
+                    rows={2}
+                    disabled={busy}
+                    className="min-h-36 resize-none border-0 bg-transparent px-3 py-4 text-base shadow-none placeholder:text-[#9aa8b3] focus-visible:ring-0 focus-visible:ring-offset-0 sm:min-h-40 md:min-h-44"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault()
+                        requestGeneration()
+                      }
+                    }}
+                  />
+                ) : (
+                  <BatchTopicEditor
+                    value={batchInput}
+                    onChange={setBatchInput}
+                    disabled={batchBusy}
+                    maxTopics={batchMaxTopics}
+                    variantCount={batchVariantCount}
+                    items={batchTopicDrafts}
+                    onItemStyleChange={updateBatchItemStyle}
+                    onMoveItem={moveBatchItem}
+                    onDragItem={reorderBatchItems}
+                    onRemoveItem={removeBatchItem}
+                  />
+                )}
+
+            <div className="px-1 py-2 md:px-2">
+              <Collapsible
+                open={mobileSettingsOpen}
+                onOpenChange={setMobileSettingsOpen}
+                className="mb-3 md:hidden"
+              >
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-2xl border border-[#d8ebf4] bg-white/78 px-3 py-3 text-left text-sm"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0ea5e9] text-white">
+                        <SlidersHorizontal className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-medium">生成设置</span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                          {STYLE_OPTIONS.find((item) => item.id === style)?.label ??
+                            style}{" "}
+                          · {selectedAspectRatioOption.label} ·{" "}
+                          {mode === "batch" ? batchVariantCount : variantCount}x
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                      {mobileSettingsOpen ? "收起" : "调整"}
+                    </span>
+                  </button>
+                </CollapsibleTrigger>
+
+                <CollapsibleContent>
+                  <div className="mt-2 rounded-2xl border border-[#d8ebf4] bg-white/78 p-3">
+                    <BatchWatermarkRow
+                      user={user}
+                      ready={ready}
+                      scope={mode}
+                      checked={
+                        mode === "batch"
+                          ? batchWatermarkEnabled
+                          : singleWatermarkEnabled
+                      }
+                      disabled={mode === "batch" ? batchBusy : busy}
+                      compact
+                      onCheckedChange={
+                        mode === "batch"
+                          ? setBatchWatermarkEnabled
+                          : setSingleWatermarkEnabled
+                      }
+                    />
+
+                    <div className="grid gap-2">
+                      <Select
+                        value={style}
+                        onValueChange={(value) => setStyle(value as CardStyle)}
+                        disabled={busy || batchBusy}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          className="h-11 w-full rounded-xl border-border bg-card px-3 text-sm shadow-none"
+                          aria-label="选择风格"
+                        >
+                          <SelectValue placeholder="选择风格" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl border-border p-1 shadow-lg">
+                          {STYLE_OPTIONS.map((item) => (
+                            <SelectItem
+                              key={item.id}
+                              value={item.id}
+                              className="rounded-xl px-3 py-2"
+                            >
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      <Select
+                        value={aspectRatio}
+                        onValueChange={(value) =>
+                          setAspectRatio(value as ImageAspectRatio)
+                        }
+                        disabled={busy || batchBusy}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          className="h-11 w-full rounded-xl border-border bg-card px-3 text-sm shadow-none"
+                          aria-label="选择图片比例"
+                        >
+                          <span
+                            data-slot="select-value"
+                            className="flex min-w-0 items-center gap-2"
+                          >
+                            <AspectRatioPreview
+                              option={selectedAspectRatioOption}
+                            />
+                            <span>{selectedAspectRatioOption.label}</span>
+                          </span>
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl border-border p-1 shadow-lg">
+                          {IMAGE_ASPECT_RATIO_OPTIONS.map((option) => (
+                            <SelectItem
+                              key={option.id}
+                              value={option.id}
+                              textValue={option.label}
+                              className="rounded-xl px-3 py-2"
+                            >
+                              <span className="flex items-center gap-2">
+                                <AspectRatioPreview option={option} />
+                                <span>{option.label}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {option.hint}
+                                </span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {mode === "single" ? (
+                        <VariantCountSelect
+                          value={variantCount}
+                          provider={provider}
+                          disabled={busy || batchBusy}
+                          triggerClassName="h-11 w-full rounded-xl bg-card text-sm"
+                          onChange={setVariantCount}
+                        />
+                      ) : (
+                        <VariantCountSelect
+                          value={batchVariantCount}
+                          provider={provider}
+                          disabled={busy || batchBusy}
+                          triggerPrefix="每主题"
+                          tooltipMode="batch"
+                          triggerClassName="h-11 w-full rounded-xl bg-card text-sm"
+                          onChange={setBatchVariantCount}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+
+              <div className="hidden md:block">
+                <BatchWatermarkRow
+                  user={user}
+                  ready={ready}
+                  scope={mode}
+                  checked={
+                    mode === "batch"
+                      ? batchWatermarkEnabled
+                      : singleWatermarkEnabled
                   }
-                }}
-              />
-            ) : (
-              <BatchTopicEditor
-                value={batchInput}
-                onChange={setBatchInput}
-                disabled={batchBusy}
-                maxTopics={batchMaxTopics}
-                variantCount={batchVariantCount}
-                items={batchTopicDrafts}
-                onItemStyleChange={updateBatchItemStyle}
-                onMoveItem={moveBatchItem}
-                onDragItem={reorderBatchItems}
-                onRemoveItem={removeBatchItem}
-              />
-            )}
+                  disabled={mode === "batch" ? batchBusy : busy}
+                  onCheckedChange={
+                    mode === "batch"
+                      ? setBatchWatermarkEnabled
+                      : setSingleWatermarkEnabled
+                  }
+                />
+              </div>
 
-            <div className="px-2 py-2">
-              <BatchWatermarkRow
-                user={user}
-                ready={ready}
-                scope={mode}
-                checked={
-                  mode === "batch"
-                    ? batchWatermarkEnabled
-                    : singleWatermarkEnabled
-                }
-                disabled={mode === "batch" ? batchBusy : busy}
-                onCheckedChange={
-                  mode === "batch"
-                    ? setBatchWatermarkEnabled
-                    : setSingleWatermarkEnabled
-                }
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div className="hidden flex-wrap items-center gap-2 md:flex">
                   <Select
                     value={style}
                     onValueChange={(value) => setStyle(value as CardStyle)}
@@ -1516,7 +2048,7 @@ export function Workbench() {
                   >
                     <SelectTrigger
                       size="sm"
-                      className="h-9 rounded-full border-border bg-secondary/40 px-3 text-xs shadow-none sm:text-sm"
+                      className="h-9 rounded-full border-[#d8ebf4] bg-white/70 px-3 text-xs shadow-none sm:text-sm"
                       aria-label="选择风格"
                     >
                       <SelectValue placeholder="选择风格" />
@@ -1543,7 +2075,7 @@ export function Workbench() {
                   >
                     <SelectTrigger
                       size="sm"
-                      className="h-9 min-w-[7.75rem] rounded-full border-border bg-secondary/40 px-3 text-xs shadow-none sm:text-sm"
+                      className="h-9 min-w-[7.75rem] rounded-full border-[#d8ebf4] bg-white/70 px-3 text-xs shadow-none sm:text-sm"
                       aria-label="选择图片比例"
                     >
                       <span
@@ -1593,7 +2125,7 @@ export function Workbench() {
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex w-full shrink-0 items-center gap-2 md:w-auto">
                   <Button
                     type="submit"
                     disabled={
@@ -1602,7 +2134,7 @@ export function Workbench() {
                         : busy || !input.trim()
                     }
                     size="sm"
-                    className="h-9 rounded-full px-4"
+                    className="h-11 w-full rounded-full bg-[#a7dcff] px-5 text-sm font-semibold text-[#0f172a] shadow-[0_18px_42px_-28px_rgba(14,165,233,0.9)] hover:bg-[#86cdf7] md:h-11 md:w-auto md:px-5"
                   >
                     {mode === "batch" ? (
                       creatingBatch ? (
@@ -1631,16 +2163,40 @@ export function Workbench() {
                 </div>
               </div>
             </div>
+            </div>
           </div>
         </form>
 
-        <p className="mt-4 text-xs text-muted-foreground/70">
+        {busy ? (
+          <div className="mt-4 flex w-full max-w-2xl items-center gap-3 rounded-[1.25rem] border border-[#f0cf91] bg-[#fff7e8]/90 px-3 py-2.5 text-left shadow-[0_18px_45px_-38px_rgba(184,95,23,0.75)]">
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#f3d7aa] bg-white">
+              <Image
+                src={IP_ASSETS.generating}
+                alt=""
+                fill
+                sizes="56px"
+                className="object-cover"
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-[#3b2617]">
+                词卡小助手正在整理画面
+              </div>
+              <div className="mt-0.5 text-xs leading-5 text-[#7c5f3c]">
+                通常需要 40-120 秒，页面会自动更新结果。
+              </div>
+            </div>
+            <Loader2 className="hidden h-4 w-4 shrink-0 animate-spin text-[#b85f17] sm:block" />
+          </div>
+        ) : null}
+
+        <p className="mt-3 text-xs leading-5 text-muted-foreground/70 sm:mt-4">
           {mode === "batch"
             ? "一行一个主题，适合一次准备一组教学插画。"
             : "试试输入：机场候机厅 / 厨房用具 / 水族馆 / 高铁列车"}
         </p>
 
-        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm leading-6 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2">
             <Gift className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -1706,16 +2262,20 @@ export function Workbench() {
           <p className="mt-4 text-sm text-destructive">{error || batchError}</p>
         ) : null}
       </div>
+      </div>
 
-      <div className="mt-14">
+      <div className="mt-10 sm:mt-14">
         {mode === "batch" && batch ? (
           <BatchResultPanel
             batch={batch}
             watermarkVersion={user?.watermark.version}
+            qrDownloadUsage={user?.featureUsage?.qrDownload}
+            inviteCode={user?.inviteCode}
             downloading={downloadingBatch}
             retrying={retryingBatch}
             exporting={exportingBatch}
             onDownloadAll={downloadAllCompleted}
+            onQrDownloaded={refreshAccount}
             onRetryFailed={retryFailedItems}
             onExportZip={exportZip}
             onExportAllSuccessZip={exportAllSuccessZip}
@@ -1729,9 +2289,16 @@ export function Workbench() {
         ) : (
           <>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-medium text-muted-foreground">
-                {hasVariantActivity ? "你的候选图" : "示例效果"}
-              </h2>
+              <div className="min-w-0">
+                <h2 className="text-sm font-medium text-muted-foreground">
+                  {hasVariantActivity ? "你的候选图" : "可互动示例"}
+                </h2>
+                {!hasVariantActivity ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    点击尝试：点单词播放音频功能
+                  </p>
+                ) : null}
+              </div>
               {!hasVariantActivity && !busy ? (
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
@@ -1739,6 +2306,8 @@ export function Workbench() {
                       <button
                         key={index}
                         type="button"
+                        aria-label={`查看第 ${index + 1} 个示例`}
+                        aria-current={demoIndex === index ? "true" : undefined}
                         className={cn(
                           "h-1.5 w-1.5 rounded-full",
                           demoIndex === index ? "bg-foreground" : "bg-border",
@@ -1752,6 +2321,7 @@ export function Workbench() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 rounded-full"
+                      aria-label="查看上一个示例"
                       onClick={() =>
                         setDemoIndex(
                           (index) =>
@@ -1766,6 +2336,7 @@ export function Workbench() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 rounded-full"
+                      aria-label="查看下一个示例"
                       onClick={() =>
                         setDemoIndex(
                           (index) => (index + 1) % DEMO_IMAGES.length,
@@ -1792,9 +2363,15 @@ export function Workbench() {
                   lastGenerationRequest?.variantCount ?? variantCount,
                 )}
                 downloadingAll={downloadingVariants}
+                downloadingCurrentWithQr={downloadingQr}
+                qrDownloadUsage={user?.featureUsage?.qrDownload}
+                inviteCode={user?.inviteCode}
                 onSelect={handleVariantSelect}
                 onUnavailableSelect={handleUnavailableVariantSelect}
                 onDownloadCurrent={hasResult ? handleDownload : undefined}
+                onDownloadCurrentWithQr={
+                  hasResult ? handleDownloadWithQr : undefined
+                }
                 onDownloadAll={() => void handleDownloadAllVariants()}
                 onRegenerate={handleRegenerateCurrentGroup}
                 onQualityFeedback={(generationNo) => {
@@ -1804,32 +2381,70 @@ export function Workbench() {
                 }}
               />
             ) : (
-              <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
-                <div className="relative aspect-[16/9] bg-secondary">
+              <div className="overflow-hidden rounded-[1.35rem] border border-border bg-card shadow-[0_20px_58px_-42px_rgba(44,33,25,0.85)] md:rounded-3xl md:shadow-sm">
+                <Link
+                  href={selectedDemoAudioCardUrl}
+                  className="group/demo relative block aspect-[16/9] overflow-hidden bg-secondary outline-none focus-visible:ring-2 focus-visible:ring-[#0ea5e9] focus-visible:ring-offset-2"
+                  aria-label={`打开 ${selectedDemoImage.caption} 的音频卡体验`}
+                >
                   <Image
-                    src={DEMO_IMAGES[demoIndex]!.src}
-                    alt={DEMO_IMAGES[demoIndex]!.caption}
+                    src={selectedDemoImage.src}
+                    alt={selectedDemoImage.caption}
                     fill
-                    className="object-cover"
+                    className="object-cover transition duration-500 group-hover/demo:scale-[1.025]"
                     priority
                   />
-                </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#20140d]/65 via-[#20140d]/10 to-transparent opacity-80 transition group-hover/demo:opacity-95" />
+                  <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#7a3f14] shadow-[0_12px_30px_-20px_rgba(32,20,13,0.65)] backdrop-blur">
+                    <Volume2 className="h-3.5 w-3.5" />
+                    可播放音频卡
+                  </div>
+                  <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/94 px-3 py-2 text-sm font-semibold text-[#2b2119] shadow-[0_14px_34px_-22px_rgba(32,20,13,0.75)] backdrop-blur sm:max-w-[78%]">
+                      <MousePointerClick className="h-4 w-4 shrink-0 text-[#f97316]" />
+                      <span className="truncate">
+                        点击尝试：点单词播放音频功能
+                      </span>
+                    </div>
+                    <span className="hidden items-center gap-1.5 rounded-full bg-[#111827]/88 px-3 py-2 text-xs font-medium text-white shadow-[0_14px_34px_-22px_rgba(17,24,39,0.9)] sm:inline-flex">
+                      跳转体验
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-4 top-14 max-w-[17rem] rounded-lg bg-[#111827]/92 px-3 py-2 text-xs leading-5 text-white opacity-0 shadow-xl transition duration-200 group-hover/demo:translate-y-0 group-hover/demo:opacity-100 group-focus-visible/demo:opacity-100 sm:translate-y-1"
+                  >
+                    跳到互动音频页后，点击图片里的英文单词即可听发音。
+                  </div>
+                </Link>
 
-                <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
+                <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">
-                      {DEMO_IMAGES[demoIndex]!.caption}
+                      {selectedDemoImage.caption}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      输入主题后即可生成你自己的教学单词卡片
+                      {selectedDemoImage.hint} · 悬停图片查看提示，点击进入音频体验
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="w-full rounded-full bg-[#f97316] text-white hover:bg-[#ea580c] sm:w-auto"
+                      asChild
+                    >
+                      <Link href={selectedDemoAudioCardUrl}>
+                        体验音频卡
+                      </Link>
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setInput(DEMO_IMAGES[demoIndex]!.caption)}
+                      className="w-full rounded-full sm:w-auto"
+                      onClick={() => setInput(selectedDemoImage.prompt)}
                     >
                       使用示例主题
                     </Button>

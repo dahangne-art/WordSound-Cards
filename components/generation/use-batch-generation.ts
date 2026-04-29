@@ -80,7 +80,6 @@ function isSameBatchPayload(
     const nextItem = next.items[index]
     return (
       Boolean(nextItem) &&
-      item.id === nextItem.id &&
       item.generationNo === nextItem.generationNo &&
       item.status === nextItem.status &&
       item.imageUrl === nextItem.imageUrl &&
@@ -398,7 +397,7 @@ export function useBatchGeneration({
             watermarkEnabled: item.watermarkEnabled,
           },
         )
-        link.download = item.downloadFileName || `${item.topic}.png`
+        link.download = item.downloadFileName || `${item.title ?? item.topic}.png`
         document.body.appendChild(link)
         link.click()
         link.remove()

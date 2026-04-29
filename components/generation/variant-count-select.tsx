@@ -27,6 +27,7 @@ export function VariantCountSelect({
   provider,
   disabled,
   triggerPrefix,
+  triggerClassName,
   tooltipMode = "single",
   onChange,
 }: {
@@ -34,6 +35,7 @@ export function VariantCountSelect({
   provider: ImageProvider
   disabled?: boolean
   triggerPrefix?: string
+  triggerClassName?: string
   tooltipMode?: "single" | "batch"
   onChange: (value: GenerationVariantCount) => void
 }) {
@@ -51,7 +53,10 @@ export function VariantCountSelect({
         <TooltipTrigger asChild>
           <SelectTrigger
             size="sm"
-            className="h-9 min-w-[6.75rem] rounded-full border-border bg-secondary/40 px-3 text-xs shadow-none sm:text-sm"
+            className={cn(
+              "h-9 min-w-[6.75rem] rounded-full border-border bg-secondary/40 px-3 text-xs shadow-none sm:text-sm",
+              triggerClassName,
+            )}
             aria-label="选择出图数量"
           >
             <span data-slot="select-value" className="flex items-center gap-2">

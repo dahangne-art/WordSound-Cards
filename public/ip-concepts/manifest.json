@@ -1,0 +1,142 @@
+{
+  "generatedAt": "2026-04-29T13:18:10.303Z",
+  "referencePath": "public\\ip-concepts\\ip-home-hero-assistant.jpg",
+  "assets": [
+    {
+      "id": "ip-home-hero-assistant",
+      "placement": "首页首屏 / 生成区右侧",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-home-hero-assistant.jpg",
+      "publicPath": "/ip-concepts/ip-home-hero-assistant.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429113159264659986siy8L8pV",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 31496,
+          "requestId": "20260429113159264659986siy8L8pV"
+        }
+      ]
+    },
+    {
+      "id": "ip-generating-loading",
+      "placement": "生成中状态 / 进度面板",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-generating-loading.jpg",
+      "publicPath": "/ip-concepts/ip-generating-loading.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429113230449441948ms5KFR78",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 21145,
+          "requestId": "20260429113230449441948ms5KFR78"
+        }
+      ]
+    },
+    {
+      "id": "ip-empty-state-card",
+      "placement": "空状态：历史为空 / Logo 为空 / 控制台为空",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-empty-state-card.jpg",
+      "publicPath": "/ip-concepts/ip-empty-state-card.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "202604291132516062043904aQ9AFHb",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 16418,
+          "requestId": "202604291132516062043904aQ9AFHb"
+        }
+      ]
+    },
+    {
+      "id": "ip-login-welcome-peek",
+      "placement": "登录 / 注册页",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-login-welcome-peek.jpg",
+      "publicPath": "/ip-concepts/ip-login-welcome-peek.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429113307960629826ENH8i2Nv",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 24695,
+          "requestId": "20260429113307960629826ENH8i2Nv"
+        }
+      ]
+    },
+    {
+      "id": "ip-vip-membership",
+      "placement": "会员中心 / VIP 卡片",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-vip-membership.jpg",
+      "publicPath": "/ip-concepts/ip-vip-membership.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429113332658283084gqovQkZy",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 29808,
+          "requestId": "20260429113332658283084gqovQkZy"
+        }
+      ]
+    },
+    {
+      "id": "ip-recharge-credits",
+      "placement": "充值页 / 充值预估卡片",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-recharge-credits.jpg",
+      "publicPath": "/ip-concepts/ip-recharge-credits.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429113402575347126TAfdP9uy",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 24780,
+          "requestId": "20260429113402575347126TAfdP9uy"
+        }
+      ]
+    },
+    {
+      "id": "ip-invitation-gift",
+      "placement": "邀请页 / 邀请说明卡片",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-invitation-gift.jpg",
+      "publicPath": "/ip-concepts/ip-invitation-gift.jpg",
+      "mediaType": "image/jpeg",
+      "source": "ithnik_gemini_native_reference",
+      "requestId": "20260429120758728083413s2J3P5AF",
+      "attempts": [
+        {
+          "name": "ithnik_gemini_native_reference",
+          "ok": true,
+          "durationMs": 25787,
+          "requestId": "20260429120758728083413s2J3P5AF"
+        }
+      ]
+    },
+    {
+      "id": "ip-audio-card-announcement",
+      "placement": "首页弹框 / 网站播放音频功能提醒",
+      "filePath": "E:\\project\\dancikapian\\public\\ip-concepts\\ip-audio-card-announcement.png",
+      "publicPath": "/ip-concepts/ip-audio-card-announcement.png",
+      "mediaType": "image/png",
+      "source": "gpt-image-2",
+      "requestId": "B202604291327343291899728268d9d6udpSNVIyMaster",
+      "attempts": [
+        {
+          "name": "ithnik_openai_chat_reference",
+          "ok": true,
+          "durationMs": 96100,
+          "requestId": "B202604291327343291899728268d9d6udpSNVIyMaster"
+        }
+      ]
+    }
+  ]
+}
