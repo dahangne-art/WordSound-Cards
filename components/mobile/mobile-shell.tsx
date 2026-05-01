@@ -152,7 +152,8 @@ export function MobileHeader({
           {showBrand ? (
             <Link href={homeHref} className="min-w-0 rounded-[1.35rem]">
               <BrandLockup
-                markClassName="h-9 w-9"
+                variant="mascot"
+                markClassName="h-8 w-8 rounded-[0.7rem]"
                 titleClassName="text-base"
                 captionClassName="hidden"
                 className="gap-2"

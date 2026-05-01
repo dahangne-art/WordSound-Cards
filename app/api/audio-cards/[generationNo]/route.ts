@@ -11,6 +11,7 @@ import type { PublicAudioCardPayload } from "@/types/generator"
 function shouldCacheAudioCardResponse(audioCard: PublicAudioCardPayload) {
   return (
     audioCard.status === "success" &&
+    audioCard.interactiveMapStatus !== "processing" &&
     Boolean(audioCard.interactiveMap?.words?.length)
   )
 }

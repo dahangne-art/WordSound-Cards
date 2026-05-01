@@ -13,6 +13,7 @@ import {
 
 import { BrandLockup } from "@/components/brand"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,8 +27,10 @@ import { useOptionalAuth } from "@/lib/auth-context"
 
 export function SiteHeader({
   loginHref = "/login",
+  brandVariant = "classic",
 }: {
   loginHref?: string
+  brandVariant?: "classic" | "mascot"
 } = {}) {
   const auth = useOptionalAuth()
   const user = auth?.user ?? null
@@ -41,12 +44,22 @@ export function SiteHeader({
       <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link
           href="/"
-          className="rounded-3xl border border-border/80 bg-card/90 px-3 py-2 text-foreground shadow-[0_14px_30px_-24px_rgba(44,33,25,0.8)] transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#f59e0b]/45"
+          className={cn(
+            "transition duration-200 hover:-translate-y-0.5",
+            brandVariant === "mascot"
+              ? "inline-flex h-10 items-center rounded-full border border-[#cdeaf6] bg-white/86 px-2.5 text-foreground shadow-[0_10px_24px_-22px_rgba(14,116,144,0.82)] backdrop-blur hover:border-[#8bd8ff] hover:bg-white"
+              : "rounded-3xl border border-border/80 bg-card/90 px-3 py-2 text-foreground shadow-[0_14px_30px_-24px_rgba(44,33,25,0.8)] hover:border-[#f59e0b]/45",
+          )}
         >
           <BrandLockup
-            caption="Word Card Studio"
-            markClassName="h-10 w-10"
-            titleClassName="text-lg sm:text-[1.15rem]"
+            variant={brandVariant}
+            caption={brandVariant === "mascot" ? undefined : "Word Card Studio"}
+            markClassName={brandVariant === "mascot" ? "h-8 w-8" : "h-10 w-10"}
+            titleClassName={
+              brandVariant === "mascot"
+                ? "text-[1.08rem]"
+                : "text-lg sm:text-[1.15rem]"
+            }
             captionClassName="hidden sm:block"
           />
         </Link>

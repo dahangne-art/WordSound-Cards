@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, Clock3, Download, ExternalLink, ImageIcon, Loader2, QrCode, XCircle } from "lucide-react"
+import { CheckCircle2, Clock3, ExternalLink, ImageIcon, Loader2, RefreshCw, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { GenerationDownloadMenu } from "@/components/generation/generation-download-menu"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
 import { InteractiveGenerationImage } from "@/components/generation/interactive-generation-image"
 import {
@@ -29,6 +30,10 @@ function isSuccessful(item: GenerationVariantItemPayload) {
 
 function hasReadyAudioCard(item: GenerationVariantItemPayload) {
   return Boolean(item.interactiveMap?.words?.length)
+}
+
+function hasOpenQualityFeedback(item: GenerationVariantItemPayload) {
+  return item.qualityStatus === "reported" || item.qualityStatus === "followup_pending"
 }
 
 function getGroupStatusLabel(status: string) {
@@ -143,6 +148,17 @@ export function BatchTopicVariantCard({
     }
   }
 
+  function handleDownloadImage() {
+    if (!selectedItem || !selectedDownloadUrl) return
+
+    const link = document.createElement("a")
+    link.href = selectedDownloadUrl
+    link.download = selectedItem.downloadFileName || `${title}.png`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
+
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="space-y-3 p-4">
@@ -188,6 +204,19 @@ export function BatchTopicVariantCard({
               <div className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-1 text-xs font-medium shadow-sm">
                 第 {selectedIndex || 1}/{group.variantCount} 张 · {selectedItem.cost} credits
               </div>
+              {onQualityFeedback && !hasOpenQualityFeedback(selectedItem) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  className="absolute right-2 top-2 rounded-full bg-background/90 shadow-sm backdrop-blur"
+                  title="图片有误"
+                  aria-label="图片有误"
+                  onClick={() => onQualityFeedback(selectedItem.generationNo)}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              ) : null}
             </>
           ) : (
             <div className="grid h-full place-items-center px-4 text-center text-xs text-muted-foreground">
@@ -289,41 +318,20 @@ export function BatchTopicVariantCard({
                 音频网站生成中
               </Button>
             ) : null}
-            {selectedDownloadUrl ? (
-              <Button variant="outline" size="sm" asChild>
-                <a
-                  href={selectedDownloadUrl}
-                  download={selectedItem?.downloadFileName || `${title}.png`}
-                >
-                  <Download className="h-4 w-4" />
-                  下载已选图
-                </a>
-              </Button>
-            ) : null}
-            {selectedDownloadQrUrl ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={downloadingQr}
-                onClick={() => void handleDownloadQr()}
-              >
-                {downloadingQr ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <QrCode className="h-4 w-4" />
-                )}
-                {downloadingQr ? "下载中" : "二维码图"}
-              </Button>
-            ) : null}
-            {selectedItem && onQualityFeedback ? (
-              <Button
-                variant="outline"
-                size="sm"
+            {selectedDownloadUrl || selectedDownloadQrUrl ? (
+              <GenerationDownloadMenu
+                mode="single"
                 disabled={retrying}
-                onClick={() => onQualityFeedback(selectedItem.generationNo)}
-              >
-                图片有误
-              </Button>
+                onDownloadImage={
+                  selectedDownloadUrl ? handleDownloadImage : undefined
+                }
+                onDownloadAudioImage={
+                  selectedDownloadQrUrl
+                    ? () => void handleDownloadQr()
+                    : undefined
+                }
+                audioImageLoading={downloadingQr}
+              />
             ) : null}
           </div>
         </div>

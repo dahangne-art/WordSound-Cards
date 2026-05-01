@@ -1,8 +1,9 @@
 "use client"
 
-import { Download, ExternalLink, Loader2, QrCode, RefreshCw } from "lucide-react"
+import { ExternalLink, Loader2, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { GenerationDownloadMenu } from "@/components/generation/generation-download-menu"
 import { InteractiveGenerationImage } from "@/components/generation/interactive-generation-image"
 import { GenerationVariantThumb } from "@/components/generation/generation-variant-thumb"
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
@@ -22,9 +23,15 @@ function hasReadyAudioCard(item: GenerationVariantPanelItem) {
   return Boolean(item.interactiveMap?.words?.length)
 }
 
+function hasOpenQualityFeedback(item: GenerationVariantPanelItem) {
+  return item.qualityStatus === "reported" || item.qualityStatus === "followup_pending"
+}
+
 function isTerminalVariant(item: GenerationVariantPanelItem) {
   return item.status === "success" || item.status === "failed"
 }
+
+type HotspotVariant = "subtle" | "invisible"
 
 function getPanelSummary(input: {
   total: number
@@ -59,11 +66,13 @@ export function GenerationVariantPanel({
   downloadingCurrentWithQr,
   qrDownloadUsage,
   inviteCode,
+  hotspotVariant = "subtle",
   onSelect,
   onUnavailableSelect,
   onDownloadCurrent,
   onDownloadCurrentWithQr,
   onDownloadAll,
+  onDownloadAllWithQr,
   onRegenerate,
   onQualityFeedback,
 }: {
@@ -76,11 +85,13 @@ export function GenerationVariantPanel({
   downloadingCurrentWithQr?: boolean
   qrDownloadUsage?: QrDownloadUsage | null
   inviteCode?: string | null
+  hotspotVariant?: HotspotVariant
   onSelect: (generationNo: string) => void
   onUnavailableSelect?: (item: GenerationVariantPanelItem) => void
   onDownloadCurrent?: () => void
   onDownloadCurrentWithQr?: () => void
   onDownloadAll?: () => void
+  onDownloadAllWithQr?: () => void
   onRegenerate?: () => void
   onQualityFeedback?: (generationNo: string) => void
 }) {
@@ -141,11 +152,25 @@ export function GenerationVariantPanel({
               interactiveMap={selectedItem.interactiveMap}
               className="object-contain"
               enablePreview
+              hotspotVariant={hotspotVariant}
               sizes="(min-width: 768px) 56rem, 100vw"
             />
             <div className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-medium shadow-sm">
               第 {selectedIndex || 1}/{total} 张 · {selectedItem.cost} credits
             </div>
+            {onQualityFeedback && !hasOpenQualityFeedback(selectedItem) ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                className="absolute right-3 top-3 rounded-full bg-background/90 shadow-sm backdrop-blur"
+                title="图片有误"
+                aria-label="图片有误"
+                onClick={() => onQualityFeedback(selectedItem.generationNo)}
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            ) : null}
           </>
         ) : (
           <div className="absolute inset-0 grid place-items-center px-6 text-center">
@@ -209,59 +234,22 @@ export function GenerationVariantPanel({
               音频网站生成中
             </Button>
           ) : null}
-          {selectedItem && onDownloadCurrent ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full sm:rounded-md"
-              onClick={onDownloadCurrent}
-            >
-              <Download className="h-4 w-4" />
-              下载当前图
-            </Button>
-          ) : null}
-          {selectedItem && onDownloadCurrentWithQr ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full sm:rounded-md"
-              onClick={onDownloadCurrentWithQr}
-              disabled={Boolean(downloadingCurrentWithQr)}
-            >
-              {downloadingCurrentWithQr ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <QrCode className="h-4 w-4" />
-              )}
-              {downloadingCurrentWithQr ? "下载中" : "下载带二维码"}
-            </Button>
+          {selectedItem && (onDownloadCurrent || onDownloadCurrentWithQr) ? (
+            <GenerationDownloadMenu
+              mode="single"
+              onDownloadImage={onDownloadCurrent}
+              onDownloadAudioImage={onDownloadCurrentWithQr}
+              audioImageLoading={downloadingCurrentWithQr}
+            />
           ) : null}
           {onDownloadAll ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full sm:rounded-md"
-              onClick={onDownloadAll}
-              disabled={successfulItems.length <= 0 || Boolean(downloadingAll)}
-            >
-              {downloadingAll ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              下载全部成功图
-            </Button>
-          ) : null}
-          {selectedItem && onQualityFeedback ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full sm:rounded-md"
-              onClick={() => onQualityFeedback(selectedItem.generationNo)}
-            >
-              <RefreshCw className="h-4 w-4" />
-              图片有误
-            </Button>
+            <GenerationDownloadMenu
+              mode="all"
+              disabled={successfulItems.length <= 0}
+              loading={downloadingAll}
+              onDownloadImage={onDownloadAll}
+              onDownloadAudioImage={onDownloadAllWithQr}
+            />
           ) : null}
           {onRegenerate ? (
             <Button

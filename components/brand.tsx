@@ -1,15 +1,19 @@
+import Image from "next/image"
+
 import { cn } from "@/lib/utils"
 
-export const BRAND_NAME = "词卡工坊"
+export const BRAND_NAME = "教育工坊"
 export const BRAND_TITLE = `${BRAND_NAME} · 教学素材工作台`
 export const BRAND_DESCRIPTION =
   "面向老师和家长的中文教育 Web 应用：先整理教学场景与词汇，生成可审阅的英文教学 Prompt，再生成适合课堂与家庭使用的英语单词卡片。"
+export const BRAND_MASCOT_IMAGE = "/ip-concepts/ip-home-hero-assistant.jpg"
 
 type BrandMarkProps = {
   className?: string
 }
 
 type BrandLockupProps = {
+  variant?: "classic" | "mascot"
   caption?: string
   className?: string
   markClassName?: string
@@ -78,12 +82,47 @@ export function BrandMark({ className }: BrandMarkProps) {
 }
 
 export function BrandLockup({
+  variant = "classic",
   caption,
   className,
   markClassName,
   titleClassName,
   captionClassName,
 }: BrandLockupProps) {
+  if (variant === "mascot") {
+    return (
+      <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
+        <span className="relative block shrink-0">
+          <span
+            className={cn(
+              "relative block h-8 w-8 overflow-hidden rounded-[0.7rem] border border-[#a8dff4] bg-white shadow-[0_8px_18px_-16px_rgba(14,116,144,0.85)]",
+              markClassName,
+            )}
+          >
+            <Image
+              src={BRAND_MASCOT_IMAGE}
+              alt=""
+              fill
+              sizes="32px"
+              className="scale-110 object-cover"
+            />
+          </span>
+        </span>
+
+        <span className="flex min-w-0 items-center">
+          <span
+            className={cn(
+              "block truncate font-serif text-[1.08rem] font-semibold leading-none tracking-normal text-[#102a36]",
+              titleClassName,
+            )}
+          >
+            {BRAND_NAME}
+          </span>
+        </span>
+      </div>
+    )
+  }
+
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <span className="relative">

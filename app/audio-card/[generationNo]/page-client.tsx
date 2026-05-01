@@ -48,12 +48,13 @@ const AUDIO_CARD_WAITING_MASCOT_IMAGE = "/ip-concepts/ip-generating-loading.jpg"
 const AUDIO_CARD_COACH_MASCOT_IMAGE = "/ip-concepts/ip-home-hero-assistant.jpg"
 const AUDIO_CARD_COACH_STORAGE_KEY =
   "dancikapian:audio-card-coach-v2-dismissed"
+const LOGIN_PROMPT_MIN_DELAY_MS = 5 * 60 * 1000
+const LOGIN_PROMPT_MAX_DELAY_MS = 10 * 60 * 1000
 
 type AudioCardCoachStep = "tap" | "list"
 
 type PronunciationAudioLoadResult =
   | { status: "ready"; objectUrl: string }
-  | { status: "unauthorized" }
   | { status: "failed" }
 
 function isPendingAudioCardStatus(
@@ -66,11 +67,13 @@ function shouldPollForInteractiveMap(
   audioCard: PublicAudioCardPayload | null,
   wordCount: number,
 ) {
-  if (audioCard?.status !== "success" || wordCount > 0) return false
+  if (audioCard?.status !== "success") return false
 
   const status = audioCard.interactiveMapStatus ?? "none"
+  if (status === "processing") return true
+  if (wordCount > 0) return false
+
   return (
-    status === "processing" ||
     status === "failed" ||
     status === "skipped" ||
     status === "none"
@@ -86,6 +89,11 @@ function formatCheckedAt(date: Date | null) {
     second: "2-digit",
     hour12: false,
   })
+}
+
+function randomLoginPromptDelayMs() {
+  const spread = LOGIN_PROMPT_MAX_DELAY_MS - LOGIN_PROMPT_MIN_DELAY_MS
+  return LOGIN_PROMPT_MIN_DELAY_MS + Math.floor(Math.random() * spread)
 }
 
 function AudioCardStatusShell({ children }: { children: ReactNode }) {
@@ -381,7 +389,7 @@ function AudioCardPendingScreen({
                 className="rounded-[8px] border-[#d8c7a8] bg-white/70 hover:bg-white"
                 onClick={onOpenLogin}
               >
-                登录后稍后试听
+                登录后继续使用
               </Button>
             ) : null}
           </div>
@@ -708,14 +716,13 @@ export function AudioCardPageClient({
   const [coachReady, setCoachReady] = useState(false)
   const [coachDismissed, setCoachDismissed] = useState(false)
   const [coachStep, setCoachStep] = useState<AudioCardCoachStep>("tap")
-  const [pendingWord, setPendingWord] =
-    useState<InteractiveDisplayWordPayload | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const audioObjectUrlsRef = useRef<Map<string, string>>(new Map())
   const audioLoadPromisesRef = useRef<
     Map<string, Promise<PronunciationAudioLoadResult>>
   >(new Map())
   const activeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const loginPromptTimerRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
   const imageViewportRef = useRef<HTMLDivElement | null>(null)
 
@@ -792,6 +799,9 @@ export function AudioCardPageClient({
       mountedRef.current = false
       if (activeTimerRef.current) {
         clearTimeout(activeTimerRef.current)
+      }
+      if (loginPromptTimerRef.current) {
+        window.clearTimeout(loginPromptTimerRef.current)
       }
       audioRef.current?.pause()
       audioLoadPromisesRef.current.clear()
@@ -889,6 +899,22 @@ export function AudioCardPageClient({
     return () => window.clearInterval(interval)
   }, [loadAudioCard, shouldPollInteractiveMap])
 
+  useEffect(() => {
+    if (!ready || user || audioCard?.status !== "success") return
+
+    const timeout = window.setTimeout(() => {
+      setLoginDialogOpen(true)
+    }, randomLoginPromptDelayMs())
+    loginPromptTimerRef.current = timeout
+
+    return () => {
+      window.clearTimeout(timeout)
+      if (loginPromptTimerRef.current === timeout) {
+        loginPromptTimerRef.current = null
+      }
+    }
+  }, [audioCard?.status, ready, user])
+
   const dismissCoachBubble = useCallback(() => {
     setCoachDismissed(true)
     try {
@@ -938,7 +964,6 @@ export function AudioCardPageClient({
             cache: "force-cache",
             credentials: "same-origin",
           })
-          if (response.status === 401) return { status: "unauthorized" }
           if (!response.ok) return { status: "failed" }
 
           const blob = await response.blob()
@@ -980,7 +1005,7 @@ export function AudioCardPageClient({
   }, [words])
 
   useEffect(() => {
-    if (!ready || !user || !hasPlayableWords) return
+    if (!hasPlayableWords) return
 
     const preloadWordsByUrl = new Map<string, InteractiveDisplayWordPayload>()
     for (const word of words) {
@@ -993,7 +1018,7 @@ export function AudioCardPageClient({
     for (const word of preloadWordsByUrl.values()) {
       void loadWordAudio(word)
     }
-  }, [hasPlayableWords, loadWordAudio, ready, user, words])
+  }, [hasPlayableWords, loadWordAudio, words])
 
   async function playWord(word: InteractiveDisplayWordPayload) {
     const audio = audioRef.current ?? new Audio()
@@ -1013,12 +1038,6 @@ export function AudioCardPageClient({
 
     try {
       const result = await loadWordAudio(word)
-      if (result.status === "unauthorized") {
-        setPendingWord(word)
-        setLoginDialogOpen(true)
-        setPlayMessage("请登录后播放发音")
-        return
-      }
       if (result.status !== "ready") {
         throw new Error("发音加载失败")
       }
@@ -1030,24 +1049,9 @@ export function AudioCardPageClient({
     }
   }
 
-  function requestLoginForWord(word: InteractiveDisplayWordPayload) {
-    setPendingWord(word)
-    setLoginDialogOpen(true)
-    setPlayMessage("请登录后播放发音")
-  }
-
   function handleWordClick(word: InteractiveDisplayWordPayload) {
     if (!coachDismissed) {
       dismissCoachBubble()
-    }
-
-    if (!ready) {
-      setPlayMessage("正在确认登录状态")
-      return
-    }
-    if (!user) {
-      requestLoginForWord(word)
-      return
     }
 
     void playWord(word)
@@ -1055,18 +1059,9 @@ export function AudioCardPageClient({
 
   function handleLoginDialogOpenChange(open: boolean) {
     setLoginDialogOpen(open)
-    if (!open) {
-      setPendingWord(null)
-    }
   }
 
   function handleLoginSuccess() {
-    const word = pendingWord
-    setPendingWord(null)
-    if (word) {
-      void playWord(word)
-      return
-    }
     setPlayMessage("登录成功")
   }
 

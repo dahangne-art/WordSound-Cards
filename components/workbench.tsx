@@ -379,6 +379,7 @@ export function Workbench() {
     saveDraft,
     loadDraft,
     downloadAllCompleted,
+    downloadAllCompletedWithQr,
     retryFailedItems,
     exportZip,
     exportAllSuccessZip,
@@ -1545,6 +1546,39 @@ export function Workbench() {
     }
   }
 
+  async function handleDownloadAllVariantsWithQr() {
+    if (!user) return
+
+    const successfulItems = resultItems.filter(isSuccessfulGeneration)
+    if (!successfulItems.length) return
+
+    setDownloadingVariants(true)
+    setError(null)
+    try {
+      for (const item of successfulItems) {
+        await downloadFileFromResponse(
+          getGenerationAssetUrl(item.generationNo, "download-qr", {
+            watermarkVersion: user.watermark.version,
+            watermarkEnabled: item.watermarkEnabled,
+          }),
+          toQrDownloadFileName(
+            item.downloadFileName || `${item.title ?? item.topic}.png`,
+          ),
+        )
+        await sleep(400)
+      }
+      await refreshAccount()
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setError("登录状态已失效，请重新登录")
+      } else {
+        setError(err instanceof Error ? err.message : "二维码图片下载失败")
+      }
+    } finally {
+      setDownloadingVariants(false)
+    }
+  }
+
   function handleVariantSelect(generationNo: string) {
     resultSelectionTouchedRef.current = true
     setResultGenerationNo(generationNo)
@@ -2275,6 +2309,7 @@ export function Workbench() {
             retrying={retryingBatch}
             exporting={exportingBatch}
             onDownloadAll={downloadAllCompleted}
+            onDownloadAllWithQr={downloadAllCompletedWithQr}
             onQrDownloaded={refreshAccount}
             onRetryFailed={retryFailedItems}
             onExportZip={exportZip}
@@ -2373,6 +2408,7 @@ export function Workbench() {
                   hasResult ? handleDownloadWithQr : undefined
                 }
                 onDownloadAll={() => void handleDownloadAllVariants()}
+                onDownloadAllWithQr={() => void handleDownloadAllVariantsWithQr()}
                 onRegenerate={handleRegenerateCurrentGroup}
                 onQualityFeedback={(generationNo) => {
                   setQualityFeedbackSource("single")

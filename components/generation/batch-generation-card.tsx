@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, Clock3, Download, ImageIcon, Loader2, QrCode, RotateCw, XCircle } from "lucide-react"
+import { CheckCircle2, Clock3, ImageIcon, Loader2, RefreshCw, RotateCw, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { GenerationDownloadMenu } from "@/components/generation/generation-download-menu"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
 import {
   downloadFileFromResponse,
@@ -130,6 +131,17 @@ export function BatchGenerationCard({
     }
   }
 
+  function handleDownloadImage() {
+    if (!downloadUrl) return
+
+    const link = document.createElement("a")
+    link.href = downloadUrl
+    link.download = item.downloadFileName || `${title}.png`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
+
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative h-52 bg-secondary">
@@ -153,6 +165,22 @@ export function BatchGenerationCard({
             )}
           </div>
         )}
+        {item.status === "success" &&
+        item.generationNo &&
+        onQualityFeedback &&
+        !qualityFeedbackLabel ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="absolute right-3 top-3 rounded-full bg-background/90 shadow-sm backdrop-blur"
+            title="图片有误"
+            aria-label="图片有误"
+            onClick={() => onQualityFeedback(item.generationNo)}
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+        ) : null}
       </div>
 
       <div className="space-y-3 p-4">
@@ -213,43 +241,16 @@ export function BatchGenerationCard({
         ) : null}
 
         <div className="flex items-center gap-2">
-          {downloadUrl ? (
-            <Button variant="outline" size="sm" className="flex-1" asChild>
-              <a href={downloadUrl}>
-                <Download className="h-4 w-4" />
-                下载
-              </a>
-            </Button>
-          ) : null}
-          {downloadQrUrl ? (
-            <Button
-              variant="outline"
-              size="sm"
+          {downloadUrl || downloadQrUrl ? (
+            <GenerationDownloadMenu
+              mode="single"
               className="flex-1"
-              disabled={downloadingQr}
-              onClick={() => void handleDownloadQr()}
-            >
-              {downloadingQr ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <QrCode className="h-4 w-4" />
-              )}
-              {downloadingQr ? "下载中" : "二维码"}
-            </Button>
-          ) : null}
-          {item.status === "success" && item.generationNo && !qualityFeedbackLabel ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              onClick={() => onQualityFeedback?.(item.generationNo)}
-            >
-              图片有误
-            </Button>
-          ) : qualityFeedbackLabel ? (
-            <Button variant="outline" size="sm" className="flex-1" disabled>
-              {qualityFeedbackLabel}
-            </Button>
+              onDownloadImage={downloadUrl ? handleDownloadImage : undefined}
+              onDownloadAudioImage={
+                downloadQrUrl ? () => void handleDownloadQr() : undefined
+              }
+              audioImageLoading={downloadingQr}
+            />
           ) : null}
           {item.status === "failed" ? (
             <Button

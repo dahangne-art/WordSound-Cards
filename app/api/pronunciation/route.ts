@@ -2,8 +2,6 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 
-import { requireUser } from "@/src/server/auth/session"
-
 export const dynamic = "force-dynamic"
 
 function normalizeType(value: string | null) {
@@ -46,7 +44,6 @@ function audioResponse(buffer: Buffer, cacheHit: boolean) {
 
 export async function GET(request: Request) {
   try {
-    await requireUser()
     const { searchParams } = new URL(request.url)
     const word = normalizeWord(searchParams.get("word"))
     const type = normalizeType(searchParams.get("type"))
@@ -83,10 +80,6 @@ export async function GET(request: Request) {
 
     return audioResponse(buffer, false)
   } catch (error) {
-    if (error instanceof Error && error.message === "UNAUTHORIZED") {
-      return new Response("Unauthorized", { status: 401 })
-    }
-
     console.warn("[pronunciation] proxy failed:", {
       error: error instanceof Error ? error.message : String(error),
     })

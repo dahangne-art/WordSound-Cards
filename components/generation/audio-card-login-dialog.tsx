@@ -134,9 +134,9 @@ export function AudioCardLoginDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>登录后播放发音</DialogTitle>
+          <DialogTitle>登录后继续使用</DialogTitle>
           <DialogDescription>
-            登录后可以继续听这张词卡里的单词发音。
+            登录后可以继续使用词卡、保存邀请关系，并创建自己的音频词卡。
           </DialogDescription>
         </DialogHeader>
 

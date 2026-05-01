@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <main className="min-h-screen bg-background">
       <div className="hidden md:block">
-        <SiteHeader />
+        <SiteHeader brandVariant="mascot" />
       </div>
       <MobileHeader showBrand loginHref="/login?next=/" />
       <Workbench />

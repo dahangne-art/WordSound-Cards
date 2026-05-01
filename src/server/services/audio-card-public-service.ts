@@ -8,7 +8,7 @@ import { generationRecords, users } from "@/src/server/db/schema"
 import {
   buildAndSaveGenerationInteractiveMapWithRetry,
   getGenerationInteractiveMapStatus,
-  hasPlayableGenerationInteractiveMap,
+  hasCompleteGenerationInteractiveMap,
   isGenerationInteractiveMapProcessingStale,
 } from "@/src/server/services/generation-interactive-map-service"
 import { ensureUserInviteCode } from "@/src/server/services/invitation-service"
@@ -250,7 +250,7 @@ function shouldRebuildInteractiveMap(row: {
   if (row.status !== "success" || !row.imageUrl) return false
   if (!readExpectedWords(row.expandResult).length) return false
 
-  if (hasPlayableGenerationInteractiveMap(row.interactiveMap)) return false
+  if (hasCompleteGenerationInteractiveMap(row.interactiveMap)) return false
 
   const mapStatus = getGenerationInteractiveMapStatus(row.interactiveMap)
   if (mapStatus === "processing") {
@@ -258,7 +258,9 @@ function shouldRebuildInteractiveMap(row: {
   }
 
   if (
-    (mapStatus === "failed" || mapStatus === "skipped") &&
+    (mapStatus === "failed" ||
+      mapStatus === "skipped" ||
+      mapStatus === "partial") &&
     Date.now() - Date.parse(row.updatedAt) < INTERACTIVE_MAP_REBUILD_COOLDOWN_MS
   ) {
     return false
@@ -357,7 +359,7 @@ export async function rebuildPublicAudioCardInteractiveMap(input: {
     if (!record) return false
 
     const mapStatus = getGenerationInteractiveMapStatus(record.interactiveMap)
-    if (hasPlayableGenerationInteractiveMap(record.interactiveMap)) {
+    if (hasCompleteGenerationInteractiveMap(record.interactiveMap)) {
       console.info("[audio-card] interactive map rebuild skipped:", {
         generationNo: input.generationNo,
         mapStatus,
@@ -377,7 +379,9 @@ export async function rebuildPublicAudioCardInteractiveMap(input: {
     }
 
     if (
-      (mapStatus === "failed" || mapStatus === "skipped") &&
+      (mapStatus === "failed" ||
+        mapStatus === "skipped" ||
+        mapStatus === "partial") &&
       Date.now() - Date.parse(record.updatedAt) < INTERACTIVE_MAP_REBUILD_COOLDOWN_MS
     ) {
       console.info("[audio-card] interactive map rebuild cooldown:", {

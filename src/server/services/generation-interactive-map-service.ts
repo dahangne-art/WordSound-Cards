@@ -95,6 +95,16 @@ export function hasPlayableGenerationInteractiveMap(
   return Boolean(input?.words?.length)
 }
 
+export function hasCompleteGenerationInteractiveMap(
+  input: GenerationInteractiveMapPayload | null,
+) {
+  if (!input?.words?.length) return false
+
+  const missingCount =
+    input.missingWords?.length ?? input.diagnostics?.missingCount ?? 0
+  return missingCount === 0
+}
+
 export function isGenerationInteractiveMapProcessingStale(updatedAt: string) {
   const updatedMs = Date.parse(updatedAt)
   return (
@@ -115,14 +125,16 @@ export function shouldQueueGenerationInteractiveMapBuild(
   row: Omit<InteractiveMapBuildCandidate, "id">,
 ) {
   if (row.status !== "success" || !row.imageUrl) return false
-  if (hasPlayableGenerationInteractiveMap(row.interactiveMap)) return false
+  if (hasCompleteGenerationInteractiveMap(row.interactiveMap)) return false
 
   const mapStatus = getGenerationInteractiveMapStatus(row.interactiveMap)
   if (mapStatus === "processing") {
     return isGenerationInteractiveMapProcessingStale(row.updatedAt)
   }
   if (
-    (mapStatus === "failed" || mapStatus === "skipped") &&
+    (mapStatus === "failed" ||
+      mapStatus === "skipped" ||
+      mapStatus === "partial") &&
     isGenerationInteractiveMapRetryCoolingDown(row.updatedAt)
   ) {
     return false

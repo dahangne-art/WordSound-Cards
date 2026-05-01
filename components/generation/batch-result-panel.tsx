@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { Download, ListFilter, RotateCw } from "lucide-react"
+import { ListFilter, RotateCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { GenerationDownloadMenu } from "@/components/generation/generation-download-menu"
 import { BatchGenerationCard } from "@/components/generation/batch-generation-card"
 import { BatchTopicVariantCard } from "@/components/generation/batch-topic-variant-card"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
@@ -60,6 +61,7 @@ export function BatchResultPanel({
   qrDownloadUsage,
   inviteCode,
   onDownloadAll,
+  onDownloadAllWithQr,
   onQrDownloaded,
   onRetryFailed,
   onExportZip,
@@ -79,6 +81,7 @@ export function BatchResultPanel({
   onRetryFailed?: (mode?: GenerationBatchRetryMode) => void | Promise<unknown>
   onExportZip?: () => void | Promise<unknown>
   onExportAllSuccessZip?: () => void | Promise<unknown>
+  onDownloadAllWithQr?: () => void | Promise<unknown>
   onSelectTopicVariant?: (input: {
     batchIndex: number
     generationNo: string
@@ -111,19 +114,14 @@ export function BatchResultPanel({
     topicGroups.filter((group) => group.successCount > 0).length || completedItems.length
   const selectedTopicCount = batch.selectedImageCount ?? selectedDownloadCount
 
-  async function handleDownloadAll() {
-    if (onExportZip) {
-      await runOptionalAction(onExportZip)
+  async function handleDownloadAllImages() {
+    if (hasTopicGroups && onExportAllSuccessZip) {
+      await runOptionalAction(onExportAllSuccessZip)
       return
     }
 
-    onDownloadAll()
-    setShowDownloadList(true)
-  }
-
-  async function handleDownloadAllSuccess() {
-    if (onExportAllSuccessZip) {
-      await runOptionalAction(onExportAllSuccessZip)
+    if (onExportZip) {
+      await runOptionalAction(onExportZip)
       return
     }
 
@@ -172,33 +170,17 @@ export function BatchResultPanel({
           </div>
 
           <div className="grid w-full grid-cols-1 gap-2 md:w-auto md:grid-cols-none md:flex md:flex-wrap md:items-center md:justify-end">
-            <Button
-              size="sm"
-              className="rounded-full md:rounded-md"
-              onClick={() => void handleDownloadAll()}
+            <GenerationDownloadMenu
+              mode="all"
               disabled={!selectedDownloadCount || downloading || exporting}
-            >
-              <Download className="h-4 w-4" />
-              {exporting
-                ? "打包中"
-                : downloading
-                  ? "正在下载"
-                  : onExportZip
-                    ? "下载已选图 ZIP"
-                    : "下载全部完成项"}
-            </Button>
-            {hasTopicGroups ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-full md:rounded-md"
-                onClick={() => void handleDownloadAllSuccess()}
-                disabled={!completedItems.length || downloading || exporting}
-              >
-                <Download className="h-4 w-4" />
-                下载全部候选 ZIP
-              </Button>
-            ) : null}
+              loading={downloading || exporting}
+              onDownloadImage={() => void handleDownloadAllImages()}
+              onDownloadAudioImage={
+                onDownloadAllWithQr
+                  ? () => void runOptionalAction(onDownloadAllWithQr)
+                  : undefined
+              }
+            />
             {hasTopicGroups ? (
               <>
                 <Button
@@ -252,8 +234,7 @@ export function BatchResultPanel({
           <div className="mt-3 text-xs text-muted-foreground">
             {hasTopicGroups ? (
               <>
-                下载已选图 ZIP 将包含 {selectedDownloadCount} 个可用主题各 1 张；下载全部候选 ZIP 将包含{" "}
-                {completedItems.length} 张成功候选图
+                下载全部图片将包含 {completedItems.length} 张成功候选图
                 {progress.failedCount > 0
                   ? `，失败 ${progress.failedCount} 张不会下载`
                   : ""}
@@ -261,7 +242,7 @@ export function BatchResultPanel({
               </>
             ) : (
               <>
-                {onExportZip ? "将打包下载" : "将下载"} {completedItems.length} 张完成图片
+                将下载 {completedItems.length} 张完成图片
                 {progress.failedCount > 0
                   ? `，失败 ${progress.failedCount} 张不会下载`
                   : ""}
@@ -308,7 +289,7 @@ export function BatchResultPanel({
         {batch.latestExport ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-3 text-xs text-muted-foreground">
             <span>
-              ZIP 导出：{batch.latestExport.status === "success"
+              打包导出：{batch.latestExport.status === "success"
                 ? `已完成 ${batch.latestExport.itemCount} 张`
                 : batch.latestExport.status === "processing"
                   ? "处理中"
@@ -321,7 +302,7 @@ export function BatchResultPanel({
                 href={`/api/generation-batches/${batch.batchNo}/exports/${batch.latestExport.exportNo}/asset`}
                 className="font-medium text-foreground underline underline-offset-2"
               >
-                下载 ZIP
+                下载文件
               </a>
             ) : null}
             <Link

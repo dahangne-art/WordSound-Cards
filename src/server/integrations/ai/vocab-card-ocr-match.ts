@@ -106,9 +106,12 @@ function normalizeHyphen(value: string) {
   return value.replace(/[‐‑‒–—―]/g, "-")
 }
 
+function removeLeadingListMarker(value: string) {
+  return value.replace(/^\s*(?:\d{1,3}|[a-z])\s*[\).:：、]\s*/i, "")
+}
+
 export function normalizeEnglishLabel(value: string) {
-  return normalizeHyphen(value)
-    .normalize("NFKC")
+  return removeLeadingListMarker(normalizeHyphen(value).normalize("NFKC"))
     .toLowerCase()
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
@@ -122,6 +125,7 @@ export function normalizeEnglishLabel(value: string) {
 function isIpaLikeText(value: string) {
   const trimmed = value.trim()
   if (!trimmed) return true
+  if (/^[/[].*[/\]]$/.test(trimmed)) return true
   if (/^[\s/[\]().,;:'ˈˌɑɒæʌəɜɪiʊuɔeɡŋθðʃʒʧʤrlmnfvpbtdkszwhj-]+$/i.test(trimmed)) {
     return true
   }

@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { ApiError, apiFetch } from "@/lib/api-client"
+import {
+  downloadFileFromResponse,
+  toQrDownloadFileName,
+} from "@/lib/download-file"
 import { queueFailedBatchItemsOptimistically } from "@/lib/generation-batch-state"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { getCompletedGenerationBatchItems } from "@/lib/generation-batch-progress"
@@ -408,6 +412,32 @@ export function useBatchGeneration({
     }
   }, [completedItems, watermarkVersion])
 
+  const downloadAllCompletedWithQr = useCallback(async () => {
+    if (!completedItems.length) return
+
+    setDownloading(true)
+    try {
+      for (const item of completedItems) {
+        await downloadFileFromResponse(
+          getGenerationAssetUrl(item.generationNo, "download-qr", {
+            watermarkVersion,
+            watermarkEnabled: item.watermarkEnabled,
+          }),
+          toQrDownloadFileName(
+            item.downloadFileName || `${item.title ?? item.topic}.png`,
+          ),
+        )
+        await sleep(400)
+      }
+      runDetachedRefresh(onRefresh)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "二维码图片下载失败")
+      throw err
+    } finally {
+      setDownloading(false)
+    }
+  }, [completedItems, onRefresh, watermarkVersion])
+
   const retryFailedItems = useCallback(async (
     mode: GenerationBatchRetryMode = "retry_failed_variants",
   ) => {
@@ -662,6 +692,7 @@ export function useBatchGeneration({
     saveDraft,
     loadDraft,
     downloadAllCompleted,
+    downloadAllCompletedWithQr,
     retryFailedItems,
     exportZip,
     exportAllSuccessZip,

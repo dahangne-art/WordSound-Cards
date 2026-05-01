@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { CheckCircle2, Clock3, Download, ImageIcon, ListFilter, Loader2, XCircle } from "lucide-react"
+import { CheckCircle2, Clock3, ImageIcon, ListFilter, Loader2, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { BatchResultPanel } from "@/components/generation/batch-result-panel"
+import { GenerationDownloadMenu } from "@/components/generation/generation-download-menu"
 import { GenerationVariantPanel } from "@/components/generation/generation-variant-panel"
 import type { GenerationVariantPanelItem } from "@/components/generation/generation-variant-types"
 import { GenerationQualityFeedbackDialog } from "@/components/generation/generation-quality-feedback-dialog"
@@ -297,6 +298,65 @@ export default function HistoryPage() {
     }
   }
 
+  async function downloadSelectedBatchItemsWithQr() {
+    if (!selectedBatch || !user || downloadingBatch) return
+    const items = selectedBatch.items
+      .filter((item) => item.status === "success" && item.generationNo)
+      .sort((a, b) => a.batchIndex - b.batchIndex)
+
+    setDownloadingBatch(true)
+    setBatchesError(null)
+    try {
+      for (const item of items) {
+        await downloadFileFromResponse(
+          getGenerationAssetUrl(item.generationNo, "download-qr", {
+            watermarkVersion: user.watermark.version,
+            watermarkEnabled: item.watermarkEnabled,
+          }),
+          toQrDownloadFileName(
+            item.downloadFileName || `${item.title ?? item.topic}.png`,
+          ),
+        )
+        await sleep(400)
+      }
+      await refresh()
+    } catch (error) {
+      setBatchesError(error instanceof Error ? error.message : "二维码图片下载失败")
+    } finally {
+      setDownloadingBatch(false)
+    }
+  }
+
+  async function downloadBatchItemsWithQr(targetBatch: GenerationBatchPayload) {
+    if (!user || exportingBatchNo) return
+    const items = targetBatch.items
+      .filter((item) => item.status === "success" && item.generationNo)
+      .sort((a, b) => a.batchIndex - b.batchIndex)
+    if (!items.length) return
+
+    setExportingBatchNo(targetBatch.batchNo)
+    setBatchesError(null)
+    try {
+      for (const item of items) {
+        await downloadFileFromResponse(
+          getGenerationAssetUrl(item.generationNo, "download-qr", {
+            watermarkVersion: user.watermark.version,
+            watermarkEnabled: item.watermarkEnabled,
+          }),
+          toQrDownloadFileName(
+            item.downloadFileName || `${item.title ?? item.topic}.png`,
+          ),
+        )
+        await sleep(400)
+      }
+      await refresh()
+    } catch (error) {
+      setBatchesError(error instanceof Error ? error.message : "二维码图片下载失败")
+    } finally {
+      setExportingBatchNo(null)
+    }
+  }
+
   function openImageGroupDetail(group: GenerationVariantGroup) {
     const firstSuccessful = getSuccessfulVariantItems(group)[0]
     setSelectedImageGroup(group)
@@ -385,6 +445,41 @@ export default function HistoryPage() {
         downloadVariantItem(item)
         await sleep(400)
       }
+    } finally {
+      setDownloadingImageGroup(false)
+    }
+  }
+
+  async function downloadImageGroupItemsWithQr(
+    group: GenerationVariantGroup | null = selectedImageGroup,
+  ) {
+    if (!group || !user || downloadingImageGroup) return
+
+    const items = getSuccessfulVariantItems(group).sort(
+      (left, right) => left.variantIndex - right.variantIndex,
+    )
+    if (!items.length) return
+
+    setDownloadingImageGroup(true)
+    setImageFeedbackMessage(null)
+    try {
+      for (const item of items) {
+        await downloadFileFromResponse(
+          getGenerationAssetUrl(item.generationNo, "download-qr", {
+            watermarkVersion: user.watermark.version,
+            watermarkEnabled: item.watermarkEnabled,
+          }),
+          toQrDownloadFileName(
+            item.downloadFileName || `${item.title ?? item.topic}.png`,
+          ),
+        )
+        await sleep(400)
+      }
+      await refresh()
+    } catch (error) {
+      setImageFeedbackMessage(
+        error instanceof Error ? error.message : "二维码图片下载失败",
+      )
     } finally {
       setDownloadingImageGroup(false)
     }
@@ -770,16 +865,16 @@ export default function HistoryPage() {
                       >
                         查看
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                      <GenerationDownloadMenu
+                        mode="all"
                         className="flex-1 rounded-full"
                         disabled={!hasDownload || downloadingImageGroup}
-                        onClick={() => void downloadImageGroupItems(group)}
-                      >
-                        <Download className="h-4 w-4" />
-                        下载全部
-                      </Button>
+                        loading={downloadingImageGroup}
+                        onDownloadImage={() => void downloadImageGroupItems(group)}
+                        onDownloadAudioImage={() =>
+                          void downloadImageGroupItemsWithQr(group)
+                        }
+                      />
                     </div>
                   </article>
                 )
@@ -908,15 +1003,15 @@ export default function HistoryPage() {
                             >
                               查看
                             </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
+                            <GenerationDownloadMenu
+                              mode="all"
                               disabled={!hasDownload || downloadingImageGroup}
-                              onClick={() => void downloadImageGroupItems(group)}
-                            >
-                              <Download className="h-4 w-4" />
-                              下载全部
-                            </Button>
+                              loading={downloadingImageGroup}
+                              onDownloadImage={() => void downloadImageGroupItems(group)}
+                              onDownloadAudioImage={() =>
+                                void downloadImageGroupItemsWithQr(group)
+                              }
+                            />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1036,19 +1131,21 @@ export default function HistoryPage() {
                       </div>
 
                       <div className="mt-4 flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
+                        <GenerationDownloadMenu
+                          mode="all"
                           className="flex-1 rounded-full"
                           disabled={
                             availableTopicCount <= 0 ||
                             exportingBatchNo === batch.batchNo
                           }
-                          onClick={() => void exportBatchZip(batch, "selected")}
-                        >
-                          <Download className="h-4 w-4" />
-                          {exportingBatchNo === batch.batchNo ? "打包中" : "ZIP"}
-                        </Button>
+                          loading={exportingBatchNo === batch.batchNo}
+                          onDownloadImage={() =>
+                            void exportBatchZip(batch, "all_success")
+                          }
+                          onDownloadAudioImage={() =>
+                            void downloadBatchItemsWithQr(batch)
+                          }
+                        />
                         <Button
                           variant="outline"
                           size="sm"
@@ -1074,7 +1171,7 @@ export default function HistoryPage() {
               </div>
 
               <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-                <Table>
+                <Table className="min-w-[66rem]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>批次</TableHead>
@@ -1084,7 +1181,9 @@ export default function HistoryPage() {
                       <TableHead className="text-right">失败 / 处理中</TableHead>
                       <TableHead className="text-right">消耗</TableHead>
                       <TableHead>创建时间</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
+                      <TableHead className="sticky right-0 z-20 min-w-[10rem] bg-card text-right shadow-[-12px_0_16px_-16px_rgba(15,23,42,0.35)]">
+                        操作
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1138,22 +1237,22 @@ export default function HistoryPage() {
                             ) : null}
                           </TableCell>
                           <TableCell>{formatDateTime(batch.createdAt)}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="sticky right-0 z-10 min-w-[10rem] bg-card text-right shadow-[-12px_0_16px_-16px_rgba(15,23,42,0.35)]">
                             <div className="flex flex-wrap justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
+                              <GenerationDownloadMenu
+                                mode="all"
                                 disabled={
                                   availableTopicCount <= 0 ||
                                   exportingBatchNo === batch.batchNo
                                 }
-                                onClick={() => void exportBatchZip(batch, "selected")}
-                              >
-                                <Download className="h-4 w-4" />
-                                {exportingBatchNo === batch.batchNo
-                                  ? "打包中"
-                                  : "已选 ZIP"}
-                              </Button>
+                                loading={exportingBatchNo === batch.batchNo}
+                                onDownloadImage={() =>
+                                  void exportBatchZip(batch, "all_success")
+                                }
+                                onDownloadAudioImage={() =>
+                                  void downloadBatchItemsWithQr(batch)
+                                }
+                              />
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -1208,6 +1307,7 @@ export default function HistoryPage() {
                 downloadingCurrentWithQr={downloadingImageQr}
                 qrDownloadUsage={user?.featureUsage?.qrDownload}
                 inviteCode={user?.inviteCode}
+                hotspotVariant="invisible"
                 onSelect={setSelectedImageGenerationNo}
                 onUnavailableSelect={(item) => {
                   setImageFeedbackMessage(
@@ -1221,6 +1321,7 @@ export default function HistoryPage() {
                   void downloadSelectedImageVariantWithQr()
                 }
                 onDownloadAll={() => void downloadImageGroupItems()}
+                onDownloadAllWithQr={() => void downloadImageGroupItemsWithQr()}
                 onQualityFeedback={setQualityFeedbackGenerationNo}
               />
             </>
@@ -1243,6 +1344,7 @@ export default function HistoryPage() {
               retrying={retryingBatch}
               exporting={exportingBatch}
               onDownloadAll={downloadSelectedBatchItems}
+              onDownloadAllWithQr={downloadSelectedBatchItemsWithQr}
               onQrDownloaded={refresh}
               onRetryFailed={retrySelectedBatchFailedItems}
               onExportZip={exportSelectedBatchZip}

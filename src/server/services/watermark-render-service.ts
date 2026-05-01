@@ -1,5 +1,7 @@
 import "server-only"
 
+import { join } from "node:path"
+
 import QRCode from "qrcode"
 import sharp from "sharp"
 import { eq } from "drizzle-orm"
@@ -21,6 +23,13 @@ import { normalizeVipState } from "@/src/server/services/membership-service"
 type GenerationRecordRow = typeof generationRecords.$inferSelect
 type UserRow = typeof users.$inferSelect
 
+const QR_DOWNLOAD_MASCOT_PATH = join(
+  process.cwd(),
+  "public",
+  "ip-concepts",
+  "ip-home-hero-assistant.jpg",
+)
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
 }
@@ -37,6 +46,46 @@ function truncateText(value: string, maxLength: number) {
   const normalized = value.trim().replace(/\s+/g, " ")
   if (normalized.length <= maxLength) return normalized
   return `${normalized.slice(0, Math.max(maxLength - 1, 1))}…`
+}
+
+async function buildQrDownloadMascot(width: number, height: number) {
+  const source = sharp(QR_DOWNLOAD_MASCOT_PATH).rotate()
+  const meta = await source.metadata()
+
+  if (!meta.width || !meta.height) {
+    return null
+  }
+
+  const cropLeft = Math.round(meta.width * 0.05)
+  const cropTop = Math.round(meta.height * 0.12)
+  const cropWidth = Math.min(Math.round(meta.width * 0.86), meta.width - cropLeft)
+  const cropHeight = Math.min(Math.round(meta.height * 0.78), meta.height - cropTop)
+  const mask = Buffer.from(`
+    <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${width}" height="${height}" rx="${clamp(Math.round(Math.min(width, height) * 0.2), 18, 30)}" fill="#ffffff"/>
+    </svg>
+  `)
+  const image = await sharp(QR_DOWNLOAD_MASCOT_PATH)
+    .rotate()
+    .extract({
+      left: cropLeft,
+      top: cropTop,
+      width: cropWidth,
+      height: cropHeight,
+    })
+    .resize({
+      width,
+      height,
+      fit: "cover",
+      position: "center",
+    })
+    .png()
+    .toBuffer()
+
+  return sharp(image)
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer()
 }
 
 function shouldUseWatermark(record: GenerationRecordRow, user: UserRow) {
@@ -154,29 +203,55 @@ async function renderQrDownloadImage(input: {
     throw new Error("原始图片尺寸读取失败")
   }
 
-  const footerHeight = clamp(Math.round(imageHeight * 0.16), 120, 220)
-  const horizontalPadding = clamp(Math.round(imageWidth * 0.04), 24, 64)
-  const gap = clamp(Math.round(imageWidth * 0.025), 16, 36)
-  const maxQrSizeByWidth = Math.max(imageWidth - horizontalPadding * 2, 48)
+  const footerHeight = clamp(Math.round(imageHeight * 0.22), 168, 280)
+  const horizontalPadding = clamp(Math.round(imageWidth * 0.04), 24, 60)
+  const verticalPadding = clamp(Math.round(footerHeight * 0.11), 18, 30)
+  const gap = clamp(Math.round(imageWidth * 0.022), 14, 32)
+  const contentHeight = footerHeight - verticalPadding * 2
+  const compact = imageWidth < 700
+  const mascotWidth = compact
+    ? clamp(Math.round(footerHeight * 0.58), 86, 112)
+    : clamp(Math.round(footerHeight * 0.7), 116, 156)
+  const mascotHeight = compact
+    ? clamp(Math.round(footerHeight * 0.54), 78, 104)
+    : clamp(Math.round(footerHeight * 0.64), 106, 142)
+  const qrCardWidth = clamp(Math.round(footerHeight * 0.78), 128, 196)
+  const qrCardHeight = Math.min(
+    clamp(Math.round(footerHeight * 0.76), 126, 196),
+    contentHeight,
+  )
+  const maxQrSizeByCard = Math.max(
+    Math.min(qrCardWidth - 28, qrCardHeight - 28),
+    80,
+  )
   const qrSize = Math.min(
-    clamp(Math.round(footerHeight * 0.72), 88, 160),
-    maxQrSizeByWidth,
+    clamp(Math.round(footerHeight * 0.62), 96, 162),
+    maxQrSizeByCard,
   )
-  const qrLeft = clamp(
-    imageWidth - horizontalPadding - qrSize,
-    horizontalPadding,
-    Math.max(imageWidth - qrSize, horizontalPadding),
-  )
-  const qrTop = imageHeight + Math.round((footerHeight - qrSize) / 2)
-  const textWidth = Math.max(qrLeft - gap - horizontalPadding, 120)
-  const titleFontSize = clamp(Math.round(footerHeight * 0.2), 20, 32)
-  const bodyFontSize = clamp(Math.round(footerHeight * 0.12), 14, 18)
-  const captionFontSize = clamp(Math.round(footerHeight * 0.09), 11, 14)
+  const mascotLeft = horizontalPadding
+  const mascotTop = imageHeight + Math.round((footerHeight - mascotHeight) / 2)
+  const qrCardLeft = imageWidth - horizontalPadding - qrCardWidth
+  const qrCardTop = imageHeight + Math.round((footerHeight - qrCardHeight) / 2)
+  const qrLeft = qrCardLeft + Math.round((qrCardWidth - qrSize) / 2)
+  const qrTop = qrCardTop + Math.round((qrCardHeight - qrSize) / 2)
+  const textLeft = mascotLeft + mascotWidth + gap
+  const textWidth = Math.max(qrCardLeft - gap - textLeft, 120)
+  const titleFontSize = compact
+    ? clamp(Math.round(footerHeight * 0.16), 22, 28)
+    : clamp(Math.round(footerHeight * 0.18), 28, 42)
+  const bodyFontSize = compact
+    ? clamp(Math.round(footerHeight * 0.08), 13, 16)
+    : clamp(Math.round(footerHeight * 0.095), 16, 22)
+  const captionFontSize = compact
+    ? clamp(Math.round(footerHeight * 0.07), 11, 13)
+    : clamp(Math.round(footerHeight * 0.075), 13, 16)
   const titleMaxChars = Math.max(
     8,
-    Math.floor(textWidth / (titleFontSize * 0.62)),
+    Math.floor(textWidth / (captionFontSize * 0.82)),
   )
   const topicLabel = truncateText(input.topic || "单词卡片", titleMaxChars)
+  const mascotBuffer = await buildQrDownloadMascot(mascotWidth, mascotHeight)
+    .catch(() => null)
   const qrRawBuffer = await QRCode.toBuffer(input.audioCardUrl, {
     type: "png",
     errorCorrectionLevel: "M",
@@ -198,27 +273,52 @@ async function renderQrDownloadImage(input: {
     .toBuffer()
   const footerSvg = Buffer.from(`
     <svg width="${imageWidth}" height="${footerHeight}" viewBox="0 0 ${imageWidth} ${footerHeight}" xmlns="http://www.w3.org/2000/svg">
-      <rect width="${imageWidth}" height="${footerHeight}" fill="#ffffff"/>
-      <line x1="0" y1="0.5" x2="${imageWidth}" y2="0.5" stroke="#e7e1d8" stroke-width="1"/>
-      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.36)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${titleFontSize}" font-weight="700" fill="#1f1b16">${escapeSvgText(topicLabel)}</text>
-      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.61)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${bodyFontSize}" font-weight="600" fill="#3b332a">长按扫码听发音</text>
-      <text x="${horizontalPadding}" y="${Math.round(footerHeight * 0.79)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${captionFontSize}" fill="#7a6f63">打开这张单词卡的互动音频页面</text>
+      <defs>
+        <linearGradient id="qrFooterBg" x1="0" y1="0" x2="${imageWidth}" y2="${footerHeight}" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#fff7ea"/>
+          <stop offset="0.58" stop-color="#fff3df"/>
+          <stop offset="1" stop-color="#f7efe2"/>
+        </linearGradient>
+      </defs>
+      <rect width="${imageWidth}" height="${footerHeight}" fill="url(#qrFooterBg)"/>
+      <line x1="0" y1="0.5" x2="${imageWidth}" y2="0.5" stroke="#eadbc6" stroke-width="1.5"/>
+      <path d="M0 ${Math.round(footerHeight * 0.18)} C ${Math.round(imageWidth * 0.22)} ${Math.round(footerHeight * 0.02)}, ${Math.round(imageWidth * 0.42)} ${Math.round(footerHeight * 0.36)}, ${Math.round(imageWidth * 0.66)} ${Math.round(footerHeight * 0.14)} S ${Math.round(imageWidth * 0.88)} ${Math.round(footerHeight * 0.18)}, ${imageWidth} ${Math.round(footerHeight * 0.05)}" fill="none" stroke="#2fb8a9" stroke-opacity="0.18" stroke-width="${clamp(Math.round(footerHeight * 0.018), 2, 5)}"/>
+      ${mascotBuffer ? `<rect x="${mascotLeft - 5}" y="${Math.round((footerHeight - mascotHeight) / 2) - 5}" width="${mascotWidth + 10}" height="${mascotHeight + 10}" rx="${clamp(Math.round(mascotHeight * 0.22), 18, 32)}" fill="#ffffff" fill-opacity="0.76"/>
+      <rect x="${mascotLeft - 2}" y="${Math.round((footerHeight - mascotHeight) / 2) - 2}" width="${mascotWidth + 4}" height="${mascotHeight + 4}" rx="${clamp(Math.round(mascotHeight * 0.2), 18, 30)}" fill="#ffe6c2"/>` : ""}
+      <rect x="${textLeft}" y="${Math.round(verticalPadding + contentHeight * 0.02)}" width="${Math.max(textWidth, 1)}" height="${clamp(Math.round(footerHeight * 0.17), 28, 44)}" rx="${clamp(Math.round(footerHeight * 0.05), 8, 14)}" fill="#ffffff" fill-opacity="0.5"/>
+      <rect x="${qrCardLeft}" y="${qrCardTop - imageHeight}" width="${qrCardWidth}" height="${qrCardHeight}" rx="${clamp(Math.round(qrCardHeight * 0.12), 14, 24)}" fill="#ffffff" stroke="#eadbc6" stroke-width="1.5"/>
+      <text x="${textLeft + clamp(Math.round(textWidth * 0.025), 6, 14)}" y="${Math.round(verticalPadding + contentHeight * 0.24)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${titleFontSize}" font-weight="800" fill="#241b14">${compact ? "扫码听发音" : "扫码听单词发音"}</text>
+      <text x="${textLeft + clamp(Math.round(textWidth * 0.025), 6, 14)}" y="${Math.round(verticalPadding + contentHeight * 0.5)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${bodyFontSize}" font-weight="700" fill="#2f6f67">${compact ? "打开互动词卡，点哪里读哪里" : "打开互动音频词卡，点哪里读哪里"}</text>
+      <text x="${textLeft + clamp(Math.round(textWidth * 0.025), 6, 14)}" y="${Math.round(verticalPadding + contentHeight * 0.72)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${captionFontSize}" fill="#7a6045">适合课堂展示、课后复习、家长陪读</text>
+      <text x="${textLeft + clamp(Math.round(textWidth * 0.025), 6, 14)}" y="${Math.round(verticalPadding + contentHeight * 0.91)}" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="${captionFontSize}" fill="#9a8061">本卡片：${escapeSvgText(topicLabel)}</text>
     </svg>
   `)
+  const mascotFrameSvg = Buffer.from(`
+    <svg width="${imageWidth}" height="${footerHeight}" viewBox="0 0 ${imageWidth} ${footerHeight}" xmlns="http://www.w3.org/2000/svg">
+      <rect x="${mascotLeft}" y="${Math.round((footerHeight - mascotHeight) / 2)}" width="${mascotWidth}" height="${mascotHeight}" rx="${clamp(Math.round(mascotHeight * 0.2), 18, 30)}" fill="none" stroke="#f2d7b0" stroke-width="1.5"/>
+    </svg>
+  `)
+  const composites: sharp.OverlayOptions[] = [
+    { input: baseBuffer, left: 0, top: 0 },
+    { input: footerSvg, left: 0, top: imageHeight },
+  ]
+
+  if (mascotBuffer) {
+    composites.push({ input: mascotBuffer, left: mascotLeft, top: mascotTop })
+    composites.push({ input: mascotFrameSvg, left: 0, top: imageHeight })
+  }
+
+  composites.push({ input: qrBuffer, left: qrLeft, top: qrTop })
 
   return sharp({
     create: {
       width: imageWidth,
       height: imageHeight + footerHeight,
       channels: 4,
-      background: "#ffffff",
+      background: "#fff7ea",
     },
   })
-    .composite([
-      { input: baseBuffer, left: 0, top: 0 },
-      { input: footerSvg, left: 0, top: imageHeight },
-      { input: qrBuffer, left: qrLeft, top: qrTop },
-    ])
+    .composite(composites)
     .png()
     .toBuffer()
 }
