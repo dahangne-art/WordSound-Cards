@@ -1,0 +1,46 @@
+{
+  "endpoint": "omni-video",
+  "model": "kling-video-o1",
+  "items": {
+    "suitcase-3b023f26": {
+      "taskId": "880185025667797045",
+      "status": "ready",
+      "output": "public/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4",
+      "duration": "5.083",
+      "bytes": 5583289,
+      "updatedAt": "2026-05-04T07:52:39.173Z"
+    },
+    "laptop-c026ed08": {
+      "taskId": "880185882287431700",
+      "status": "ready",
+      "output": "public/layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4",
+      "duration": "5.083",
+      "bytes": 8862652,
+      "updatedAt": "2026-05-04T07:54:12.723Z"
+    },
+    "shoes-b0c054e8": {
+      "taskId": "880186241177251906",
+      "status": "ready",
+      "output": "public/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4",
+      "duration": "5.083",
+      "bytes": 9965484,
+      "updatedAt": "2026-05-04T07:57:30.266Z"
+    },
+    "security-check-sign-9591f919": {
+      "taskId": "880187068931391568",
+      "status": "ready",
+      "output": "public/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4",
+      "duration": "5.083",
+      "bytes": 9088472,
+      "updatedAt": "2026-05-04T08:00:47.602Z"
+    },
+    "water-bottle-7c84dea7": {
+      "taskId": "880187896677441609",
+      "status": "ready",
+      "output": "public/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4",
+      "duration": "5.083",
+      "bytes": 10025482,
+      "updatedAt": "2026-05-04T08:02:03.982Z"
+    }
+  }
+}

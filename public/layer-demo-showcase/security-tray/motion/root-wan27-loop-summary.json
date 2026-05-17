@@ -1,0 +1,15 @@
+{
+  "status": "ready",
+  "provider": "wan",
+  "model": "wan2.7-i2v",
+  "taskId": "7d038f38-0ee6-42ce-ace9-2fbb6c9c83dd",
+  "videoUrl": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4",
+  "firstFrame": "/layer-demo-showcase/security-tray/motion/root.png",
+  "lastFrame": "/layer-demo-showcase/security-tray/motion/root.png",
+  "duration": 15,
+  "resolution": "1080P",
+  "bytes": 13442078,
+  "prompt": "Create a premium 15-second seamless loop for this interactive illustrated airport security learning page.\nUse the provided image as both the exact first frame and exact final frame. Start and end with the same layout.\nLocked camera, no zoom, no pan, no crop, no scene change.\nKeep the same 16:9 composition, educational illustration style, object identities, and readable text.\nThe scene must visibly feel alive. Use clear but controlled motion that users can notice in the demo.\nAnimate the scanner conveyor belt continuously rolling from right to left with moving belt ridges and soft shadows.\nMake the red, yellow, and green scanner lights blink in a refined sequence, with a faint scanning glow around the machine entrance.\nLet the black rubber curtain strips sway slightly as if air is moving through the scanner.\nOutside the window, make the airplane slowly taxi or drift across the view, and move the clouds more visibly over the 15 seconds.\nAdd gentle sunlight and reflection movement across the window glass, floor, tray, water bottle, laptop screen, suitcase shell, passport, and boarding pass.\nLet small paper edges on the boarding pass and passport lift or flutter subtly, then settle back.\nLet the empty tray slide only a few pixels and return, and let the suitcase wheels rotate or bob very slightly, while the main object positions remain anchored for UI hotspots.\nThe laptop screen may show a soft glow sweep, and the water bottle may shimmer with tiny liquid/refraction highlights.\nAll key clickable objects must remain in their original locations by the final frame: suitcase, laptop, shoes, bottle, passport, boarding pass, tray, sign, and scanner.\nNo new objects, no added people, no extra labels, no subtitles, no watermark, no object deformation, no unreadable text changes, no flicker, no camera shake.\nMake the final second ease every moving object back to the original still image so the loop restarts cleanly.",
+  "startedAt": "2026-05-05T11:43:23.285Z",
+  "updatedAt": "2026-05-05T11:45:28.537Z"
+}
