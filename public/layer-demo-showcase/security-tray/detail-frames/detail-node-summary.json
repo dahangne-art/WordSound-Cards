@@ -1,0 +1,2643 @@
+{
+  "version": 1,
+  "items": {
+    "suitcase-3b023f26": {
+      "rootHotspotId": "suitcase-3b023f26",
+      "nodeId": "showcase_node_suitcase-3b023f26",
+      "title": "Checking Your Suitcase",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/suitcase-3b023f26-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/suitcase-3b023f26-detail.png",
+      "hotspots": [
+        {
+          "id": "suitcase-3b023f26_suitcase-main",
+          "label": "suitcase",
+          "zhLabel": "行李箱",
+          "groundingPhrase": "blue suitcase",
+          "bbox": {
+            "x": 0.3111979166666667,
+            "y": 0.17592592592592593,
+            "w": 0.22981770833333334,
+            "h": 0.6759259259259259
+          },
+          "grounding": {
+            "phrase": "blue suitcase",
+            "bbox": {
+              "x": 0.305,
+              "y": 0.19,
+              "w": 0.265,
+              "h": 0.65
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "suitcase"
+          },
+          "sentence": "Put your suitcase on the conveyor belt.",
+          "zh": "行李箱",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about suitcase.",
+          "confidence": 0.9,
+          "reason": "suitcase is a detail-frame hotspot on suitcase.",
+          "detail": {
+            "title": "Suitcase",
+            "summary": "A suitcase is the main piece of luggage that passengers place on the scanner belt at security.",
+            "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+            "vocabulary": [
+              {
+                "word": "suitcase",
+                "phonetic": "/ˈsuːtkeɪs/",
+                "zh": "行李箱",
+                "example": "My suitcase is blue."
+              },
+              {
+                "word": "conveyor belt",
+                "phonetic": "/kənˈveɪə belt/",
+                "zh": "传送带",
+                "example": "Put your bag on the conveyor belt."
+              },
+              {
+                "word": "luggage",
+                "phonetic": "/ˈlʌɡɪdʒ/",
+                "zh": "行李",
+                "example": "Please watch your luggage."
+              }
+            ],
+            "detailBullets": [
+              "Suitcases are scanned before passengers enter the secure area.",
+              "You may hear staff give instructions about placing luggage on the belt."
+            ],
+            "nextPageTitle": "Checking Your Suitcase"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_suitcase-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_suitcase-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.1216016227816358,
+            "score": 0.9886037111282349,
+            "bbox": {
+              "x": 0.3111979166666667,
+              "y": 0.17592592592592593,
+              "w": 0.22981770833333334,
+              "h": 0.6759259259259259
+            },
+            "bboxCoverage": 0.8382413351352495,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "suitcase-3b023f26_scanner",
+          "label": "scanner",
+          "zhLabel": "安检扫描机",
+          "groundingPhrase": "scanner machine",
+          "bbox": {
+            "x": 0.5774739583333334,
+            "y": 0.17476851851851852,
+            "w": 0.259765625,
+            "h": 0.48726851851851855
+          },
+          "grounding": {
+            "phrase": "scanner machine",
+            "bbox": {
+              "x": 0.56,
+              "y": 0.16,
+              "w": 0.275,
+              "h": 0.48
+            },
+            "confidence": 0.82,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "scanner"
+          },
+          "sentence": "Point to the scanner in the picture.",
+          "zh": "安检扫描机",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about scanner.",
+          "confidence": 0.82,
+          "reason": "scanner is a detail-frame hotspot on suitcase.",
+          "detail": {
+            "title": "scanner",
+            "summary": "scanner is a visible part of the Checking Your Suitcase detail page.",
+            "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+            "vocabulary": [
+              {
+                "word": "scanner",
+                "zh": "安检扫描机",
+                "example": "Point to the scanner in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Checking Your Suitcase.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "scanner detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_scanner-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_scanner-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.09250292365933642,
+            "score": 0.9847972989082336,
+            "bbox": {
+              "x": 0.5774739583333334,
+              "y": 0.17476851851851852,
+              "w": 0.259765625,
+              "h": 0.48726851851851855
+            },
+            "bboxCoverage": 0.8633879027017531,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "suitcase-3b023f26_conveyor-belt",
+          "label": "conveyor belt",
+          "zhLabel": "传送带",
+          "groundingPhrase": "conveyor belt",
+          "bbox": {
+            "x": 0.5384114583333334,
+            "y": 0.5115740740740741,
+            "w": 0.21419270833333334,
+            "h": 0.2349537037037037
+          },
+          "grounding": {
+            "phrase": "conveyor belt",
+            "bbox": {
+              "x": 0.535,
+              "y": 0.49,
+              "w": 0.28,
+              "h": 0.25
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "conveyor belt"
+          },
+          "sentence": "Point to the conveyor belt in the picture.",
+          "zh": "传送带",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about conveyor belt.",
+          "confidence": 0.78,
+          "reason": "conveyor belt is a detail-frame hotspot on suitcase.",
+          "detail": {
+            "title": "conveyor belt",
+            "summary": "Put your bag on the conveyor belt.",
+            "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+            "vocabulary": [
+              {
+                "word": "conveyor belt",
+                "phonetic": "/kənˈveɪə belt/",
+                "zh": "传送带",
+                "example": "Put your bag on the conveyor belt."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Checking Your Suitcase.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "conveyor belt detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_conveyor-belt-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_conveyor-belt-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.03768657166280864,
+            "score": 0.9502739906311035,
+            "bbox": {
+              "x": 0.5384114583333334,
+              "y": 0.5115740740740741,
+              "w": 0.21419270833333334,
+              "h": 0.2349537037037037
+            },
+            "bboxCoverage": 0.6852717026740307,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "suitcase-3b023f26_tray-stack",
+          "label": "tray stack",
+          "zhLabel": "托盘叠",
+          "groundingPhrase": "stack of trays",
+          "bbox": {
+            "x": 0.818359375,
+            "y": 0.4212962962962963,
+            "w": 0.14322916666666666,
+            "h": 0.1261574074074074
+          },
+          "grounding": {
+            "phrase": "stack of trays",
+            "bbox": {
+              "x": 0.81,
+              "y": 0.42,
+              "w": 0.125,
+              "h": 0.13
+            },
+            "confidence": 0.74,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "tray stack"
+          },
+          "sentence": "Point to the tray stack in the picture.",
+          "zh": "托盘叠",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about tray stack.",
+          "confidence": 0.74,
+          "reason": "tray stack is a detail-frame hotspot on suitcase.",
+          "detail": {
+            "title": "tray stack",
+            "summary": "tray stack is a visible part of the Checking Your Suitcase detail page.",
+            "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+            "vocabulary": [
+              {
+                "word": "tray stack",
+                "zh": "托盘叠",
+                "example": "Point to the tray stack in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Checking Your Suitcase.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "tray stack detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_tray-stack-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_tray-stack-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.016167534722222224,
+            "score": 0.9666862487792969,
+            "bbox": {
+              "x": 0.818359375,
+              "y": 0.4212962962962963,
+              "w": 0.14322916666666666,
+              "h": 0.1261574074074074
+            },
+            "bboxCoverage": 0.7506030672252766,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "suitcase-3b023f26_waiting-sign",
+          "label": "waiting sign",
+          "zhLabel": "等待指示牌",
+          "groundingPhrase": "please wait sign",
+          "bbox": {
+            "x": 0.042317708333333336,
+            "y": 0.2916666666666667,
+            "w": 0.06901041666666667,
+            "h": 0.4583333333333333
+          },
+          "grounding": {
+            "phrase": "please wait sign",
+            "bbox": {
+              "x": 0.04,
+              "y": 0.28,
+              "w": 0.075,
+              "h": 0.42
+            },
+            "confidence": 0.72,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "waiting sign"
+          },
+          "sentence": "Point to the waiting sign in the picture.",
+          "zh": "等待指示牌",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about waiting sign.",
+          "confidence": 0.72,
+          "reason": "waiting sign is a detail-frame hotspot on suitcase.",
+          "detail": {
+            "title": "waiting sign",
+            "summary": "waiting sign is a visible part of the Checking Your Suitcase detail page.",
+            "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+            "vocabulary": [
+              {
+                "word": "waiting sign",
+                "zh": "等待指示牌",
+                "example": "Point to the waiting sign in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Checking Your Suitcase.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "waiting sign detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_waiting-sign-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/suitcase-3b023f26_waiting-sign-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.01954782744984568,
+            "score": 0.988381028175354,
+            "bbox": {
+              "x": 0.042317708333333336,
+              "y": 0.2916666666666667,
+              "w": 0.06901041666666667,
+              "h": 0.4583333333333333
+            },
+            "bboxCoverage": 0.8062613317437842,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:04.600Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6837,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:04.601Z"
+    },
+    "security-tray-7c4a252f": {
+      "rootHotspotId": "security-tray-7c4a252f",
+      "nodeId": "showcase_node_security-tray-7c4a252f",
+      "title": "Using a Security Tray",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-tray-7c4a252f-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/security-tray-7c4a252f-detail.png",
+      "hotspots": [
+        {
+          "id": "security-tray-7c4a252f_security-tray-main",
+          "label": "security tray",
+          "zhLabel": "安检托盘",
+          "groundingPhrase": "large security tray",
+          "bbox": {
+            "x": 0.123046875,
+            "y": 0.39467592592592593,
+            "w": 0.6809895833333334,
+            "h": 0.5775462962962963
+          },
+          "grounding": {
+            "phrase": "large security tray",
+            "bbox": {
+              "x": 0.12,
+              "y": 0.36,
+              "w": 0.7,
+              "h": 0.58
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "security tray"
+          },
+          "sentence": "Put your belongings in the security tray.",
+          "zh": "安检托盘",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about security tray.",
+          "confidence": 0.9,
+          "reason": "security tray is a detail-frame hotspot on security tray.",
+          "detail": {
+            "title": "Security Tray",
+            "summary": "A security tray is used to hold personal items while they pass through the X-ray scanner.",
+            "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+            "vocabulary": [
+              {
+                "word": "tray",
+                "phonetic": "/treɪ/",
+                "zh": "托盘",
+                "example": "Please put your phone in the tray."
+              },
+              {
+                "word": "belongings",
+                "phonetic": "/bɪˈlɒŋɪŋz/",
+                "zh": "随身物品",
+                "example": "Keep your belongings together."
+              },
+              {
+                "word": "place",
+                "phonetic": "/pleɪs/",
+                "zh": "放置",
+                "example": "Place your bag in the tray."
+              }
+            ],
+            "detailBullets": [
+              "Trays help separate your items for easy screening.",
+              "Shoes, laptops, and small objects are often placed in a tray."
+            ],
+            "nextPageTitle": "Using a Security Tray"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_security-tray-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_security-tray-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.24436818817515432,
+            "score": 0.976326584815979,
+            "bbox": {
+              "x": 0.123046875,
+              "y": 0.39467592592592593,
+              "w": 0.6809895833333334,
+              "h": 0.5775462962962963
+            },
+            "bboxCoverage": 0.8677791574908049,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-tray-7c4a252f_phone",
+          "label": "phone",
+          "zhLabel": "手机",
+          "groundingPhrase": "mobile phone",
+          "bbox": {
+            "x": 0.234375,
+            "y": 0.5740740740740741,
+            "w": 0.17057291666666666,
+            "h": 0.1909722222222222
+          },
+          "grounding": {
+            "phrase": "mobile phone",
+            "bbox": {
+              "x": 0.245,
+              "y": 0.585,
+              "w": 0.19,
+              "h": 0.14
+            },
+            "confidence": 0.82,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "phone"
+          },
+          "sentence": "Point to the phone in the picture.",
+          "zh": "手机",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about phone.",
+          "confidence": 0.82,
+          "reason": "phone is a detail-frame hotspot on security tray.",
+          "detail": {
+            "title": "phone",
+            "summary": "phone is a visible part of the Using a Security Tray detail page.",
+            "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+            "vocabulary": [
+              {
+                "word": "phone",
+                "zh": "手机",
+                "example": "Point to the phone in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Using a Security Tray.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "phone detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_phone-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_phone-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.017512568721064815,
+            "score": 0.9734325408935547,
+            "bbox": {
+              "x": 0.234375,
+              "y": 0.5740740740740741,
+              "w": 0.17057291666666666,
+              "h": 0.1909722222222222
+            },
+            "bboxCoverage": 0.6087956102385548,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-tray-7c4a252f_wallet",
+          "label": "wallet",
+          "zhLabel": "钱包",
+          "groundingPhrase": "brown wallet",
+          "bbox": {
+            "x": 0.3697916666666667,
+            "y": 0.5648148148148148,
+            "w": 0.15755208333333334,
+            "h": 0.15856481481481483
+          },
+          "grounding": {
+            "phrase": "brown wallet",
+            "bbox": {
+              "x": 0.37,
+              "y": 0.595,
+              "w": 0.145,
+              "h": 0.12
+            },
+            "confidence": 0.8,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "wallet"
+          },
+          "sentence": "Point to the wallet in the picture.",
+          "zh": "钱包",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about wallet.",
+          "confidence": 0.8,
+          "reason": "wallet is a detail-frame hotspot on security tray.",
+          "detail": {
+            "title": "wallet",
+            "summary": "wallet is a visible part of the Using a Security Tray detail page.",
+            "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+            "vocabulary": [
+              {
+                "word": "wallet",
+                "zh": "钱包",
+                "example": "Point to the wallet in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Using a Security Tray.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "wallet detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_wallet-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_wallet-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.016603069540895063,
+            "score": 0.9709478616714478,
+            "bbox": {
+              "x": 0.3697916666666667,
+              "y": 0.5648148148148148,
+              "w": 0.15755208333333334,
+              "h": 0.15856481481481483
+            },
+            "bboxCoverage": 0.6964954334318634,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-tray-7c4a252f_boarding-pass",
+          "label": "boarding pass",
+          "zhLabel": "登机牌",
+          "groundingPhrase": "boarding pass",
+          "bbox": {
+            "x": 0.4895833333333333,
+            "y": 0.5023148148148148,
+            "w": 0.17057291666666666,
+            "h": 0.15162037037037038
+          },
+          "grounding": {
+            "phrase": "boarding pass",
+            "bbox": {
+              "x": 0.49,
+              "y": 0.49,
+              "w": 0.18,
+              "h": 0.13
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "boarding pass"
+          },
+          "sentence": "Point to the boarding pass in the picture.",
+          "zh": "登机牌",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about boarding pass.",
+          "confidence": 0.78,
+          "reason": "boarding pass is a detail-frame hotspot on security tray.",
+          "detail": {
+            "title": "boarding pass",
+            "summary": "boarding pass is a visible part of the Using a Security Tray detail page.",
+            "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+            "vocabulary": [
+              {
+                "word": "boarding pass",
+                "zh": "登机牌",
+                "example": "Point to the boarding pass in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Using a Security Tray.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "boarding pass detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_boarding-pass-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_boarding-pass-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.014147346402391976,
+            "score": 0.9810147285461426,
+            "bbox": {
+              "x": 0.4895833333333333,
+              "y": 0.5023148148148148,
+              "w": 0.17057291666666666,
+              "h": 0.15162037037037038
+            },
+            "bboxCoverage": 0.6849045871549043,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-tray-7c4a252f_keys",
+          "label": "keys",
+          "zhLabel": "钥匙",
+          "groundingPhrase": "keys",
+          "bbox": {
+            "x": 0.4720052083333333,
+            "y": 0.6435185185185185,
+            "w": 0.12825520833333334,
+            "h": 0.12268518518518519
+          },
+          "grounding": {
+            "phrase": "keys",
+            "bbox": {
+              "x": 0.49,
+              "y": 0.65,
+              "w": 0.145,
+              "h": 0.12
+            },
+            "confidence": 0.76,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "keys"
+          },
+          "sentence": "Point to the keys in the picture.",
+          "zh": "钥匙",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about keys.",
+          "confidence": 0.76,
+          "reason": "keys is a detail-frame hotspot on security tray.",
+          "detail": {
+            "title": "keys",
+            "summary": "keys is a visible part of the Using a Security Tray detail page.",
+            "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+            "vocabulary": [
+              {
+                "word": "keys",
+                "zh": "钥匙",
+                "example": "Point to the keys in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Using a Security Tray.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "keys detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_keys-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-tray-7c4a252f_keys-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.007896894290123456,
+            "score": 0.9151397347450256,
+            "bbox": {
+              "x": 0.4720052083333333,
+              "y": 0.6435185185185185,
+              "w": 0.12825520833333334,
+              "h": 0.12268518518518519
+            },
+            "bboxCoverage": 0.6304719590445416,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:12.334Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6777,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:12.334Z"
+    },
+    "laptop-c026ed08": {
+      "rootHotspotId": "laptop-c026ed08",
+      "nodeId": "showcase_node_laptop-c026ed08",
+      "title": "Taking Out Your Laptop",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/laptop-c026ed08-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/laptop-c026ed08-detail.png",
+      "hotspots": [
+        {
+          "id": "laptop-c026ed08_laptop-main",
+          "label": "laptop",
+          "zhLabel": "笔记本电脑",
+          "groundingPhrase": "open laptop",
+          "bbox": {
+            "x": 0.396484375,
+            "y": 0.36921296296296297,
+            "w": 0.2740885416666667,
+            "h": 0.36342592592592593
+          },
+          "grounding": {
+            "phrase": "open laptop",
+            "bbox": {
+              "x": 0.36,
+              "y": 0.36,
+              "w": 0.36,
+              "h": 0.43
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "laptop"
+          },
+          "sentence": "Please take your laptop out of your bag.",
+          "zh": "笔记本电脑",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about laptop.",
+          "confidence": 0.9,
+          "reason": "laptop is a detail-frame hotspot on laptop.",
+          "detail": {
+            "title": "Laptop at Security",
+            "summary": "A laptop is a common electronic item that passengers may need to place separately in a tray.",
+            "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+            "vocabulary": [
+              {
+                "word": "laptop",
+                "phonetic": "/ˈlæptɒp/",
+                "zh": "笔记本电脑",
+                "example": "My laptop is in my backpack."
+              },
+              {
+                "word": "take out",
+                "phonetic": "/teɪk aʊt/",
+                "zh": "拿出来",
+                "example": "Please take out your laptop."
+              },
+              {
+                "word": "electronics",
+                "phonetic": "/ɪˌlekˈtrɒnɪks/",
+                "zh": "电子设备",
+                "example": "Put your electronics in the tray."
+              }
+            ],
+            "detailBullets": [
+              "Security staff may ask you to remove large electronics from your bag.",
+              "The laptop is usually placed flat in a tray for scanning."
+            ],
+            "nextPageTitle": "Taking Out Your Laptop"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_laptop-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_laptop-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.08334538966049383,
+            "score": 0.9687415361404419,
+            "bbox": {
+              "x": 0.396484375,
+              "y": 0.36921296296296297,
+              "w": 0.2740885416666667,
+              "h": 0.36342592592592593
+            },
+            "bboxCoverage": 0.6434811501349812,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "laptop-c026ed08_screen",
+          "label": "screen",
+          "zhLabel": "屏幕",
+          "groundingPhrase": "laptop screen",
+          "bbox": {
+            "x": 0.4010416666666667,
+            "y": 0.37037037037037035,
+            "w": 0.2688802083333333,
+            "h": 0.3101851851851852
+          },
+          "grounding": {
+            "phrase": "laptop screen",
+            "bbox": {
+              "x": 0.4,
+              "y": 0.37,
+              "w": 0.265,
+              "h": 0.27
+            },
+            "confidence": 0.82,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "screen"
+          },
+          "sentence": "Point to the screen in the picture.",
+          "zh": "屏幕",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about screen.",
+          "confidence": 0.82,
+          "reason": "screen is a detail-frame hotspot on laptop.",
+          "detail": {
+            "title": "screen",
+            "summary": "screen is a visible part of the Taking Out Your Laptop detail page.",
+            "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+            "vocabulary": [
+              {
+                "word": "screen",
+                "zh": "屏幕",
+                "example": "Point to the screen in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Taking Out Your Laptop.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "screen detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_screen-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_screen-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.07139229480131173,
+            "score": 0.9673454761505127,
+            "bbox": {
+              "x": 0.4010416666666667,
+              "y": 0.37037037037037035,
+              "w": 0.2688802083333333,
+              "h": 0.3101851851851852
+            },
+            "bboxCoverage": 0.8494816112872375,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "laptop-c026ed08_keyboard",
+          "label": "keyboard",
+          "zhLabel": "键盘",
+          "groundingPhrase": "laptop keyboard",
+          "bbox": {
+            "x": 0.35546875,
+            "y": 0.6863425925925926,
+            "w": 0.2649739583333333,
+            "h": 0.1261574074074074
+          },
+          "grounding": {
+            "phrase": "laptop keyboard",
+            "bbox": {
+              "x": 0.34,
+              "y": 0.68,
+              "w": 0.34,
+              "h": 0.12
+            },
+            "confidence": 0.8,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "keyboard"
+          },
+          "sentence": "Point to the keyboard in the picture.",
+          "zh": "键盘",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about keyboard.",
+          "confidence": 0.8,
+          "reason": "keyboard is a detail-frame hotspot on laptop.",
+          "detail": {
+            "title": "keyboard",
+            "summary": "keyboard is a visible part of the Taking Out Your Laptop detail page.",
+            "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+            "vocabulary": [
+              {
+                "word": "keyboard",
+                "zh": "键盘",
+                "example": "Point to the keyboard in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Taking Out Your Laptop.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "keyboard detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_keyboard-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_keyboard-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.019817587770061727,
+            "score": 0.9525479078292847,
+            "bbox": {
+              "x": 0.35546875,
+              "y": 0.6863425925925926,
+              "w": 0.2649739583333333,
+              "h": 0.1261574074074074
+            },
+            "bboxCoverage": 0.6827197591192973,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "laptop-c026ed08_security-tray",
+          "label": "security tray",
+          "zhLabel": "安检托盘",
+          "groundingPhrase": "security tray",
+          "bbox": {
+            "x": 0.22135416666666666,
+            "y": 0.6388888888888888,
+            "w": 0.505859375,
+            "h": 0.2824074074074074
+          },
+          "grounding": {
+            "phrase": "security tray",
+            "bbox": {
+              "x": 0.22,
+              "y": 0.62,
+              "w": 0.52,
+              "h": 0.3
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "security tray"
+          },
+          "sentence": "Point to the security tray in the picture.",
+          "zh": "安检托盘",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about security tray.",
+          "confidence": 0.78,
+          "reason": "security tray is a detail-frame hotspot on laptop.",
+          "detail": {
+            "title": "security tray",
+            "summary": "security tray is a visible part of the Taking Out Your Laptop detail page.",
+            "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+            "vocabulary": [
+              {
+                "word": "security tray",
+                "zh": "安检托盘",
+                "example": "Point to the security tray in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Taking Out Your Laptop.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "security tray detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_security-tray-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_security-tray-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.08871271580825617,
+            "score": 0.7502804398536682,
+            "bbox": {
+              "x": 0.22135416666666666,
+              "y": 0.6388888888888888,
+              "w": 0.505859375,
+              "h": 0.2824074074074074
+            },
+            "bboxCoverage": 0.9077400398686927,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "laptop-c026ed08_backpack",
+          "label": "backpack",
+          "zhLabel": "背包",
+          "groundingPhrase": "backpack",
+          "bbox": {
+            "x": 0,
+            "y": 0.5347222222222222,
+            "w": 0.07552083333333333,
+            "h": 0.16666666666666666
+          },
+          "grounding": {
+            "phrase": "backpack",
+            "bbox": {
+              "x": 0,
+              "y": 0.56,
+              "w": 0.145,
+              "h": 0.42
+            },
+            "confidence": 0.72,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "backpack"
+          },
+          "sentence": "Point to the backpack in the picture.",
+          "zh": "背包",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about backpack.",
+          "confidence": 0.72,
+          "reason": "backpack is a detail-frame hotspot on laptop.",
+          "detail": {
+            "title": "backpack",
+            "summary": "backpack is a visible part of the Taking Out Your Laptop detail page.",
+            "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+            "vocabulary": [
+              {
+                "word": "backpack",
+                "zh": "背包",
+                "example": "Point to the backpack in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Taking Out Your Laptop.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "backpack detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_backpack-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/laptop-c026ed08_backpack-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.008168161651234568,
+            "score": 0.8625093698501587,
+            "bbox": {
+              "x": 0,
+              "y": 0.5347222222222222,
+              "w": 0.07552083333333333,
+              "h": 0.16666666666666666
+            },
+            "bboxCoverage": 0.17000440875873385,
+            "edgeTouchRatio": 0.007749077490774908,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:20.332Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6965,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:20.332Z"
+    },
+    "shoes-b0c054e8": {
+      "rootHotspotId": "shoes-b0c054e8",
+      "nodeId": "showcase_node_shoes-b0c054e8",
+      "title": "Removing Your Shoes",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/shoes-b0c054e8-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/shoes-b0c054e8-detail.png",
+      "hotspots": [
+        {
+          "id": "shoes-b0c054e8_shoes-main",
+          "label": "shoes",
+          "zhLabel": "鞋子",
+          "groundingPhrase": "pair of blue shoes",
+          "bbox": {
+            "x": 0.24348958333333334,
+            "y": 0.47800925925925924,
+            "w": 0.3704427083333333,
+            "h": 0.41087962962962965
+          },
+          "grounding": {
+            "phrase": "pair of blue shoes",
+            "bbox": {
+              "x": 0.255,
+              "y": 0.41,
+              "w": 0.38,
+              "h": 0.44
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "shoes"
+          },
+          "sentence": "Please remove your shoes and place them in the tray.",
+          "zh": "鞋子",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about shoes.",
+          "confidence": 0.9,
+          "reason": "shoes is a detail-frame hotspot on shoes.",
+          "detail": {
+            "title": "Shoes at Security",
+            "summary": "Shoes may need to be removed during airport screening in some places.",
+            "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+            "vocabulary": [
+              {
+                "word": "shoes",
+                "phonetic": "/ʃuːz/",
+                "zh": "鞋子",
+                "example": "My shoes are in the tray."
+              },
+              {
+                "word": "remove",
+                "phonetic": "/rɪˈmuːv/",
+                "zh": "脱下;移开",
+                "example": "Please remove your shoes."
+              },
+              {
+                "word": "pair",
+                "phonetic": "/peə(r)/",
+                "zh": "一双",
+                "example": "I have a pair of blue shoes."
+              }
+            ],
+            "detailBullets": [
+              "Security officers may ask passengers to take off their shoes.",
+              "The shoes should be placed where they can be scanned clearly."
+            ],
+            "nextPageTitle": "Removing Your Shoes"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_shoes-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_shoes-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.1043384693287037,
+            "score": 0.9738283157348633,
+            "bbox": {
+              "x": 0.24348958333333334,
+              "y": 0.47800925925925924,
+              "w": 0.3704427083333333,
+              "h": 0.41087962962962965
+            },
+            "bboxCoverage": 0.7182797154116464,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "shoes-b0c054e8_left-shoe",
+          "label": "left shoe",
+          "zhLabel": "左鞋",
+          "groundingPhrase": "left shoe",
+          "bbox": {
+            "x": 0.24479166666666666,
+            "y": 0.4791666666666667,
+            "w": 0.287109375,
+            "h": 0.36689814814814814
+          },
+          "grounding": {
+            "phrase": "left shoe",
+            "bbox": {
+              "x": 0.245,
+              "y": 0.49,
+              "w": 0.24,
+              "h": 0.34
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "left shoe"
+          },
+          "sentence": "Point to the left shoe in the picture.",
+          "zh": "左鞋",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about left shoe.",
+          "confidence": 0.78,
+          "reason": "left shoe is a detail-frame hotspot on shoes.",
+          "detail": {
+            "title": "left shoe",
+            "summary": "left shoe is a visible part of the Removing Your Shoes detail page.",
+            "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+            "vocabulary": [
+              {
+                "word": "left shoe",
+                "zh": "左鞋",
+                "example": "Point to the left shoe in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Removing Your Shoes.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "left shoe detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_left-shoe-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_left-shoe-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.06250301408179013,
+            "score": 0.8906776905059814,
+            "bbox": {
+              "x": 0.24479166666666666,
+              "y": 0.4791666666666667,
+              "w": 0.287109375,
+              "h": 0.36689814814814814
+            },
+            "bboxCoverage": 0.7746352668512204,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "shoes-b0c054e8_right-shoe",
+          "label": "right shoe",
+          "zhLabel": "右鞋",
+          "groundingPhrase": "right shoe",
+          "bbox": {
+            "x": 0.3541666666666667,
+            "y": 0.4930555555555556,
+            "w": 0.24283854166666666,
+            "h": 0.27199074074074076
+          },
+          "grounding": {
+            "phrase": "right shoe",
+            "bbox": {
+              "x": 0.39,
+              "y": 0.42,
+              "w": 0.245,
+              "h": 0.32
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "right shoe"
+          },
+          "sentence": "Point to the right shoe in the picture.",
+          "zh": "右鞋",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about right shoe.",
+          "confidence": 0.78,
+          "reason": "right shoe is a detail-frame hotspot on shoes.",
+          "detail": {
+            "title": "right shoe",
+            "summary": "right shoe is a visible part of the Removing Your Shoes detail page.",
+            "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+            "vocabulary": [
+              {
+                "word": "right shoe",
+                "zh": "右鞋",
+                "example": "Point to the right shoe in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Removing Your Shoes.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "right shoe detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_right-shoe-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_right-shoe-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.03557972849151234,
+            "score": 0.8327043652534485,
+            "bbox": {
+              "x": 0.3541666666666667,
+              "y": 0.4930555555555556,
+              "w": 0.24283854166666666,
+              "h": 0.27199074074074076
+            },
+            "bboxCoverage": 0.5477146876980663,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "shoes-b0c054e8_security-tray",
+          "label": "tray",
+          "zhLabel": "托盘",
+          "groundingPhrase": "security tray",
+          "bbox": {
+            "x": 0.6790364583333334,
+            "y": 0.5810185185185185,
+            "w": 0.30078125,
+            "h": 0.28125
+          },
+          "grounding": {
+            "phrase": "security tray",
+            "bbox": {
+              "x": 0.7,
+              "y": 0.58,
+              "w": 0.285,
+              "h": 0.24
+            },
+            "confidence": 0.76,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "tray"
+          },
+          "sentence": "Point to the tray in the picture.",
+          "zh": "托盘",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about tray.",
+          "confidence": 0.76,
+          "reason": "tray is a detail-frame hotspot on shoes.",
+          "detail": {
+            "title": "tray",
+            "summary": "tray is a visible part of the Removing Your Shoes detail page.",
+            "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+            "vocabulary": [
+              {
+                "word": "tray",
+                "zh": "托盘",
+                "example": "Point to the tray in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Removing Your Shoes.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "tray detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_security-tray-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_security-tray-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.059288495852623455,
+            "score": 0.9578717947006226,
+            "bbox": {
+              "x": 0.6790364583333334,
+              "y": 0.5810185185185185,
+              "w": 0.30078125,
+              "h": 0.28125
+            },
+            "bboxCoverage": 0.7764578663771627,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "shoes-b0c054e8_screening-sign",
+          "label": "screening sign",
+          "zhLabel": "安检指示牌",
+          "groundingPhrase": "security screening sign",
+          "bbox": {
+            "x": 0.8404947916666666,
+            "y": 0.34953703703703703,
+            "w": 0.12630208333333334,
+            "h": 0.1423611111111111
+          },
+          "grounding": {
+            "phrase": "security screening sign",
+            "bbox": {
+              "x": 0.84,
+              "y": 0.36,
+              "w": 0.12,
+              "h": 0.14
+            },
+            "confidence": 0.72,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "screening sign"
+          },
+          "sentence": "Point to the screening sign in the picture.",
+          "zh": "安检指示牌",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about screening sign.",
+          "confidence": 0.72,
+          "reason": "screening sign is a detail-frame hotspot on shoes.",
+          "detail": {
+            "title": "screening sign",
+            "summary": "screening sign is a visible part of the Removing Your Shoes detail page.",
+            "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+            "vocabulary": [
+              {
+                "word": "screening sign",
+                "zh": "安检指示牌",
+                "example": "Point to the screening sign in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Removing Your Shoes.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "screening sign detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_screening-sign-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/shoes-b0c054e8_screening-sign-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.017507294077932098,
+            "score": 0.9924975633621216,
+            "bbox": {
+              "x": 0.8404947916666666,
+              "y": 0.34953703703703703,
+              "w": 0.12630208333333334,
+              "h": 0.1423611111111111
+            },
+            "bboxCoverage": 0.8288213580067453,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:28.268Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6927,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:28.268Z"
+    },
+    "security-check-sign-9591f919": {
+      "rootHotspotId": "security-check-sign-9591f919",
+      "nodeId": "showcase_node_security-check-sign-9591f919",
+      "title": "At the Security Check Sign",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-check-sign-9591f919-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/security-check-sign-9591f919-detail.png",
+      "hotspots": [
+        {
+          "id": "security-check-sign-9591f919_security-sign-main",
+          "label": "security check sign",
+          "zhLabel": "安检标志",
+          "groundingPhrase": "large security check sign",
+          "bbox": {
+            "x": 0.3489583333333333,
+            "y": 0.3101851851851852,
+            "w": 0.3092447916666667,
+            "h": 0.32407407407407407
+          },
+          "grounding": {
+            "phrase": "large security check sign",
+            "bbox": {
+              "x": 0.35,
+              "y": 0.29,
+              "w": 0.325,
+              "h": 0.35
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "security check sign"
+          },
+          "sentence": "Please follow the signs to the security check.",
+          "zh": "安检标志",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about security check sign.",
+          "confidence": 0.9,
+          "reason": "security check sign is a detail-frame hotspot on security check sign.",
+          "detail": {
+            "title": "Security Check Sign",
+            "summary": "This sign shows passengers where to go for screening before entering the boarding area.",
+            "useCase": "It is used in the airport to guide travelers to the security screening line.",
+            "vocabulary": [
+              {
+                "word": "security check",
+                "phonetic": "/sɪˈkjʊrəti tʃek/",
+                "zh": "安全检查;安检",
+                "example": "We need to go through security check now."
+              },
+              {
+                "word": "sign",
+                "phonetic": "/saɪn/",
+                "zh": "标志;指示牌",
+                "example": "I saw the sign near the entrance."
+              },
+              {
+                "word": "follow",
+                "phonetic": "/ˈfɒləʊ/",
+                "zh": "跟随;按照",
+                "example": "Please follow the sign to the gate."
+              }
+            ],
+            "detailBullets": [
+              "This sign helps passengers find the correct line.",
+              "You often see this sign before baggage screening and body screening."
+            ],
+            "nextPageTitle": "At the Security Check Sign"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_security-sign-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_security-sign-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.09606632185570987,
+            "score": 0.9463677406311035,
+            "bbox": {
+              "x": 0.3489583333333333,
+              "y": 0.3101851851851852,
+              "w": 0.3092447916666667,
+              "h": 0.32407407407407407
+            },
+            "bboxCoverage": 0.8754734288081433,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-check-sign-9591f919_passengers",
+          "label": "passengers",
+          "zhLabel": "旅客",
+          "groundingPhrase": "passengers walking",
+          "bbox": {
+            "x": 0.1953125,
+            "y": 0.41435185185185186,
+            "w": 0.09244791666666667,
+            "h": 0.46296296296296297
+          },
+          "grounding": {
+            "phrase": "passengers walking",
+            "bbox": {
+              "x": 0.04,
+              "y": 0.38,
+              "w": 0.28,
+              "h": 0.5
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "passengers"
+          },
+          "sentence": "Point to the passengers in the picture.",
+          "zh": "旅客",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about passengers.",
+          "confidence": 0.78,
+          "reason": "passengers is a detail-frame hotspot on security check sign.",
+          "detail": {
+            "title": "passengers",
+            "summary": "passengers is a visible part of the At the Security Check Sign detail page.",
+            "useCase": "It is used in the airport to guide travelers to the security screening line.",
+            "vocabulary": [
+              {
+                "word": "passengers",
+                "zh": "旅客",
+                "example": "Point to the passengers in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to At the Security Check Sign.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "passengers detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_passengers-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_passengers-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.02670476466049383,
+            "score": 0.9479058980941772,
+            "bbox": {
+              "x": 0.1953125,
+              "y": 0.41435185185185186,
+              "w": 0.09244791666666667,
+              "h": 0.46296296296296297
+            },
+            "bboxCoverage": 0.3057140101410935,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-check-sign-9591f919_screening-line",
+          "label": "screening line",
+          "zhLabel": "安检排队线",
+          "groundingPhrase": "screening line barrier",
+          "bbox": {
+            "x": 0.7708333333333334,
+            "y": 0.5810185185185185,
+            "w": 0.22916666666666666,
+            "h": 0.3784722222222222
+          },
+          "grounding": {
+            "phrase": "screening line barrier",
+            "bbox": {
+              "x": 0.77,
+              "y": 0.6,
+              "w": 0.22,
+              "h": 0.32
+            },
+            "confidence": 0.76,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "screening line"
+          },
+          "sentence": "Point to the screening line in the picture.",
+          "zh": "安检排队线",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about screening line.",
+          "confidence": 0.76,
+          "reason": "screening line is a detail-frame hotspot on security check sign.",
+          "detail": {
+            "title": "screening line",
+            "summary": "screening line is a visible part of the At the Security Check Sign detail page.",
+            "useCase": "It is used in the airport to guide travelers to the security screening line.",
+            "vocabulary": [
+              {
+                "word": "screening line",
+                "zh": "安检排队线",
+                "example": "Point to the screening line in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to At the Security Check Sign.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "screening line detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_screening-line-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_screening-line-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.026420687451774692,
+            "score": 0.8940838575363159,
+            "bbox": {
+              "x": 0.7708333333333334,
+              "y": 0.5810185185185185,
+              "w": 0.22916666666666666,
+              "h": 0.3784722222222222
+            },
+            "bboxCoverage": 0.8061313406387564,
+            "edgeTouchRatio": 0.0072441034708952455,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-check-sign-9591f919_scanner-area",
+          "label": "scanner area",
+          "zhLabel": "扫描区",
+          "groundingPhrase": "scanner and tray",
+          "bbox": {
+            "x": 0.7044270833333334,
+            "y": 0.42824074074074076,
+            "w": 0.150390625,
+            "h": 0.2662037037037037
+          },
+          "grounding": {
+            "phrase": "scanner and tray",
+            "bbox": {
+              "x": 0.62,
+              "y": 0.43,
+              "w": 0.23,
+              "h": 0.28
+            },
+            "confidence": 0.76,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "scanner area"
+          },
+          "sentence": "Point to the scanner area in the picture.",
+          "zh": "扫描区",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about scanner area.",
+          "confidence": 0.76,
+          "reason": "scanner area is a detail-frame hotspot on security check sign.",
+          "detail": {
+            "title": "scanner area",
+            "summary": "scanner area is a visible part of the At the Security Check Sign detail page.",
+            "useCase": "It is used in the airport to guide travelers to the security screening line.",
+            "vocabulary": [
+              {
+                "word": "scanner area",
+                "zh": "扫描区",
+                "example": "Point to the scanner area in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to At the Security Check Sign.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "scanner area detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_scanner-area-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_scanner-area-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.024258837287808643,
+            "score": 0.8002755045890808,
+            "bbox": {
+              "x": 0.7044270833333334,
+              "y": 0.42824074074074076,
+              "w": 0.150390625,
+              "h": 0.2662037037037037
+            },
+            "bboxCoverage": 0.5838151487529107,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "security-check-sign-9591f919_direction-arrow",
+          "label": "direction arrow",
+          "zhLabel": "方向箭头",
+          "groundingPhrase": "blue direction arrow",
+          "bbox": {
+            "x": 0.2545572916666667,
+            "y": 0.7835648148148148,
+            "w": 0.23893229166666666,
+            "h": 0.125
+          },
+          "grounding": {
+            "phrase": "blue direction arrow",
+            "bbox": {
+              "x": 0.26,
+              "y": 0.79,
+              "w": 0.22,
+              "h": 0.12
+            },
+            "confidence": 0.72,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "direction arrow"
+          },
+          "sentence": "Point to the direction arrow in the picture.",
+          "zh": "方向箭头",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about direction arrow.",
+          "confidence": 0.72,
+          "reason": "direction arrow is a detail-frame hotspot on security check sign.",
+          "detail": {
+            "title": "direction arrow",
+            "summary": "direction arrow is a visible part of the At the Security Check Sign detail page.",
+            "useCase": "It is used in the airport to guide travelers to the security screening line.",
+            "vocabulary": [
+              {
+                "word": "direction arrow",
+                "zh": "方向箭头",
+                "example": "Point to the direction arrow in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to At the Security Check Sign.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "direction arrow detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_direction-arrow-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/security-check-sign-9591f919_direction-arrow-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.014267156153549383,
+            "score": 0.9271882772445679,
+            "bbox": {
+              "x": 0.2545572916666667,
+              "y": 0.7835648148148148,
+              "w": 0.23893229166666666,
+              "h": 0.125
+            },
+            "bboxCoverage": 0.8642243621054353,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:36.021Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6750,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:36.021Z"
+    },
+    "water-bottle-7c84dea7": {
+      "rootHotspotId": "water-bottle-7c84dea7",
+      "nodeId": "showcase_node_water-bottle-7c84dea7",
+      "title": "Liquids and Water Bottles",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/water-bottle-7c84dea7-detail.png",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/water-bottle-7c84dea7-detail.png",
+      "hotspots": [
+        {
+          "id": "water-bottle-7c84dea7_water-bottle-main",
+          "label": "water bottle",
+          "zhLabel": "水瓶",
+          "groundingPhrase": "clear water bottle",
+          "bbox": {
+            "x": 0.3118489583333333,
+            "y": 0.17824074074074073,
+            "w": 0.13802083333333334,
+            "h": 0.7152777777777778
+          },
+          "grounding": {
+            "phrase": "clear water bottle",
+            "bbox": {
+              "x": 0.31,
+              "y": 0.15,
+              "w": 0.16,
+              "h": 0.75
+            },
+            "confidence": 0.9,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "water bottle"
+          },
+          "sentence": "You cannot take a full water bottle through security.",
+          "zh": "水瓶",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about water bottle.",
+          "confidence": 0.9,
+          "reason": "water bottle is a detail-frame hotspot on water bottle.",
+          "detail": {
+            "title": "Water Bottle",
+            "summary": "Liquids are checked carefully at airport security, so a water bottle is useful vocabulary in this scene.",
+            "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+            "vocabulary": [
+              {
+                "word": "water bottle",
+                "phonetic": "/ˈwɔːtə ˌbɒtl/",
+                "zh": "水瓶",
+                "example": "Is this water bottle empty?"
+              },
+              {
+                "word": "liquid",
+                "phonetic": "/ˈlɪkwɪd/",
+                "zh": "液体",
+                "example": "Liquids must follow the airport rules."
+              },
+              {
+                "word": "empty",
+                "phonetic": "/ˈempti/",
+                "zh": "空的",
+                "example": "Please make sure the bottle is empty."
+              }
+            ],
+            "detailBullets": [
+              "Airport security often has special rules for liquids.",
+              "An empty bottle is usually easier to carry through security."
+            ],
+            "nextPageTitle": "Liquids and Water Bottles"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_water-bottle-main-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_water-bottle-main-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.08514404296875,
+            "score": 0.9922477006912231,
+            "bbox": {
+              "x": 0.3118489583333333,
+              "y": 0.17824074074074073,
+              "w": 0.13802083333333334,
+              "h": 0.7152777777777778
+            },
+            "bboxCoverage": 0.8226936246141973,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "water-bottle-7c84dea7_liquid",
+          "label": "liquid",
+          "zhLabel": "液体",
+          "groundingPhrase": "water inside bottle",
+          "bbox": {
+            "x": 0.3125,
+            "y": 0.3425925925925926,
+            "w": 0.13541666666666666,
+            "h": 0.39467592592592593
+          },
+          "grounding": {
+            "phrase": "water inside bottle",
+            "bbox": {
+              "x": 0.315,
+              "y": 0.34,
+              "w": 0.15,
+              "h": 0.38
+            },
+            "confidence": 0.78,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "liquid"
+          },
+          "sentence": "Point to the liquid in the picture.",
+          "zh": "液体",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about liquid.",
+          "confidence": 0.78,
+          "reason": "liquid is a detail-frame hotspot on water bottle.",
+          "detail": {
+            "title": "liquid",
+            "summary": "Liquids must follow the airport rules.",
+            "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+            "vocabulary": [
+              {
+                "word": "liquid",
+                "phonetic": "/ˈlɪkwɪd/",
+                "zh": "液体",
+                "example": "Liquids must follow the airport rules."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Liquids and Water Bottles.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "liquid detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_liquid-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_liquid-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.04807460455246913,
+            "score": 0.915864109992981,
+            "bbox": {
+              "x": 0.3125,
+              "y": 0.3425925925925926,
+              "w": 0.13541666666666666,
+              "h": 0.39467592592592593
+            },
+            "bboxCoverage": 0.8321516330951154,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "water-bottle-7c84dea7_security-tray",
+          "label": "security tray",
+          "zhLabel": "安检托盘",
+          "groundingPhrase": "security tray",
+          "bbox": {
+            "x": 0.5286458333333334,
+            "y": 0.7129629629629629,
+            "w": 0.4134114583333333,
+            "h": 0.20833333333333334
+          },
+          "grounding": {
+            "phrase": "security tray",
+            "bbox": {
+              "x": 0.52,
+              "y": 0.72,
+              "w": 0.38,
+              "h": 0.2
+            },
+            "confidence": 0.76,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "security tray"
+          },
+          "sentence": "Point to the security tray in the picture.",
+          "zh": "安检托盘",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about security tray.",
+          "confidence": 0.76,
+          "reason": "security tray is a detail-frame hotspot on water bottle.",
+          "detail": {
+            "title": "security tray",
+            "summary": "security tray is a visible part of the Liquids and Water Bottles detail page.",
+            "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+            "vocabulary": [
+              {
+                "word": "security tray",
+                "zh": "安检托盘",
+                "example": "Point to the security tray in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Liquids and Water Bottles.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "security tray detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_security-tray-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_security-tray-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.0464989932966821,
+            "score": 0.9169381856918335,
+            "bbox": {
+              "x": 0.5286458333333334,
+              "y": 0.7129629629629629,
+              "w": 0.4134114583333333,
+              "h": 0.20833333333333334
+            },
+            "bboxCoverage": 0.8453647463337634,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "water-bottle-7c84dea7_scanner",
+          "label": "scanner",
+          "zhLabel": "扫描机",
+          "groundingPhrase": "security scanner",
+          "bbox": {
+            "x": 0.8033854166666666,
+            "y": 0.38310185185185186,
+            "w": 0.19661458333333334,
+            "h": 0.45601851851851855
+          },
+          "grounding": {
+            "phrase": "security scanner",
+            "bbox": {
+              "x": 0.82,
+              "y": 0.35,
+              "w": 0.175,
+              "h": 0.47
+            },
+            "confidence": 0.74,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "scanner"
+          },
+          "sentence": "Point to the scanner in the picture.",
+          "zh": "扫描机",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about scanner.",
+          "confidence": 0.74,
+          "reason": "scanner is a detail-frame hotspot on water bottle.",
+          "detail": {
+            "title": "scanner",
+            "summary": "scanner is a visible part of the Liquids and Water Bottles detail page.",
+            "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+            "vocabulary": [
+              {
+                "word": "scanner",
+                "zh": "扫描机",
+                "example": "Point to the scanner in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Liquids and Water Bottles.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "scanner detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_scanner-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_scanner-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.05013171537422839,
+            "score": 0.9341087341308594,
+            "bbox": {
+              "x": 0.8033854166666666,
+              "y": 0.38310185185185186,
+              "w": 0.19661458333333334,
+              "h": 0.45601851851851855
+            },
+            "bboxCoverage": 0.8009952975977704,
+            "edgeTouchRatio": 0.002194498722380881,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        },
+        {
+          "id": "water-bottle-7c84dea7_empty-bottle-inset",
+          "label": "empty bottle",
+          "zhLabel": "空瓶",
+          "groundingPhrase": "tilted empty bottle",
+          "bbox": {
+            "x": 0.6653645833333334,
+            "y": 0.4074074074074074,
+            "w": 0.123046875,
+            "h": 0.17824074074074073
+          },
+          "grounding": {
+            "phrase": "tilted empty bottle",
+            "bbox": {
+              "x": 0.64,
+              "y": 0.39,
+              "w": 0.145,
+              "h": 0.18
+            },
+            "confidence": 0.72,
+            "source": "gpt_vision_bbox",
+            "rawLabel": "empty bottle"
+          },
+          "sentence": "Point to the empty bottle in the picture.",
+          "zh": "空瓶",
+          "nextPrompt": "Create a deeper illustrated English-learning detail about empty bottle.",
+          "confidence": 0.72,
+          "reason": "empty bottle is a detail-frame hotspot on water bottle.",
+          "detail": {
+            "title": "empty bottle",
+            "summary": "empty bottle is a visible part of the Liquids and Water Bottles detail page.",
+            "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+            "vocabulary": [
+              {
+                "word": "empty bottle",
+                "zh": "空瓶",
+                "example": "Point to the empty bottle in the airport security scene."
+              }
+            ],
+            "detailBullets": [
+              "This hotspot belongs to Liquids and Water Bottles.",
+              "Its mask is generated from the detail frame, not copied from the root image."
+            ],
+            "nextPageTitle": "empty bottle detail"
+          },
+          "drill": {
+            "state": "idle"
+          },
+          "source": "grounded_sam_mask",
+          "status": "mask_generated",
+          "mask": {
+            "maskUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_empty-bottle-inset-mask.png",
+            "cutoutUrl": "/layer-demo-showcase/security-tray/detail-masks/water-bottle-7c84dea7_empty-bottle-inset-cutout.png",
+            "width": 1536,
+            "height": 864,
+            "areaRatio": 0.015614450713734568,
+            "score": 0.8827621936798096,
+            "bbox": {
+              "x": 0.6653645833333334,
+              "y": 0.4074074074074074,
+              "w": 0.123046875,
+              "h": 0.17824074074074073
+            },
+            "bboxCoverage": 0.6806067754892057,
+            "edgeTouchRatio": 0,
+            "componentCount": 1,
+            "quality": {
+              "accepted": true
+            },
+            "source": "sam_vit_b",
+            "postprocess": {
+              "blurRadius": 1,
+              "dilatePixels": 2,
+              "erodePixels": 0,
+              "minComponentArea": 64
+            }
+          }
+        }
+      ],
+      "diagnostics": {
+        "imageModel": "gpt-image-2",
+        "visionModel": "detail-frame-tuned-bboxes",
+        "createdAt": "2026-05-04T09:45:43.691Z",
+        "rawHotspotCount": 5,
+        "filteredHotspotCount": 5,
+        "warnings": [
+          "detail_hotspots_ready",
+          "detail_masks_ready"
+        ],
+        "autoLabel": {
+          "enabled": true,
+          "mode": "local",
+          "groundingProvider": "detail-frame-tuned-bboxes",
+          "segmentationProvider": "sam_vit_b",
+          "requestedHotspotCount": 5,
+          "groundedCount": 5,
+          "maskCount": 5,
+          "fallbackCount": 0,
+          "totalDurationMs": 6689,
+          "warnings": [
+            "detail_hotspots_ready",
+            "detail_masks_ready"
+          ]
+        }
+      },
+      "updatedAt": "2026-05-04T09:45:43.691Z"
+    }
+  },
+  "segmentationProvider": "sam_vit_b",
+  "updatedAt": "2026-05-04T09:45:43.691Z"
+}

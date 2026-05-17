@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "provider": "gpt-image-2",
+  "rootImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+  "items": {
+    "suitcase-3b023f26": {
+      "hotspotId": "suitcase-3b023f26",
+      "label": "suitcase",
+      "detailTitle": "Checking Your Suitcase",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: suitcase\n- Chinese label: 行李箱\n- Learning title: Checking Your Suitcase\n- English sentence: Put your suitcase on the conveyor belt.\n- Chinese explanation: 请把你的行李箱放到传送带上。\n- Use case: In this scene, the suitcase is next to the screening machine, ready for inspection.\n- Summary: A suitcase is the main piece of luggage that passengers place on the scanner belt at security.\nUseful vocabulary for callouts:\n- suitcase / Chinese: 行李箱 / Example: My suitcase is blue.\n- conveyor belt / Chinese: 传送带 / Example: Put your bag on the conveyor belt.\n- luggage / Chinese: 行李 / Example: Please watch your luggage.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: Checking Your Suitcase\n- One short readable English sentence: Put your suitcase on the conveyor belt.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "29318f5467f4",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/suitcase-3b023f26-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/suitcase-3b023f26-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/suitcase-3b023f26-marked-parent.png",
+      "createdAt": "2026-05-04T08:46:14.196Z",
+      "updatedAt": "2026-05-04T09:55:17.524Z",
+      "bytes": 2304776,
+      "durationMs": 53820,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/suitcase-3b023f26-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    },
+    "security-tray-7c4a252f": {
+      "hotspotId": "security-tray-7c4a252f",
+      "label": "security tray",
+      "detailTitle": "Using a Security Tray",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: security tray\n- Chinese label: 安检托盘\n- Learning title: Using a Security Tray\n- English sentence: Put your belongings in the security tray.\n- Chinese explanation: 安检时,你需要把随身物品放进安检托盘里。\n- Use case: Passengers place small items, electronics, and documents in the tray before screening.\n- Summary: A security tray is used to hold personal items while they pass through the X-ray scanner.\nUseful vocabulary for callouts:\n- tray / Chinese: 托盘 / Example: Please put your phone in the tray.\n- belongings / Chinese: 随身物品 / Example: Keep your belongings together.\n- place / Chinese: 放置 / Example: Place your bag in the tray.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: Using a Security Tray\n- One short readable English sentence: Put your belongings in the security tray.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "7470f47f189b",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/security-tray-7c4a252f-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-tray-7c4a252f-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/security-tray-7c4a252f-marked-parent.png",
+      "createdAt": "2026-05-04T08:47:08.029Z",
+      "updatedAt": "2026-05-04T09:55:17.690Z",
+      "bytes": 2419283,
+      "durationMs": 52554,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/security-tray-7c4a252f-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    },
+    "laptop-c026ed08": {
+      "hotspotId": "laptop-c026ed08",
+      "label": "laptop",
+      "detailTitle": "Taking Out Your Laptop",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: laptop\n- Chinese label: 笔记本电脑\n- Learning title: Taking Out Your Laptop\n- English sentence: Please take your laptop out of your bag.\n- Chinese explanation: 在机场安检时,工作人员常常要求你把笔记本电脑从包里拿出来。\n- Use case: In this scene, the laptop is ready to be screened on the security counter.\n- Summary: A laptop is a common electronic item that passengers may need to place separately in a tray.\nUseful vocabulary for callouts:\n- laptop / Chinese: 笔记本电脑 / Example: My laptop is in my backpack.\n- take out / Chinese: 拿出来 / Example: Please take out your laptop.\n- electronics / Chinese: 电子设备 / Example: Put your electronics in the tray.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: Taking Out Your Laptop\n- One short readable English sentence: Please take your laptop out of your bag.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "4e1cc1feff2a",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/laptop-c026ed08-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/laptop-c026ed08-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/laptop-c026ed08-marked-parent.png",
+      "createdAt": "2026-05-04T08:48:00.603Z",
+      "updatedAt": "2026-05-04T09:55:17.853Z",
+      "bytes": 2426248,
+      "durationMs": 57525,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/laptop-c026ed08-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    },
+    "shoes-b0c054e8": {
+      "hotspotId": "shoes-b0c054e8",
+      "label": "shoes",
+      "detailTitle": "Removing Your Shoes",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: shoes\n- Chinese label: 鞋子\n- Learning title: Removing Your Shoes\n- English sentence: Please remove your shoes and place them in the tray.\n- Chinese explanation: 请脱下鞋子,并把它们放进托盘里。\n- Use case: In this scene, the shoes are ready to be checked separately before the passenger continues.\n- Summary: Shoes may need to be removed during airport screening in some places.\nUseful vocabulary for callouts:\n- shoes / Chinese: 鞋子 / Example: My shoes are in the tray.\n- remove / Chinese: 脱下;移开 / Example: Please remove your shoes.\n- pair / Chinese: 一双 / Example: I have a pair of blue shoes.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: Removing Your Shoes\n- One short readable English sentence: Please remove your shoes and place them in the tray.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "e636ec1351e4",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/shoes-b0c054e8-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/shoes-b0c054e8-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/shoes-b0c054e8-marked-parent.png",
+      "createdAt": "2026-05-04T08:48:58.149Z",
+      "updatedAt": "2026-05-04T09:55:18.025Z",
+      "bytes": 2399611,
+      "durationMs": 64417,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/shoes-b0c054e8-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    },
+    "security-check-sign-9591f919": {
+      "hotspotId": "security-check-sign-9591f919",
+      "label": "security check sign",
+      "detailTitle": "At the Security Check Sign",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: security check sign\n- Chinese label: 安检标志\n- Learning title: At the Security Check Sign\n- English sentence: Please follow the signs to the security check.\n- Chinese explanation: 这是机场安检区域的标志,旅客可以根据标志前往安检处。\n- Use case: It is used in the airport to guide travelers to the security screening line.\n- Summary: This sign shows passengers where to go for screening before entering the boarding area.\nUseful vocabulary for callouts:\n- security check / Chinese: 安全检查;安检 / Example: We need to go through security check now.\n- sign / Chinese: 标志;指示牌 / Example: I saw the sign near the entrance.\n- follow / Chinese: 跟随;按照 / Example: Please follow the sign to the gate.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: At the Security Check Sign\n- One short readable English sentence: Please follow the signs to the security check.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "3a19c63cd663",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/security-check-sign-9591f919-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-check-sign-9591f919-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/security-check-sign-9591f919-marked-parent.png",
+      "createdAt": "2026-05-04T08:50:02.581Z",
+      "updatedAt": "2026-05-04T09:55:18.192Z",
+      "bytes": 2656137,
+      "durationMs": 48245,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/security-check-sign-9591f919-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    },
+    "water-bottle-7c84dea7": {
+      "hotspotId": "water-bottle-7c84dea7",
+      "label": "water bottle",
+      "detailTitle": "Liquids and Water Bottles",
+      "prompt": "You are continuing an illustrated English-learning flipbook.\nThe reference image marks the clicked subject with a red circle. The final image must NOT include the red circle.\nThe parent page is an airport-security English learning illustration.\nParent scene topic: 机场安检英语场景\nParent visual style: warm paper-like educational illustration, clean ink outlines, soft muted colors, simple shapes, teaching-card feel.\nThe clicked subject is:\n- English label: water bottle\n- Chinese label: 水瓶\n- Learning title: Liquids and Water Bottles\n- English sentence: You cannot take a full water bottle through security.\n- Chinese explanation: 在机场安检时,装满水的水瓶通常不能直接带过去。\n- Use case: The bottle is on the counter as an item that may need to be emptied or removed before screening.\n- Summary: Liquids are checked carefully at airport security, so a water bottle is useful vocabulary in this scene.\nUseful vocabulary for callouts:\n- water bottle / Chinese: 水瓶 / Example: Is this water bottle empty?\n- liquid / Chinese: 液体 / Example: Liquids must follow the airport rules.\n- empty / Chinese: 空的 / Example: Please make sure the bottle is empty.\nGenerate the next page as a complete new 16:9 illustrated detail page.\nDo not crop the parent image. Redraw a new coherent page.\nThe clicked subject must become the main visual anchor, large and clear, occupying 35%-55% of the canvas.\nKeep a small amount of airport-security context, such as a tray, scanner belt, counter, queue sign, or passenger action, but do not let other objects dominate.\nInclude inside the image:\n- A clear readable title: Liquids and Water Bottles\n- One short readable English sentence: You cannot take a full water bottle through security.\n- 2 to 4 short readable callout labels around the object.\n- A visual explanation of how this object is used at airport security.\nComposition requirements:\n- The clicked subject must be centered or slightly off-center, not cut off by the edge.\n- The page must work as the exact end frame of a first-frame/end-frame video transition.\n- Use stable composition, clean silhouettes, clear object boundaries, and enough empty space for future hover masks.\n- Text must be large, sparse, and readable; no dense paragraphs.\nStyle lock:\n- Match the parent page style: warm paper educational illustration, clean line art, same line weight, soft muted colors, not photorealistic.\n- Make it feel like the next page of the same illustrated learning book.\nAvoid:\n- old masks, red circles, cursor marks, bounding boxes, UI panels, buttons, app chrome, watermarks\n- tiny unreadable text, dense paragraphs, unrelated objects, photorealism, collage layout\n- putting the clicked subject at the extreme edge\nOutput one PNG-style 16:9 image.",
+      "promptHash": "3c7e634bee7e",
+      "imagePath": "public/layer-demo-showcase/security-tray/detail-frames/water-bottle-7c84dea7-detail.png",
+      "imageUrl": "/layer-demo-showcase/security-tray/detail-frames/water-bottle-7c84dea7-detail.png",
+      "provider": "gpt-image-2",
+      "status": "ready",
+      "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/water-bottle-7c84dea7-marked-parent.png",
+      "createdAt": "2026-05-04T08:50:50.843Z",
+      "updatedAt": "2026-05-04T09:55:18.369Z",
+      "bytes": 2623165,
+      "durationMs": 57446,
+      "referenceInputs": {
+        "rootImage": "public/layer-demo-showcase/security-tray/motion/root.png",
+        "markedParentImage": "public/layer-demo-showcase/security-tray/detail-frames/debug/water-bottle-7c84dea7-marked-parent.png",
+        "strategy": "try image reference pair first, then marked-parent-only, then text-only fallback"
+      }
+    }
+  },
+  "deprecated": {
+    "legacyMotionDetails": "public/layer-demo-showcase/security-tray/motion/*-detail.png",
+    "legacyLoopVideos": "public/layer-demo-showcase/security-tray/motion/*-loop.mp4"
+  }
+}
