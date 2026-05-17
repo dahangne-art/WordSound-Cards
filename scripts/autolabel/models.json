@@ -1,0 +1,90 @@
+{
+  "grounding": [
+    {
+      "id": "gpt_vision_bbox",
+      "type": "grounding",
+      "runtime": "node",
+      "enabled": true,
+      "priority": 60,
+      "requiresGpu": false
+    },
+    {
+      "id": "grounding_dino_swin_t",
+      "type": "grounding",
+      "runtime": "python",
+      "enabled": true,
+      "priority": 100,
+      "requiresGpu": false,
+      "checkpointPath": "models/grounding-dino/groundingdino_swint_ogc.pth",
+      "configPath": "models/grounding-dino/GroundingDINO_SwinT_OGC.py"
+    },
+    {
+      "id": "florence2_base",
+      "type": "grounding",
+      "runtime": "python",
+      "enabled": false,
+      "priority": 70,
+      "requiresGpu": false,
+      "modelName": "microsoft/Florence-2-base"
+    },
+    {
+      "id": "remote_grounding",
+      "type": "grounding",
+      "runtime": "http",
+      "enabled": false,
+      "priority": 90,
+      "endpointEnv": "AUTOLABEL_REMOTE_GROUNDING_URL"
+    }
+  ],
+  "segmentation": [
+    {
+      "id": "sam_vit_b",
+      "type": "segmentation",
+      "runtime": "python",
+      "enabled": true,
+      "priority": 80,
+      "requiresGpu": false,
+      "checkpointPath": "models/sam/sam_vit_b_01ec64.pth",
+      "modelType": "vit_b"
+    },
+    {
+      "id": "mobile_sam",
+      "type": "segmentation",
+      "runtime": "python",
+      "enabled": true,
+      "priority": 82,
+      "requiresGpu": false,
+      "checkpointPath": "models/mobile-sam/mobile_sam.pt",
+      "modelType": "vit_t"
+    },
+    {
+      "id": "sam_hq_vit_b",
+      "type": "segmentation",
+      "runtime": "python",
+      "enabled": false,
+      "priority": 70,
+      "requiresGpu": false,
+      "checkpointPath": "models/sam-hq/sam_hq_vit_b.pth",
+      "modelType": "vit_b"
+    },
+    {
+      "id": "sam2_hiera_tiny",
+      "type": "segmentation",
+      "runtime": "python",
+      "enabled": true,
+      "priority": 100,
+      "requiresGpu": false,
+      "checkpointPath": "models/sam2/sam2.1_hiera_tiny.pt",
+      "configPath": "models/sam2/sam2.1_hiera_t.yaml",
+      "modelType": "hiera_tiny"
+    },
+    {
+      "id": "remote_sam",
+      "type": "segmentation",
+      "runtime": "http",
+      "enabled": false,
+      "priority": 95,
+      "endpointEnv": "AUTOLABEL_REMOTE_SAM_URL"
+    }
+  ]
+}

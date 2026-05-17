@@ -1,5 +1,6 @@
 node_modules/
 .venv*/
+.venv-autolabel/
 __pycache__/
 *.pyc
 
@@ -30,6 +31,14 @@ pnpm-debug.log*
 .hermes/
 
 public/uploads/
+models/
+.next/autolabel/
+public/uploads/layer-demo-masks/
+public/uploads/layer-demo-cutouts/
+public/uploads/layer-demo-metadata/
+public/uploads/layer-demo-transitions/
+.next/layer-demo-sessions/
+.layer-demo/
 
 # Local agent/runtime state and browser snapshots
 .omx/
@@ -42,3 +51,4 @@ _baota_release/
 airport-vocab-gpt-image-2-1536x864.png
 enterprise-float-*.png
 variant-dropdown-*.png
+.gstack/
