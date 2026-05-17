@@ -26,7 +26,7 @@ import type {
 const OPENAI_1024_IMAGE_BASE_URL = "https://1024token.one/v1"
 const OPENAI_1024_IMAGE_MODEL = "gpt-image-2"
 const OPENAI_1024_IMAGE_TIMEOUT_MS = 300_000
-const FLX_IMAGE_BASE_URL = "https://flxapi.cc/v1"
+const FLX_IMAGE_BASE_URL = "http://flxapi.cc"
 const FLX_IMAGE_MODEL = "gpt-image-2"
 const FLX_IMAGE_TIMEOUT_MS = 300_000
 const FLX_IMAGE_ATTEMPTS_PER_CANDIDATE = 1
@@ -770,7 +770,19 @@ async function generateImageWithFreeFallbackApi({
 }
 
 function getPipelineCandidates(): ImagePipelineCandidate[] {
-  const candidates: ImagePipelineCandidate[] = [
+  const candidates: ImagePipelineCandidate[] = []
+
+  if (isOpenAiImageGatewayEnabled(FLX_IMAGE_GATEWAY)) {
+    candidates.push({
+      upstream: "flxapi",
+      model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
+      attemptsPerCandidate: FLX_IMAGE_ATTEMPTS_PER_CANDIDATE,
+      run: generateImageWithFlxApi,
+    })
+  }
+
+  candidates.push(
     {
       upstream: "openai_1024",
       model: getOpenAiImageGatewayModel(OPENAI_1024_IMAGE_GATEWAY),
@@ -804,17 +816,7 @@ function getPipelineCandidates(): ImagePipelineCandidate[] {
       endpoint: getFreeFallbackImageApiUrl(),
       run: generateImageWithFreeFallbackApi,
     },
-  ]
-
-  if (isOpenAiImageGatewayEnabled(FLX_IMAGE_GATEWAY)) {
-    candidates.push({
-      upstream: "flxapi",
-      model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
-      endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
-      attemptsPerCandidate: FLX_IMAGE_ATTEMPTS_PER_CANDIDATE,
-      run: generateImageWithFlxApi,
-    })
-  }
+  )
 
   return candidates
 }

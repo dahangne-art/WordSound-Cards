@@ -53,12 +53,18 @@ async function main() {
     ...loadEnvFile(path.join(process.cwd(), ".env.local")),
   }
 
-  const apiKey = env.OPENAI_IMAGE_API_KEY || env.GPT_IMAGE_API_KEY
+  const apiKey =
+    env.FLX_IMAGE_API_KEY || env.OPENAI_IMAGE_API_KEY || env.GPT_IMAGE_API_KEY
   const baseUrl =
-    env.OPENAI_IMAGE_BASE_URL || env.GPT_IMAGE_BASE_URL || "https://1024token.one/v1"
-  const model = env.OPENAI_IMAGE_MODEL || env.GPT_IMAGE_MODEL || "gpt-image-2"
+    env.FLX_IMAGE_BASE_URL ||
+    env.OPENAI_IMAGE_BASE_URL ||
+    env.GPT_IMAGE_BASE_URL ||
+    "http://flxapi.cc"
+  const model =
+    env.FLX_IMAGE_MODEL || env.OPENAI_IMAGE_MODEL || env.GPT_IMAGE_MODEL || "gpt-image-2"
   const timeoutMs = Number.parseInt(
     env.OPENAI_IMAGE_MULTI_N_TIMEOUT_MS ||
+      env.FLX_IMAGE_TIMEOUT_MS ||
       env.OPENAI_IMAGE_TIMEOUT_MS ||
       env.GPT_IMAGE_TIMEOUT_MS ||
       "300000",
@@ -72,7 +78,7 @@ async function main() {
       JSON.stringify(
         {
           ok: false,
-          reason: "missing OPENAI_IMAGE_API_KEY/GPT_IMAGE_API_KEY",
+          reason: "missing FLX_IMAGE_API_KEY/OPENAI_IMAGE_API_KEY/GPT_IMAGE_API_KEY",
           requestedCount,
           returnedCount: 0,
           supportsMultiN: false,

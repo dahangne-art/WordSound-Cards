@@ -500,7 +500,7 @@ async function callOpenAiImageGateway(asset, gateway) {
       : readEnv("OPENAI_IMAGE_API_KEY", "GPT_IMAGE_API_KEY")
   const baseUrl =
     gateway === "flx"
-      ? readEnv("FLX_IMAGE_BASE_URL") ?? "https://flxapi.cc/v1"
+      ? readEnv("FLX_IMAGE_BASE_URL") ?? "http://flxapi.cc"
       : readEnv("OPENAI_IMAGE_BASE_URL", "GPT_IMAGE_BASE_URL")
   const model =
     gateway === "flx"
@@ -616,12 +616,12 @@ function mergeManifestAssets(existingAssets, generatedAssets) {
 
 async function generateAsset(asset, reference) {
   const candidates = [
+    ["flx_image_gateway_text", () => callOpenAiImageGateway(asset, "flx")],
     ["ithnik_gemini_native_reference", () => callIthnikGeminiNative(asset, reference)],
     ["ithnik_gemini_chat_reference", () => callIthnikChatReference(asset, reference, "gemini")],
     ["ithnik_openai_chat_reference", () => callIthnikChatReference(asset, reference, "openai")],
     ["openai_image_gateway_text", () => callOpenAiImageGateway(asset, "openai")],
     ["justicewonderful_text", () => callJusticeWonderful(asset)],
-    ["flx_image_gateway_text", () => callOpenAiImageGateway(asset, "flx")],
   ]
 
   const attempts = []
