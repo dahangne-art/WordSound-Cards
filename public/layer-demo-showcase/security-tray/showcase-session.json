@@ -1,0 +1,1779 @@
+{
+  "session": {
+    "id": "showcase_security_tray",
+    "rootNodeId": "ld_cf298f45-9535-4cec-b201-38263616bd1e",
+    "currentNodeId": "ld_cf298f45-9535-4cec-b201-38263616bd1e",
+    "nodes": {
+      "ld_cf298f45-9535-4cec-b201-38263616bd1e": {
+        "id": "ld_cf298f45-9535-4cec-b201-38263616bd1e",
+        "userPrompt": "机场安检英语场景",
+        "imagePrompt": "Create a clean 16:9 educational illustration for English learning.\n\nTopic: 机场安检英语场景\n\nRequirements:\n- One complete coherent scene, not a collage.\n- 6 to 8 clearly separated foreground objects.\n- Each important object should be large enough and visually distinct.\n- Minimal overlap between objects.\n- Clean outlines and simple shapes.\n- Warm paper-like teaching material style matching an educational vocabulary card product.\n- No tiny labels, no dense text, no crowded background.\n- The scene should include objects useful for English learning.\n- Avoid photorealism. Use clean educational illustration.\n- Leave enough visual breathing room around major objects so they can be highlighted later.\n- Do not add decorative UI panels, app chrome, watermarks, or tiny unreadable text.",
+        "imageUrl": "/layer-demo-showcase/security-tray/root.png",
+        "imageWidth": 1536,
+        "imageHeight": 864,
+        "hotspots": [
+          {
+            "id": "suitcase-3b023f26",
+            "label": "suitcase",
+            "zhLabel": "行李箱",
+            "groundingPhrase": "blue suitcase on the right side",
+            "bbox": {
+              "x": 0.7222368717193604,
+              "y": 0.3553103804588318,
+              "w": 0.2391822338104248,
+              "h": 0.5971626043319702
+            },
+            "sentence": "Put your suitcase on the conveyor belt.",
+            "zh": "请把你的行李箱放到传送带上。",
+            "nextPrompt": "Create a detailed English learning page about suitcases at airport security, including conveyor belt instructions and baggage vocabulary.",
+            "confidence": 0.99,
+            "reason": "The suitcase is one of the largest and clearest objects in the image and is central to airport travel vocabulary.",
+            "detail": {
+              "title": "Suitcase",
+              "summary": "A suitcase is the main piece of luggage that passengers place on the scanner belt at security.",
+              "useCase": "In this scene, the suitcase is next to the screening machine, ready for inspection.",
+              "vocabulary": [
+                {
+                  "word": "suitcase",
+                  "phonetic": "/ˈsuːtkeɪs/",
+                  "zh": "行李箱",
+                  "example": "My suitcase is blue."
+                },
+                {
+                  "word": "conveyor belt",
+                  "phonetic": "/kənˈveɪə belt/",
+                  "zh": "传送带",
+                  "example": "Put your bag on the conveyor belt."
+                },
+                {
+                  "word": "luggage",
+                  "phonetic": "/ˈlʌɡɪdʒ/",
+                  "zh": "行李",
+                  "example": "Please watch your luggage."
+                }
+              ],
+              "detailBullets": [
+                "Suitcases are scanned before passengers enter the secure area.",
+                "You may hear staff give instructions about placing luggage on the belt."
+              ],
+              "nextPageTitle": "Checking Your Suitcase"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "suitcase",
+              "bbox": {
+                "x": 0.7222368717193604,
+                "y": 0.3553103804588318,
+                "w": 0.2391822338104248,
+                "h": 0.5971626043319702
+              },
+              "confidence": 0.3299560844898224,
+              "source": "grounding_dino",
+              "rawLabel": "suitcase luggage suitcase side"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-suitcase-3b023f26-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.11849335093557099,
+              "score": 0.98312908411026,
+              "bbox": {
+                "x": 0.7220052083333334,
+                "y": 0.35648148148148145,
+                "w": 0.23958333333333334,
+                "h": 0.6018518518518519
+              },
+              "bboxCoverage": 0.9866882398136411,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "security-tray-7c4a252f",
+            "label": "security tray",
+            "zhLabel": "安检托盘",
+            "groundingPhrase": "gray tray in the center of the counter",
+            "bbox": {
+              "x": 0.22676602005958557,
+              "y": 0.45188508182764053,
+              "w": 0.3284494876861572,
+              "h": 0.23889999091625214
+            },
+            "sentence": "Put your belongings in the security tray.",
+            "zh": "安检时,你需要把随身物品放进安检托盘里。",
+            "nextPrompt": "Create a detailed English learning page about security trays at the airport, including instructions for placing personal items inside.",
+            "confidence": 0.98,
+            "reason": "The tray is central, clearly separated, and essential for learning practical airport security vocabulary.",
+            "detail": {
+              "title": "Security Tray",
+              "summary": "A security tray is used to hold personal items while they pass through the X-ray scanner.",
+              "useCase": "Passengers place small items, electronics, and documents in the tray before screening.",
+              "vocabulary": [
+                {
+                  "word": "tray",
+                  "phonetic": "/treɪ/",
+                  "zh": "托盘",
+                  "example": "Please put your phone in the tray."
+                },
+                {
+                  "word": "belongings",
+                  "phonetic": "/bɪˈlɒŋɪŋz/",
+                  "zh": "随身物品",
+                  "example": "Keep your belongings together."
+                },
+                {
+                  "word": "place",
+                  "phonetic": "/pleɪs/",
+                  "zh": "放置",
+                  "example": "Place your bag in the tray."
+                }
+              ],
+              "detailBullets": [
+                "Trays help separate your items for easy screening.",
+                "Shoes, laptops, and small objects are often placed in a tray."
+              ],
+              "nextPageTitle": "Using a Security Tray"
+            },
+            "drill": {
+              "childNodeId": "ldn_e80fb5e4-0a14-48b8-9dc7-94eb40941926",
+              "transitionId": "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b",
+              "state": "ready"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "counter",
+              "bbox": {
+                "x": 0.22676602005958557,
+                "y": 0.45188508182764053,
+                "w": 0.3284494876861572,
+                "h": 0.23889999091625214
+              },
+              "confidence": 0.5093836188316345,
+              "source": "grounding_dino",
+              "rawLabel": "gray tray"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-security-tray-7c4a252f-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.047009126639660496,
+              "score": 0.985544741153717,
+              "bbox": {
+                "x": 0.22591145833333334,
+                "y": 0.45717592592592593,
+                "w": 0.3294270833333333,
+                "h": 0.23148148148148148
+              },
+              "bboxCoverage": 0.9661608383875282,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "laptop-c026ed08",
+            "label": "laptop",
+            "zhLabel": "笔记本电脑",
+            "groundingPhrase": "open laptop on the counter at the lower left",
+            "bbox": {
+              "x": 0.010471507906913757,
+              "y": 0.42905430495738983,
+              "w": 0.2733956277370453,
+              "h": 0.35522225499153137
+            },
+            "sentence": "Please take your laptop out of your bag.",
+            "zh": "在机场安检时,工作人员常常要求你把笔记本电脑从包里拿出来。",
+            "nextPrompt": "Create a detailed English learning page about taking a laptop out at airport security, including common instructions and traveler responses.",
+            "confidence": 0.98,
+            "reason": "The laptop is large, distinct, and highly relevant because electronics are commonly discussed during airport security checks.",
+            "detail": {
+              "title": "Laptop at Security",
+              "summary": "A laptop is a common electronic item that passengers may need to place separately in a tray.",
+              "useCase": "In this scene, the laptop is ready to be screened on the security counter.",
+              "vocabulary": [
+                {
+                  "word": "laptop",
+                  "phonetic": "/ˈlæptɒp/",
+                  "zh": "笔记本电脑",
+                  "example": "My laptop is in my backpack."
+                },
+                {
+                  "word": "take out",
+                  "phonetic": "/teɪk aʊt/",
+                  "zh": "拿出来",
+                  "example": "Please take out your laptop."
+                },
+                {
+                  "word": "electronics",
+                  "phonetic": "/ɪˌlekˈtrɒnɪks/",
+                  "zh": "电子设备",
+                  "example": "Put your electronics in the tray."
+                }
+              ],
+              "detailBullets": [
+                "Security staff may ask you to remove large electronics from your bag.",
+                "The laptop is usually placed flat in a tray for scanning."
+              ],
+              "nextPageTitle": "Taking Out Your Laptop"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "counter",
+              "bbox": {
+                "x": 0.010471507906913757,
+                "y": 0.42905430495738983,
+                "w": 0.2733956277370453,
+                "h": 0.35522225499153137
+              },
+              "confidence": 0.7277522683143616,
+              "source": "grounding_dino",
+              "rawLabel": "laptop"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-laptop-c026ed08-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.06008345992476852,
+              "score": 0.9883395433425903,
+              "bbox": {
+                "x": 0.01171875,
+                "y": 0.42824074074074076,
+                "w": 0.2727864583333333,
+                "h": 0.3576388888888889
+              },
+              "bboxCoverage": 0.9864397716829144,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "shoes-b0c054e8",
+            "label": "shoes",
+            "zhLabel": "鞋子",
+            "groundingPhrase": "pair of blue shoes on the counter",
+            "bbox": {
+              "x": 0.5499676614999771,
+              "y": 0.6548568606376648,
+              "w": 0.1498691737651825,
+              "h": 0.22969722747802734
+            },
+            "sentence": "Please remove your shoes and place them in the tray.",
+            "zh": "请脱下鞋子,并把它们放进托盘里。",
+            "nextPrompt": "Create a detailed English learning page about removing shoes at airport security, with simple instructions and useful traveler phrases.",
+            "confidence": 0.97,
+            "reason": "The shoes are clearly visible as a pair, relevant to security procedures, and easy for learners to recognize.",
+            "detail": {
+              "title": "Shoes at Security",
+              "summary": "Shoes may need to be removed during airport screening in some places.",
+              "useCase": "In this scene, the shoes are ready to be checked separately before the passenger continues.",
+              "vocabulary": [
+                {
+                  "word": "shoes",
+                  "phonetic": "/ʃuːz/",
+                  "zh": "鞋子",
+                  "example": "My shoes are in the tray."
+                },
+                {
+                  "word": "remove",
+                  "phonetic": "/rɪˈmuːv/",
+                  "zh": "脱下;移开",
+                  "example": "Please remove your shoes."
+                },
+                {
+                  "word": "pair",
+                  "phonetic": "/peə(r)/",
+                  "zh": "一双",
+                  "example": "I have a pair of blue shoes."
+                }
+              ],
+              "detailBullets": [
+                "Security officers may ask passengers to take off their shoes.",
+                "The shoes should be placed where they can be scanned clearly."
+              ],
+              "nextPageTitle": "Removing Your Shoes"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "counter",
+              "bbox": {
+                "x": 0.5499676614999771,
+                "y": 0.6548568606376648,
+                "w": 0.1498691737651825,
+                "h": 0.22969722747802734
+              },
+              "confidence": 0.43522408604621887,
+              "source": "grounding_dino",
+              "rawLabel": "shoes"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-shoes-b0c054e8-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.021208586516203703,
+              "score": 0.9739633202552795,
+              "bbox": {
+                "x": 0.548828125,
+                "y": 0.6539351851851852,
+                "w": 0.15169270833333334,
+                "h": 0.2326388888888889
+              },
+              "bboxCoverage": 0.9754860113409132,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "security-check-sign-9591f919",
+            "label": "security check sign",
+            "zhLabel": "安检标志",
+            "groundingPhrase": "blue security check sign on the left",
+            "bbox": {
+              "x": 0.023890525102615356,
+              "y": 0.026480823755264282,
+              "w": 0.15096460282802582,
+              "h": 0.17723922431468964
+            },
+            "sentence": "Please follow the signs to the security check.",
+            "zh": "这是机场安检区域的标志,旅客可以根据标志前往安检处。",
+            "nextPrompt": "Create a detailed English learning page about airport security check signs, directions, and common expressions passengers hear near the checkpoint.",
+            "confidence": 0.97,
+            "reason": "The sign is large, clearly visible, and directly matches the airport security theme with useful travel vocabulary.",
+            "detail": {
+              "title": "Security Check Sign",
+              "summary": "This sign shows passengers where to go for screening before entering the boarding area.",
+              "useCase": "It is used in the airport to guide travelers to the security screening line.",
+              "vocabulary": [
+                {
+                  "word": "security check",
+                  "phonetic": "/sɪˈkjʊrəti tʃek/",
+                  "zh": "安全检查;安检",
+                  "example": "We need to go through security check now."
+                },
+                {
+                  "word": "sign",
+                  "phonetic": "/saɪn/",
+                  "zh": "标志;指示牌",
+                  "example": "I saw the sign near the entrance."
+                },
+                {
+                  "word": "follow",
+                  "phonetic": "/ˈfɒləʊ/",
+                  "zh": "跟随;按照",
+                  "example": "Please follow the sign to the gate."
+                }
+              ],
+              "detailBullets": [
+                "This sign helps passengers find the correct line.",
+                "You often see this sign before baggage screening and body screening."
+              ],
+              "nextPageTitle": "At the Security Check Sign"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "security check sign",
+              "bbox": {
+                "x": 0.023890525102615356,
+                "y": 0.026480823755264282,
+                "w": 0.15096460282802582,
+                "h": 0.17723922431468964
+              },
+              "confidence": 0.5390795469284058,
+              "source": "grounding_dino",
+              "rawLabel": "security check sign"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-security-check-sign-9591f919-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.02564380787037037,
+              "score": 0.9891148805618286,
+              "bbox": {
+                "x": 0.0234375,
+                "y": 0.02662037037037037,
+                "w": 0.15169270833333334,
+                "h": 0.17824074074074073
+              },
+              "bboxCoverage": 0.9880591988434324,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "water-bottle-7c84dea7",
+            "label": "water bottle",
+            "zhLabel": "水瓶",
+            "groundingPhrase": "plastic water bottle in front of the tray",
+            "bbox": {
+              "x": 0.474,
+              "y": 0.497,
+              "w": 0.093,
+              "h": 0.215
+            },
+            "sentence": "You cannot take a full water bottle through security.",
+            "zh": "在机场安检时,装满水的水瓶通常不能直接带过去。",
+            "nextPrompt": "Create a detailed English learning page about liquids at airport security, especially water bottles and common rules for passengers.",
+            "confidence": 0.96,
+            "reason": "The bottle is large and visually isolated, and liquids are a very common airport security learning topic.",
+            "detail": {
+              "title": "Water Bottle",
+              "summary": "Liquids are checked carefully at airport security, so a water bottle is useful vocabulary in this scene.",
+              "useCase": "The bottle is on the counter as an item that may need to be emptied or removed before screening.",
+              "vocabulary": [
+                {
+                  "word": "water bottle",
+                  "phonetic": "/ˈwɔːtə ˌbɒtl/",
+                  "zh": "水瓶",
+                  "example": "Is this water bottle empty?"
+                },
+                {
+                  "word": "liquid",
+                  "phonetic": "/ˈlɪkwɪd/",
+                  "zh": "液体",
+                  "example": "Liquids must follow the airport rules."
+                },
+                {
+                  "word": "empty",
+                  "phonetic": "/ˈempti/",
+                  "zh": "空的",
+                  "example": "Please make sure the bottle is empty."
+                }
+              ],
+              "detailBullets": [
+                "Airport security often has special rules for liquids.",
+                "An empty bottle is usually easier to carry through security."
+              ],
+              "nextPageTitle": "Liquids and Water Bottles"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "plastic water bottle in of tray",
+              "bbox": {
+                "x": 0.474,
+                "y": 0.497,
+                "w": 0.093,
+                "h": 0.215
+              },
+              "confidence": 0.37075743079185486,
+              "source": "gpt_vision_bbox",
+              "rawLabel": "plastic water bottle water bottle"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/root-water-bottle-7c84dea7-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.006568437741126543,
+              "score": 0.9147289991378784,
+              "bbox": {
+                "x": 0.4713541666666667,
+                "y": 0.5046296296296297,
+                "w": 0.08463541666666667,
+                "h": 0.14814814814814814
+              },
+              "bboxCoverage": 0.5958022097139005,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          }
+        ],
+        "diagnostics": {
+          "imageModel": "gpt-image-2",
+          "visionModel": "gpt-5.5",
+          "createdAt": "2026-05-04 12:35:27.795",
+          "rawHotspotCount": 8,
+          "filteredHotspotCount": 6,
+          "warnings": [
+            "water-bottle-7c84dea7:grounding_low_iou"
+          ],
+          "autoLabel": {
+            "enabled": true,
+            "mode": "hybrid",
+            "groundingProvider": "grounding_dino_swin_t",
+            "segmentationProvider": "sam2_hiera_tiny",
+            "requestedHotspotCount": 6,
+            "groundedCount": 6,
+            "maskCount": 6,
+            "fallbackCount": 0,
+            "totalDurationMs": 198260,
+            "warnings": [
+              "water-bottle-7c84dea7:grounding_low_iou"
+            ]
+          }
+        },
+        "depth": 0,
+        "title": "机场安检英语场景",
+        "childNodeIds": [
+          "ldn_e80fb5e4-0a14-48b8-9dc7-94eb40941926"
+        ],
+        "createdAt": "2026-05-04 12:35:27.795"
+      },
+      "ldn_e80fb5e4-0a14-48b8-9dc7-94eb40941926": {
+        "id": "ldn_e80fb5e4-0a14-48b8-9dc7-94eb40941926",
+        "userPrompt": "机场安检英语场景 / security tray",
+        "imagePrompt": "Create the next page of an interactive AI English learning flipbook.\n\nParent scene:\n机场安检英语场景\n\nThe user clicked this object:\n- English label: security tray\n- Chinese label: 安检托盘\n- Sentence: Put your belongings in the security tray.\n- Chinese explanation: 安检时,你需要把随身物品放进安检托盘里。\n- Next focus: Create a detailed English learning page about security trays at the airport, including instructions for placing personal items inside.\n\nGenerate a 16:9 detailed continuation page focused on this object.\nThe page should feel like entering deeper into the object from the previous illustration.\nKeep the same warm educational illustration style.\nShow 3 to 5 visually separated details that can become clickable hotspots.\nMake object boundaries clear for segmentation.\nAvoid crowded composition.\nAvoid text-heavy UI panels.\nAvoid unrelated new objects.\nDo not create a marketing layout.\nMake the page itself the learning experience.",
+        "imageUrl": "/layer-demo-showcase/security-tray/child.png",
+        "imageWidth": 1536,
+        "imageHeight": 864,
+        "hotspots": [
+          {
+            "id": "mobile-phone-aa5a95b9",
+            "label": "mobile phone",
+            "zhLabel": "手机",
+            "groundingPhrase": "black mobile phone being placed into the tray",
+            "bbox": {
+              "x": 0.38223882019519806,
+              "y": 0.24963845312595367,
+              "w": 0.1288776695728302,
+              "h": 0.2894316613674164
+            },
+            "sentence": "Please put your mobile phone in the tray.",
+            "zh": "请把你的手机放进托盘里。",
+            "nextPrompt": "Create a detailed English learning page about a mobile phone at airport security, showing how to place the phone in a tray before screening.",
+            "confidence": 0.96,
+            "reason": "The phone is large, centered, clearly separated, and commonly mentioned in airport security English.",
+            "detail": {
+              "title": "Mobile Phone",
+              "summary": "A mobile phone is one of the most common personal items passengers place in a tray.",
+              "useCase": "It is placed in the security tray so it can be screened separately from your body.",
+              "vocabulary": [
+                {
+                  "word": "mobile phone",
+                  "phonetic": "/ˈməʊbaɪl fəʊn/",
+                  "zh": "手机",
+                  "example": "I put my mobile phone in the tray."
+                },
+                {
+                  "word": "screen",
+                  "phonetic": "/skriːn/",
+                  "zh": "检查;屏幕",
+                  "example": "Security will screen the phone."
+                },
+                {
+                  "word": "place",
+                  "phonetic": "/pleɪs/",
+                  "zh": "放置",
+                  "example": "Please place the phone flat in the tray."
+                }
+              ],
+              "detailBullets": [
+                "Passengers usually remove phones from their pockets before screening.",
+                "It is helpful to place the phone flat so it stays visible in the tray."
+              ],
+              "nextPageTitle": "Placing Your Mobile Phone in the Tray"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "black mobile phone being placed into tray",
+              "bbox": {
+                "x": 0.38223882019519806,
+                "y": 0.24963845312595367,
+                "w": 0.1288776695728302,
+                "h": 0.2894316613674164
+              },
+              "confidence": 0.5286036729812622,
+              "source": "grounding_dino",
+              "rawLabel": "mobile phone"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/child-mobile-phone-aa5a95b9-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.024210611979166668,
+              "score": 0.977213978767395,
+              "bbox": {
+                "x": 0.384765625,
+                "y": 0.2523148148148148,
+                "w": 0.12434895833333333,
+                "h": 0.28587962962962965
+              },
+              "bboxCoverage": 0.9530192004779693,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "wallet-0882d2dd",
+            "label": "wallet",
+            "zhLabel": "钱包",
+            "groundingPhrase": "brown wallet inside the tray on the right",
+            "bbox": {
+              "x": 0.519291877746582,
+              "y": 0.3630451112985611,
+              "w": 0.1485745906829834,
+              "h": 0.17017224431037903
+            },
+            "sentence": "Put your wallet in the security tray.",
+            "zh": "把你的钱包放进安检托盘里。",
+            "nextPrompt": "Create a detailed English learning page about a wallet at airport security, showing how a passenger places it inside a screening tray.",
+            "confidence": 0.95,
+            "reason": "The wallet is a common personal belonging at security and is clearly outlined and easy to click.",
+            "detail": {
+              "title": "Wallet",
+              "summary": "A wallet holds cash, cards, and ID, so it is often removed and placed in the tray.",
+              "useCase": "Passengers put the wallet in the tray before going through the scanner.",
+              "vocabulary": [
+                {
+                  "word": "wallet",
+                  "phonetic": "/ˈwɒlɪt/",
+                  "zh": "钱包",
+                  "example": "My wallet is in the tray."
+                },
+                {
+                  "word": "ID card",
+                  "phonetic": "/ˌaɪˈdiː kɑːd/",
+                  "zh": "身份证件卡",
+                  "example": "Keep your ID card ready."
+                },
+                {
+                  "word": "cash",
+                  "phonetic": "/kæʃ/",
+                  "zh": "现金",
+                  "example": "He keeps some cash in his wallet."
+                }
+              ],
+              "detailBullets": [
+                "A wallet may contain metal or thick items, so it is usually screened separately.",
+                "Keeping your wallet visible helps you remember to pick it up after security."
+              ],
+              "nextPageTitle": "Wallet and Personal Items at Security"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "brown wallet inside tray",
+              "bbox": {
+                "x": 0.519291877746582,
+                "y": 0.3630451112985611,
+                "w": 0.1485745906829834,
+                "h": 0.17017224431037903
+              },
+              "confidence": 0.3693089485168457,
+              "source": "grounding_dino",
+              "rawLabel": "brown wallet wallet"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/child-wallet-0882d2dd-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.02279474705825617,
+              "score": 0.9744594693183899,
+              "bbox": {
+                "x": 0.5188802083333334,
+                "y": 0.36689814814814814,
+                "w": 0.14908854166666666,
+                "h": 0.16435185185185186
+              },
+              "bboxCoverage": 0.9625811676424882,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "keys-2ddb895a",
+            "label": "keys",
+            "zhLabel": "钥匙",
+            "groundingPhrase": "set of keys with key fob in the tray",
+            "bbox": {
+              "x": 0.3413523733615875,
+              "y": 0.5525388717651367,
+              "w": 0.14715981483459473,
+              "h": 0.21616744995117188
+            },
+            "sentence": "Take your keys out of your pocket and put them in the tray.",
+            "zh": "把钥匙从口袋里拿出来,放进托盘里。",
+            "nextPrompt": "Create a detailed English learning page about keys at airport security, showing a key set and explaining why metal items go into the tray.",
+            "confidence": 0.94,
+            "reason": "Keys are strongly related to security screening and the object is large, distinct, and useful for practical English.",
+            "detail": {
+              "title": "Keys",
+              "summary": "Keys are small metal items that should be placed in the tray before screening.",
+              "useCase": "They are removed from your pocket so metal does not trigger the security check.",
+              "vocabulary": [
+                {
+                  "word": "keys",
+                  "phonetic": "/kiːz/",
+                  "zh": "钥匙",
+                  "example": "Please put your keys in the tray."
+                },
+                {
+                  "word": "pocket",
+                  "phonetic": "/ˈpɒkɪt/",
+                  "zh": "口袋",
+                  "example": "He took the keys out of his pocket."
+                },
+                {
+                  "word": "metal",
+                  "phonetic": "/ˈmetl/",
+                  "zh": "金属",
+                  "example": "Metal items should go into the tray."
+                }
+              ],
+              "detailBullets": [
+                "Keys often set off metal detectors if you keep them in your pocket.",
+                "Putting keys together in one place makes them easier to collect later."
+              ],
+              "nextPageTitle": "Keys and Metal Items at Security"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "set of keys with key fob in tray",
+              "bbox": {
+                "x": 0.3413523733615875,
+                "y": 0.5525388717651367,
+                "w": 0.14715981483459473,
+                "h": 0.21616744995117188
+              },
+              "confidence": 0.32638078927993774,
+              "source": "grounding_dino",
+              "rawLabel": "set keys"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/child-keys-2ddb895a-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.02132764274691358,
+              "score": 0.8858765959739685,
+              "bbox": {
+                "x": 0.3404947916666667,
+                "y": 0.5520833333333334,
+                "w": 0.15104166666666666,
+                "h": 0.21643518518518517
+              },
+              "bboxCoverage": 0.9714275678391485,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          },
+          {
+            "id": "watch-c06597aa",
+            "label": "watch",
+            "zhLabel": "手表",
+            "groundingPhrase": "brown strap watch inside the tray",
+            "bbox": {
+              "x": 0.5187629610300064,
+              "y": 0.5431209951639175,
+              "w": 0.16860529780387878,
+              "h": 0.22968623042106628
+            },
+            "sentence": "You may need to take off your watch and place it in the tray.",
+            "zh": "你可能需要摘下手表并把它放进托盘里。",
+            "nextPrompt": "Create a detailed English learning page about a watch at airport security, showing how to remove it and place it into a tray for screening.",
+            "confidence": 0.93,
+            "reason": "The watch is clearly visible, visually separate, and highly relevant to airport security instructions.",
+            "detail": {
+              "title": "Watch",
+              "summary": "A watch is a personal accessory that may need to be removed during airport security screening.",
+              "useCase": "It is placed in the tray with other small belongings before scanning.",
+              "vocabulary": [
+                {
+                  "word": "watch",
+                  "phonetic": "/wɒtʃ/",
+                  "zh": "手表",
+                  "example": "She put her watch in the tray."
+                },
+                {
+                  "word": "take off",
+                  "phonetic": "/teɪk ɒf/",
+                  "zh": "摘下;脱下",
+                  "example": "Please take off your watch."
+                },
+                {
+                  "word": "accessory",
+                  "phonetic": "/əkˈsesəri/",
+                  "zh": "配饰",
+                  "example": "A watch is a common accessory."
+                }
+              ],
+              "detailBullets": [
+                "Metal watches are often screened separately from the body.",
+                "Remove the watch carefully and place it where you can see it easily."
+              ],
+              "nextPageTitle": "Taking Off Your Watch for Security"
+            },
+            "drill": {
+              "state": "idle"
+            },
+            "source": "grounded_sam_mask",
+            "status": "mask_generated",
+            "grounding": {
+              "phrase": "brown strap watch inside tray",
+              "bbox": {
+                "x": 0.5187629610300064,
+                "y": 0.5431209951639175,
+                "w": 0.16860529780387878,
+                "h": 0.22968623042106628
+              },
+              "confidence": 0.4172263741493225,
+              "source": "grounding_dino",
+              "rawLabel": "brown strap watch watch"
+            },
+            "mask": {
+              "maskUrl": "/layer-demo-showcase/security-tray/child-watch-c06597aa-mask.png",
+              "width": 1536,
+              "height": 864,
+              "areaRatio": 0.029635205680941357,
+              "score": 0.9160240292549133,
+              "bbox": {
+                "x": 0.5234375,
+                "y": 0.5451388888888888,
+                "w": 0.162109375,
+                "h": 0.22685185185185186
+              },
+              "bboxCoverage": 0.9496078223268141,
+              "edgeTouchRatio": 0,
+              "componentCount": 1,
+              "quality": {
+                "accepted": true
+              },
+              "source": "sam2_hiera_tiny",
+              "postprocess": {
+                "blurRadius": 1,
+                "dilatePixels": 2,
+                "erodePixels": 0,
+                "minComponentArea": 64
+              }
+            }
+          }
+        ],
+        "diagnostics": {
+          "imageModel": "gpt-image-2",
+          "visionModel": "gpt-5.5",
+          "createdAt": "2026-05-04 12:40:53.425",
+          "rawHotspotCount": 5,
+          "filteredHotspotCount": 4,
+          "warnings": [],
+          "autoLabel": {
+            "enabled": true,
+            "mode": "hybrid",
+            "groundingProvider": "grounding_dino_swin_t",
+            "segmentationProvider": "sam2_hiera_tiny",
+            "requestedHotspotCount": 4,
+            "groundedCount": 4,
+            "maskCount": 4,
+            "fallbackCount": 0,
+            "totalDurationMs": 187415,
+            "warnings": []
+          }
+        },
+        "parentId": "ld_cf298f45-9535-4cec-b201-38263616bd1e",
+        "depth": 1,
+        "title": "Using a Security Tray",
+        "sourceHotspotId": "security-tray-7c4a252f",
+        "childNodeIds": [],
+        "createdAt": "2026-05-04 12:40:53.425"
+      }
+    },
+    "transitions": {
+      "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b": {
+        "id": "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b",
+        "provider": "fallback_css",
+        "status": "ready",
+        "fromNodeId": "ld_cf298f45-9535-4cec-b201-38263616bd1e",
+        "toNodeId": "ldn_e80fb5e4-0a14-48b8-9dc7-94eb40941926",
+        "sourceHotspotId": "security-tray-7c4a252f",
+        "startImageUrl": "/layer-demo-showcase/security-tray/root.png",
+        "endImageUrl": "/layer-demo-showcase/security-tray/child.png",
+        "durationMs": 2000,
+        "width": 1536,
+        "height": 864,
+        "prompt": "A smooth interactive educational flipbook transition.\n\nParent page: 机场安检英语场景\nSelected object: security tray\nNext page: Using a Security Tray\n\nThe camera gently moves from the full illustrated learning scene toward the selected object: security tray.\nThe selected object stays visually central as the scene resolves into the next detailed learning page.\nUse a soft zoom-in and morph-like visual continuity.\nKeep the warm illustrated style consistent.\nNo hard cuts.\nNo text overlays.\nNo unrelated objects.\nStable composition, clean educational feeling.",
+        "error": "可灵 API 未配置，已使用本地转场兜底",
+        "createdAt": "2026-05-04 12:46:10.303",
+        "updatedAt": "2026-05-04 12:47:01.361",
+        "videoUrl": "/layer-demo-showcase/security-tray/security-tray-transition.mp4",
+        "posterUrl": "/layer-demo-showcase/security-tray/root.png"
+      }
+    },
+    "tracks": {
+      "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b": {
+        "transitionId": "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b",
+        "videoUrl": "/layer-demo-showcase/security-tray/security-tray-transition.mp4",
+        "fps": 6,
+        "frameCount": 12,
+        "width": 1536,
+        "height": 864,
+        "objects": [
+          {
+            "hotspotId": "security-tray-7c4a252f",
+            "label": "security tray",
+            "frames": [
+              {
+                "frameIndex": 0,
+                "t": 0,
+                "visible": true,
+                "bbox": {
+                  "x": 0.22786458333333334,
+                  "y": 0.46064814814814814,
+                  "w": 0.3268229166666667,
+                  "h": 0.22453703703703703
+                },
+                "contour": [
+                  {
+                    "x": 0.22786458333333334,
+                    "y": 0.5300925925925926
+                  },
+                  {
+                    "x": 0.2513020833333333,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.4231770833333333,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.4453125,
+                    "y": 0.5532407407407407
+                  },
+                  {
+                    "x": 0.47265625,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.4908854166666667,
+                    "y": 0.6435185185185185
+                  },
+                  {
+                    "x": 0.5338541666666666,
+                    "y": 0.5995370370370371
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5208333333333334
+                  },
+                  {
+                    "x": 0.3372395833333333,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 1,
+                "t": 0.09090909090909091,
+                "visible": true,
+                "bbox": {
+                  "x": 0.22786458333333334,
+                  "y": 0.46064814814814814,
+                  "w": 0.3268229166666667,
+                  "h": 0.22453703703703703
+                },
+                "contour": [
+                  {
+                    "x": 0.22786458333333334,
+                    "y": 0.5162037037037037
+                  },
+                  {
+                    "x": 0.25390625,
+                    "y": 0.6087962962962963
+                  },
+                  {
+                    "x": 0.41796875,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.4453125,
+                    "y": 0.5555555555555556
+                  },
+                  {
+                    "x": 0.4700520833333333,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4947916666666667,
+                    "y": 0.6412037037037037
+                  },
+                  {
+                    "x": 0.5325520833333334,
+                    "y": 0.6041666666666666
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5231481481481481
+                  },
+                  {
+                    "x": 0.3489583333333333,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 2,
+                "t": 0.18181818181818182,
+                "visible": true,
+                "bbox": {
+                  "x": 0.22526041666666666,
+                  "y": 0.46064814814814814,
+                  "w": 0.3294270833333333,
+                  "h": 0.22453703703703703
+                },
+                "contour": [
+                  {
+                    "x": 0.22526041666666666,
+                    "y": 0.5231481481481481
+                  },
+                  {
+                    "x": 0.24869791666666666,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.4231770833333333,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.4427083333333333,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4713541666666667,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.4895833333333333,
+                    "y": 0.6435185185185185
+                  },
+                  {
+                    "x": 0.5338541666666666,
+                    "y": 0.5995370370370371
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5185185185185185
+                  },
+                  {
+                    "x": 0.3333333333333333,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 3,
+                "t": 0.2727272727272727,
+                "visible": true,
+                "bbox": {
+                  "x": 0.22395833333333334,
+                  "y": 0.46064814814814814,
+                  "w": 0.3307291666666667,
+                  "h": 0.22685185185185186
+                },
+                "contour": [
+                  {
+                    "x": 0.22395833333333334,
+                    "y": 0.5162037037037037
+                  },
+                  {
+                    "x": 0.24609375,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.4192708333333333,
+                    "y": 0.6851851851851852
+                  },
+                  {
+                    "x": 0.4427083333333333,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4674479166666667,
+                    "y": 0.5555555555555556
+                  },
+                  {
+                    "x": 0.4934895833333333,
+                    "y": 0.6435185185185185
+                  },
+                  {
+                    "x": 0.5325520833333334,
+                    "y": 0.6041666666666666
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5277777777777778
+                  },
+                  {
+                    "x": 0.3489583333333333,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 4,
+                "t": 0.36363636363636365,
+                "visible": true,
+                "bbox": {
+                  "x": 0.22135416666666666,
+                  "y": 0.46064814814814814,
+                  "w": 0.3333333333333333,
+                  "h": 0.22685185185185186
+                },
+                "contour": [
+                  {
+                    "x": 0.22135416666666666,
+                    "y": 0.5208333333333334
+                  },
+                  {
+                    "x": 0.24479166666666666,
+                    "y": 0.6087962962962963
+                  },
+                  {
+                    "x": 0.4166666666666667,
+                    "y": 0.6851851851851852
+                  },
+                  {
+                    "x": 0.4427083333333333,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4700520833333333,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.4921875,
+                    "y": 0.6458333333333334
+                  },
+                  {
+                    "x": 0.5338541666666666,
+                    "y": 0.6018518518518519
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5300925925925926
+                  },
+                  {
+                    "x": 0.5416666666666666,
+                    "y": 0.5092592592592593
+                  },
+                  {
+                    "x": 0.3424479166666667,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 5,
+                "t": 0.45454545454545453,
+                "visible": true,
+                "bbox": {
+                  "x": 0.21875,
+                  "y": 0.46064814814814814,
+                  "w": 0.3359375,
+                  "h": 0.22453703703703703
+                },
+                "contour": [
+                  {
+                    "x": 0.21875,
+                    "y": 0.5208333333333334
+                  },
+                  {
+                    "x": 0.24348958333333334,
+                    "y": 0.6111111111111112
+                  },
+                  {
+                    "x": 0.40625,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.421875,
+                    "y": 0.6666666666666666
+                  },
+                  {
+                    "x": 0.4427083333333333,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4713541666666667,
+                    "y": 0.5625
+                  },
+                  {
+                    "x": 0.4895833333333333,
+                    "y": 0.6481481481481481
+                  },
+                  {
+                    "x": 0.53125,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5300925925925926
+                  },
+                  {
+                    "x": 0.5481770833333334,
+                    "y": 0.5115740740740741
+                  },
+                  {
+                    "x": 0.3411458333333333,
+                    "y": 0.46064814814814814
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 6,
+                "t": 0.5454545454545454,
+                "visible": true,
+                "bbox": {
+                  "x": 0.21614583333333334,
+                  "y": 0.46296296296296297,
+                  "w": 0.3385416666666667,
+                  "h": 0.2222222222222222
+                },
+                "contour": [
+                  {
+                    "x": 0.21614583333333334,
+                    "y": 0.5231481481481481
+                  },
+                  {
+                    "x": 0.24348958333333334,
+                    "y": 0.6134259259259259
+                  },
+                  {
+                    "x": 0.4114583333333333,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.4088541666666667,
+                    "y": 0.6481481481481481
+                  },
+                  {
+                    "x": 0.4375,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.44140625,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.46875,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.4973958333333333,
+                    "y": 0.6458333333333334
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5300925925925926
+                  },
+                  {
+                    "x": 0.3450520833333333,
+                    "y": 0.46296296296296297
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 7,
+                "t": 0.6363636363636364,
+                "visible": true,
+                "bbox": {
+                  "x": 0.21484375,
+                  "y": 0.46296296296296297,
+                  "w": 0.33984375,
+                  "h": 0.19907407407407407
+                },
+                "contour": [
+                  {
+                    "x": 0.21484375,
+                    "y": 0.5208333333333334
+                  },
+                  {
+                    "x": 0.24479166666666666,
+                    "y": 0.6180555555555556
+                  },
+                  {
+                    "x": 0.3450520833333333,
+                    "y": 0.6597222222222222
+                  },
+                  {
+                    "x": 0.3802083333333333,
+                    "y": 0.5763888888888888
+                  },
+                  {
+                    "x": 0.4075520833333333,
+                    "y": 0.5555555555555556
+                  },
+                  {
+                    "x": 0.43359375,
+                    "y": 0.5740740740740741
+                  },
+                  {
+                    "x": 0.46875,
+                    "y": 0.5601851851851852
+                  },
+                  {
+                    "x": 0.4973958333333333,
+                    "y": 0.6458333333333334
+                  },
+                  {
+                    "x": 0.5208333333333334,
+                    "y": 0.6226851851851852
+                  },
+                  {
+                    "x": 0.5533854166666666,
+                    "y": 0.5277777777777778
+                  },
+                  {
+                    "x": 0.50390625,
+                    "y": 0.5
+                  },
+                  {
+                    "x": 0.4309895833333333,
+                    "y": 0.5347222222222222
+                  },
+                  {
+                    "x": 0.4075520833333333,
+                    "y": 0.47453703703703703
+                  },
+                  {
+                    "x": 0.3489583333333333,
+                    "y": 0.46296296296296297
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 8,
+                "t": 0.7272727272727273,
+                "visible": true,
+                "bbox": {
+                  "x": 0.21614583333333334,
+                  "y": 0.46296296296296297,
+                  "w": 0.33203125,
+                  "h": 0.2013888888888889
+                },
+                "contour": [
+                  {
+                    "x": 0.21614583333333334,
+                    "y": 0.5208333333333334
+                  },
+                  {
+                    "x": 0.23697916666666666,
+                    "y": 0.5324074074074074
+                  },
+                  {
+                    "x": 0.24479166666666666,
+                    "y": 0.6203703703703703
+                  },
+                  {
+                    "x": 0.3450520833333333,
+                    "y": 0.6620370370370371
+                  },
+                  {
+                    "x": 0.3997395833333333,
+                    "y": 0.5532407407407407
+                  },
+                  {
+                    "x": 0.4635416666666667,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4908854166666667,
+                    "y": 0.6435185185185185
+                  },
+                  {
+                    "x": 0.5169270833333334,
+                    "y": 0.6296296296296297
+                  },
+                  {
+                    "x": 0.546875,
+                    "y": 0.5439814814814815
+                  },
+                  {
+                    "x": 0.5234375,
+                    "y": 0.5254629629629629
+                  },
+                  {
+                    "x": 0.5169270833333334,
+                    "y": 0.48842592592592593
+                  },
+                  {
+                    "x": 0.4309895833333333,
+                    "y": 0.5370370370370371
+                  },
+                  {
+                    "x": 0.4088541666666667,
+                    "y": 0.47453703703703703
+                  },
+                  {
+                    "x": 0.3528645833333333,
+                    "y": 0.46296296296296297
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 9,
+                "t": 0.8181818181818182,
+                "visible": true,
+                "bbox": {
+                  "x": 0.24609375,
+                  "y": 0.46296296296296297,
+                  "w": 0.3111979166666667,
+                  "h": 0.2013888888888889
+                },
+                "contour": [
+                  {
+                    "x": 0.24609375,
+                    "y": 0.6203703703703703
+                  },
+                  {
+                    "x": 0.3463541666666667,
+                    "y": 0.6620370370370371
+                  },
+                  {
+                    "x": 0.38671875,
+                    "y": 0.5648148148148148
+                  },
+                  {
+                    "x": 0.4114583333333333,
+                    "y": 0.5555555555555556
+                  },
+                  {
+                    "x": 0.46484375,
+                    "y": 0.5763888888888888
+                  },
+                  {
+                    "x": 0.4856770833333333,
+                    "y": 0.6064814814814815
+                  },
+                  {
+                    "x": 0.4856770833333333,
+                    "y": 0.6412037037037037
+                  },
+                  {
+                    "x": 0.5013020833333334,
+                    "y": 0.6458333333333334
+                  },
+                  {
+                    "x": 0.5559895833333334,
+                    "y": 0.5439814814814815
+                  },
+                  {
+                    "x": 0.5247395833333334,
+                    "y": 0.5300925925925926
+                  },
+                  {
+                    "x": 0.5169270833333334,
+                    "y": 0.47453703703703703
+                  },
+                  {
+                    "x": 0.4947916666666667,
+                    "y": 0.5138888888888888
+                  },
+                  {
+                    "x": 0.4309895833333333,
+                    "y": 0.5370370370370371
+                  },
+                  {
+                    "x": 0.4075520833333333,
+                    "y": 0.4699074074074074
+                  },
+                  {
+                    "x": 0.3216145833333333,
+                    "y": 0.46296296296296297
+                  },
+                  {
+                    "x": 0.26953125,
+                    "y": 0.5046296296296297
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 10,
+                "t": 0.9090909090909091,
+                "visible": true,
+                "bbox": {
+                  "x": 0.2578125,
+                  "y": 0.4398148148148148,
+                  "w": 0.3046875,
+                  "h": 0.2222222222222222
+                },
+                "contour": [
+                  {
+                    "x": 0.265625,
+                    "y": 0.5902777777777778
+                  },
+                  {
+                    "x": 0.2747395833333333,
+                    "y": 0.6319444444444444
+                  },
+                  {
+                    "x": 0.34765625,
+                    "y": 0.6597222222222222
+                  },
+                  {
+                    "x": 0.3880208333333333,
+                    "y": 0.5625
+                  },
+                  {
+                    "x": 0.4114583333333333,
+                    "y": 0.5555555555555556
+                  },
+                  {
+                    "x": 0.4778645833333333,
+                    "y": 0.5949074074074074
+                  },
+                  {
+                    "x": 0.4895833333333333,
+                    "y": 0.6388888888888888
+                  },
+                  {
+                    "x": 0.5143229166666666,
+                    "y": 0.6388888888888888
+                  },
+                  {
+                    "x": 0.5611979166666666,
+                    "y": 0.5462962962962963
+                  },
+                  {
+                    "x": 0.5247395833333334,
+                    "y": 0.5324074074074074
+                  },
+                  {
+                    "x": 0.5169270833333334,
+                    "y": 0.4861111111111111
+                  },
+                  {
+                    "x": 0.4309895833333333,
+                    "y": 0.5370370370370371
+                  },
+                  {
+                    "x": 0.4075520833333333,
+                    "y": 0.4699074074074074
+                  },
+                  {
+                    "x": 0.3723958333333333,
+                    "y": 0.4675925925925926
+                  },
+                  {
+                    "x": 0.3684895833333333,
+                    "y": 0.4398148148148148
+                  },
+                  {
+                    "x": 0.3411458333333333,
+                    "y": 0.47453703703703703
+                  },
+                  {
+                    "x": 0.3046875,
+                    "y": 0.4722222222222222
+                  }
+                ],
+                "score": 0.7
+              },
+              {
+                "frameIndex": 11,
+                "t": 1,
+                "visible": true,
+                "bbox": {
+                  "x": 0.3020833333333333,
+                  "y": 0.3958333333333333,
+                  "w": 0.2669270833333333,
+                  "h": 0.3773148148148148
+                },
+                "contour": [
+                  {
+                    "x": 0.31640625,
+                    "y": 0.7268518518518519
+                  },
+                  {
+                    "x": 0.3255208333333333,
+                    "y": 0.7430555555555556
+                  },
+                  {
+                    "x": 0.3268229166666667,
+                    "y": 0.6828703703703703
+                  },
+                  {
+                    "x": 0.39453125,
+                    "y": 0.5578703703703703
+                  },
+                  {
+                    "x": 0.4557291666666667,
+                    "y": 0.5787037037037037
+                  },
+                  {
+                    "x": 0.48828125,
+                    "y": 0.6388888888888888
+                  },
+                  {
+                    "x": 0.5169270833333334,
+                    "y": 0.6435185185185185
+                  },
+                  {
+                    "x": 0.5286458333333334,
+                    "y": 0.5879629629629629
+                  },
+                  {
+                    "x": 0.5677083333333334,
+                    "y": 0.5439814814814815
+                  },
+                  {
+                    "x": 0.5286458333333334,
+                    "y": 0.5370370370370371
+                  },
+                  {
+                    "x": 0.515625,
+                    "y": 0.48842592592592593
+                  },
+                  {
+                    "x": 0.4270833333333333,
+                    "y": 0.5347222222222222
+                  },
+                  {
+                    "x": 0.37890625,
+                    "y": 0.4097222222222222
+                  },
+                  {
+                    "x": 0.3489583333333333,
+                    "y": 0.44212962962962965
+                  },
+                  {
+                    "x": 0.3138020833333333,
+                    "y": 0.5671296296296297
+                  }
+                ],
+                "score": 0.7
+              }
+            ]
+          }
+        ],
+        "diagnostics": {
+          "provider": "sam2_video",
+          "durationMs": 23165,
+          "warnings": []
+        }
+      }
+    },
+    "history": [
+      "ld_cf298f45-9535-4cec-b201-38263616bd1e"
+    ],
+    "maxDepth": 3,
+    "createdAt": "2026-05-04 12:35:27.795",
+    "updatedAt": "2026-05-04 12:47:45.742"
+  },
+  "showcaseHotspotId": "security-tray-7c4a252f",
+  "showcaseTransitionId": "ldt_ae4d5529-c7ea-43d5-845e-60c86e88b60b"
+}

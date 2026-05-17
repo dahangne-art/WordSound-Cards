@@ -1,0 +1,294 @@
+{
+  "provider": "qiniu",
+  "uploadedAt": "2026-05-05T11:55:21.267Z",
+  "files": {
+    "/layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4",
+      "bytes": 300219,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/laptop-c026ed08-loop.mp4",
+      "bytes": 300219,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4",
+      "bytes": 8862652,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/laptop-c026ed08-transition.mp4",
+      "bytes": 8862652,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/root-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/root-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/root-loop.mp4",
+      "bytes": 453117,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/root-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/root-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/root-loop.mp4",
+      "bytes": 453117,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4",
+      "bytes": 13442078,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/root-wan27-loop.mp4",
+      "bytes": 13442078,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4",
+      "bytes": 200593,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-loop.mp4",
+      "bytes": 200593,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4",
+      "bytes": 9088472,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-check-sign-9591f919-transition.mp4",
+      "bytes": 9088472,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4",
+      "bytes": 268243,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-loop.mp4",
+      "bytes": 268243,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4",
+      "bytes": 9247780,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-image2video-backup.mp4",
+      "bytes": 9247780,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4",
+      "bytes": 9247780,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-kling.mp4",
+      "bytes": 9247780,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4",
+      "bytes": 11770053,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition-omni.mp4",
+      "bytes": 11770053,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4",
+      "bytes": 11770053,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/security-tray-7c4a252f-transition.mp4",
+      "bytes": 11770053,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4",
+      "bytes": 296719,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/shoes-b0c054e8-loop.mp4",
+      "bytes": 296719,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4",
+      "bytes": 9965484,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/shoes-b0c054e8-transition.mp4",
+      "bytes": 9965484,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4",
+      "bytes": 307817,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/suitcase-3b023f26-loop.mp4",
+      "bytes": 307817,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4",
+      "bytes": 5583289,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/suitcase-3b023f26-transition.mp4",
+      "bytes": 5583289,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4",
+      "bytes": 283029,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-loop.mp4",
+      "bytes": 283029,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4",
+      "bytes": 10025482,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/motion/water-bottle-7c84dea7-transition.mp4",
+      "bytes": 10025482,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/security-tray-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/security-tray-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/security-tray-transition.mp4",
+      "bytes": 1012635,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/security-tray-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/security-tray-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/security-tray-transition.mp4",
+      "bytes": 1012635,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "bytes": 11094009,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "bytes": 11094009,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "bytes": 12656511,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "bytes": 12656511,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "bytes": 11035346,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "bytes": 11035346,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "bytes": 9078771,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "bytes": 9078771,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "bytes": 9060346,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "bytes": 9060346,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "bytes": 10714289,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    },
+    "public/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4": {
+      "url": "https://file.yboshi.com/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "objectKey": "layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "bytes": 10714289,
+      "uploadedAt": "2026-05-05T11:55:21.267Z"
+    }
+  }
+}
