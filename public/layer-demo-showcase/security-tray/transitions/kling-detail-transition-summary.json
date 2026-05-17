@@ -1,0 +1,91 @@
+{
+  "endpoint": "omni-video",
+  "model": "kling-video-o1",
+  "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+  "items": {
+    "suitcase-3b023f26": {
+      "hotspotId": "suitcase-3b023f26",
+      "label": "suitcase",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/suitcase-3b023f26-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:03:25.875Z",
+      "taskId": "880202767456292954",
+      "output": "public/layer-demo-showcase/security-tray/transitions/suitcase-3b023f26-transition.mp4",
+      "duration": "5.083",
+      "bytes": 9060346
+    },
+    "security-tray-7c4a252f": {
+      "hotspotId": "security-tray-7c4a252f",
+      "label": "security tray",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-tray-7c4a252f-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:06:20.863Z",
+      "taskId": "880203662994870351",
+      "output": "public/layer-demo-showcase/security-tray/transitions/security-tray-7c4a252f-transition.mp4",
+      "duration": "5.083",
+      "bytes": 11035346
+    },
+    "laptop-c026ed08": {
+      "hotspotId": "laptop-c026ed08",
+      "label": "laptop",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/laptop-c026ed08-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:09:38.721Z",
+      "taskId": "880204396381495310",
+      "output": "public/layer-demo-showcase/security-tray/transitions/laptop-c026ed08-transition.mp4",
+      "duration": "5.083",
+      "bytes": 11094009
+    },
+    "shoes-b0c054e8": {
+      "hotspotId": "shoes-b0c054e8",
+      "label": "shoes",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/shoes-b0c054e8-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:12:58.307Z",
+      "taskId": "880205227428319283",
+      "output": "public/layer-demo-showcase/security-tray/transitions/shoes-b0c054e8-transition.mp4",
+      "duration": "5.083",
+      "bytes": 9078771
+    },
+    "security-check-sign-9591f919": {
+      "hotspotId": "security-check-sign-9591f919",
+      "label": "security check sign",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/security-check-sign-9591f919-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:16:17.045Z",
+      "taskId": "880206067631132719",
+      "output": "public/layer-demo-showcase/security-tray/transitions/security-check-sign-9591f919-transition.mp4",
+      "duration": "5.083",
+      "bytes": 12656511
+    },
+    "water-bottle-7c84dea7": {
+      "hotspotId": "water-bottle-7c84dea7",
+      "label": "water bottle",
+      "provider": "kling",
+      "startImageUrl": "/layer-demo-showcase/security-tray/motion/root.png",
+      "endImageUrl": "/layer-demo-showcase/security-tray/detail-frames/water-bottle-7c84dea7-detail.png",
+      "videoUrl": "/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "status": "ready",
+      "updatedAt": "2026-05-04T09:19:26.773Z",
+      "taskId": "880206897923125314",
+      "output": "public/layer-demo-showcase/security-tray/transitions/water-bottle-7c84dea7-transition.mp4",
+      "duration": "5.083",
+      "bytes": 10714289
+    }
+  }
+}
