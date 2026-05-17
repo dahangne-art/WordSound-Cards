@@ -30,11 +30,12 @@ import { AudioCardLoginDialog } from "@/components/generation/audio-card-login-d
 import { AudioCardWordList } from "@/components/generation/audio-card-word-list"
 import {
   getInteractiveWordAudioLabel,
-  getInteractiveWordAudioUrl,
   getInteractiveWordKey,
+  getInteractiveWordPronunciationText,
   InteractiveGenerationImage,
   type InteractiveDisplayWordPayload,
 } from "@/components/generation/interactive-generation-image"
+import { playOpenFlipbookAudio } from "@/components/openflipbook/openflipbook-audio"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api-client"
@@ -52,10 +53,6 @@ const LOGIN_PROMPT_MIN_DELAY_MS = 5 * 60 * 1000
 const LOGIN_PROMPT_MAX_DELAY_MS = 10 * 60 * 1000
 
 type AudioCardCoachStep = "tap" | "list"
-
-type PronunciationAudioLoadResult =
-  | { status: "ready"; objectUrl: string }
-  | { status: "failed" }
 
 function isPendingAudioCardStatus(
   status?: PublicAudioCardPayload["status"] | null,
@@ -716,14 +713,8 @@ export function AudioCardPageClient({
   const [coachReady, setCoachReady] = useState(false)
   const [coachDismissed, setCoachDismissed] = useState(false)
   const [coachStep, setCoachStep] = useState<AudioCardCoachStep>("tap")
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const audioObjectUrlsRef = useRef<Map<string, string>>(new Map())
-  const audioLoadPromisesRef = useRef<
-    Map<string, Promise<PronunciationAudioLoadResult>>
-  >(new Map())
   const activeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loginPromptTimerRef = useRef<number | null>(null)
-  const mountedRef = useRef(true)
   const imageViewportRef = useRef<HTMLDivElement | null>(null)
 
   const loadAudioCard = useCallback(
@@ -793,22 +784,13 @@ export function AudioCardPageClient({
   }, [audioCardStatus, loadAudioCard])
 
   useEffect(() => {
-    mountedRef.current = true
-
     return () => {
-      mountedRef.current = false
       if (activeTimerRef.current) {
         clearTimeout(activeTimerRef.current)
       }
       if (loginPromptTimerRef.current) {
         window.clearTimeout(loginPromptTimerRef.current)
       }
-      audioRef.current?.pause()
-      audioLoadPromisesRef.current.clear()
-      for (const objectUrl of audioObjectUrlsRef.current.values()) {
-        URL.revokeObjectURL(objectUrl)
-      }
-      audioObjectUrlsRef.current.clear()
     }
   }, [])
 
@@ -945,87 +927,7 @@ export function AudioCardPageClient({
     return `/login?${params.toString()}`
   }, [effectiveInviteCode, nextPath])
 
-  const loadWordAudio = useCallback(
-    async (
-      word: InteractiveDisplayWordPayload,
-    ): Promise<PronunciationAudioLoadResult> => {
-      const audioUrl = getInteractiveWordAudioUrl(word)
-      const cachedObjectUrl = audioObjectUrlsRef.current.get(audioUrl)
-      if (cachedObjectUrl) {
-        return { status: "ready", objectUrl: cachedObjectUrl }
-      }
-
-      const pendingLoad = audioLoadPromisesRef.current.get(audioUrl)
-      if (pendingLoad) return pendingLoad
-
-      const loadPromise = (async (): Promise<PronunciationAudioLoadResult> => {
-        try {
-          const response = await fetch(audioUrl, {
-            cache: "force-cache",
-            credentials: "same-origin",
-          })
-          if (!response.ok) return { status: "failed" }
-
-          const blob = await response.blob()
-          if (!blob.size || !mountedRef.current) return { status: "failed" }
-
-          const existingObjectUrl = audioObjectUrlsRef.current.get(audioUrl)
-          if (existingObjectUrl) {
-            return { status: "ready", objectUrl: existingObjectUrl }
-          }
-
-          const objectUrl = URL.createObjectURL(blob)
-          if (!mountedRef.current) {
-            URL.revokeObjectURL(objectUrl)
-            return { status: "failed" }
-          }
-
-          audioObjectUrlsRef.current.set(audioUrl, objectUrl)
-          return { status: "ready", objectUrl }
-        } catch {
-          return { status: "failed" }
-        } finally {
-          audioLoadPromisesRef.current.delete(audioUrl)
-        }
-      })()
-
-      audioLoadPromisesRef.current.set(audioUrl, loadPromise)
-      return loadPromise
-    },
-    [],
-  )
-
-  useEffect(() => {
-    const availableAudioUrls = new Set(words.map(getInteractiveWordAudioUrl))
-    for (const [audioUrl, objectUrl] of audioObjectUrlsRef.current) {
-      if (availableAudioUrls.has(audioUrl)) continue
-      URL.revokeObjectURL(objectUrl)
-      audioObjectUrlsRef.current.delete(audioUrl)
-    }
-  }, [words])
-
-  useEffect(() => {
-    if (!hasPlayableWords) return
-
-    const preloadWordsByUrl = new Map<string, InteractiveDisplayWordPayload>()
-    for (const word of words) {
-      const audioUrl = getInteractiveWordAudioUrl(word)
-      if (!preloadWordsByUrl.has(audioUrl)) {
-        preloadWordsByUrl.set(audioUrl, word)
-      }
-    }
-
-    for (const word of preloadWordsByUrl.values()) {
-      void loadWordAudio(word)
-    }
-  }, [hasPlayableWords, loadWordAudio, words])
-
-  async function playWord(word: InteractiveDisplayWordPayload) {
-    const audio = audioRef.current ?? new Audio()
-    audioRef.current = audio
-    audio.pause()
-    audio.currentTime = 0
-
+  function playWord(word: InteractiveDisplayWordPayload) {
     const label = getInteractiveWordAudioLabel(word)
     setActiveWordKey(getInteractiveWordKey(word))
     setPlayMessage(`正在播放 ${label}`)
@@ -1036,17 +938,7 @@ export function AudioCardPageClient({
       setActiveWordKey(null)
     }, 1200)
 
-    try {
-      const result = await loadWordAudio(word)
-      if (result.status !== "ready") {
-        throw new Error("发音加载失败")
-      }
-
-      audio.src = result.objectUrl
-      await audio.play()
-    } catch {
-      setPlayMessage(`${label} 发音加载失败`)
-    }
+    playOpenFlipbookAudio(getInteractiveWordPronunciationText(word))
   }
 
   function handleWordClick(word: InteractiveDisplayWordPayload) {
@@ -1054,7 +946,7 @@ export function AudioCardPageClient({
       dismissCoachBubble()
     }
 
-    void playWord(word)
+    playWord(word)
   }
 
   function handleLoginDialogOpenChange(open: boolean) {

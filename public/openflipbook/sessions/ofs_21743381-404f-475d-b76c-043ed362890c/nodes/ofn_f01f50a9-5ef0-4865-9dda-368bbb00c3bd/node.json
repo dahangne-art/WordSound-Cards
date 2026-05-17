@@ -1,0 +1,922 @@
+{
+  "id": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+  "userPrompt": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "imagePrompt": "Create a clean 16:9 educational illustration for English learning.\n\nTopic: 机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nRequirements:\n- One complete coherent scene, not a collage.\n- 6 to 8 clearly separated foreground objects.\n- Each important object should be large enough and visually distinct.\n- Minimal overlap between objects.\n- Clean outlines and simple shapes.\n- Warm paper-like teaching material style matching an educational vocabulary card product.\n- No tiny labels, no dense text, no crowded background.\n- The scene should include objects useful for English learning.\n- Avoid photorealism. Use clean educational illustration.\n- Leave enough visual breathing room around major objects so they can be highlighted later.\n- Do not add decorative UI panels, app chrome, watermarks, or tiny unreadable text.\n\nOpenFlipbook workflow requirements:\n- This image is the root page of a multi-layer interactive flipbook.\n- Keep 4 to 8 concrete objects visually separated for later segmentation.\n- Make every important object large enough for a precise hover outline.\n- Avoid accidental tiny text and avoid UI-like panels.",
+  "imageUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/image.png",
+  "imageWidth": 1536,
+  "imageHeight": 864,
+  "hotspots": [
+    {
+      "id": "suitcase-22177379",
+      "label": "suitcase",
+      "zhLabel": "行李箱",
+      "groundingPhrase": "blue suitcase at the lower right corner",
+      "bbox": {
+        "x": 0.6345804333686829,
+        "y": 0.709885984659195,
+        "w": 0.29917168617248535,
+        "h": 0.26604050397872925
+      },
+      "sentence": "Please put your suitcase on the belt.",
+      "zh": "请把你的行李箱放到传送带上。",
+      "nextPrompt": "Create a clean educational illustration of a suitcase being placed onto an airport security conveyor belt, with clear focus on the luggage and screening process.",
+      "confidence": 0.99,
+      "reason": "The suitcase is large, isolated, and one of the most useful airport vocabulary targets.",
+      "detail": {
+        "title": "Suitcase",
+        "summary": "A suitcase is a common piece of luggage that goes through the scanner.",
+        "useCase": "In this scene, the suitcase is ready to be placed on the conveyor belt for screening.",
+        "vocabulary": [
+          {
+            "word": "suitcase",
+            "phonetic": "/ˈsuːtkeɪs/",
+            "meaning": "行李箱",
+            "zh": "行李箱",
+            "example": "My suitcase is heavy."
+          },
+          {
+            "word": "belt",
+            "phonetic": "/belt/",
+            "meaning": "传送带",
+            "zh": "传送带",
+            "example": "Put your bag on the belt."
+          },
+          {
+            "word": "luggage",
+            "phonetic": "/ˈlʌɡɪdʒ/",
+            "meaning": "行李",
+            "zh": "行李",
+            "example": "All luggage must be screened."
+          }
+        ],
+        "detailBullets": [
+          "Suitcases are checked by X-ray before entering the secure area.",
+          "You may hear instructions about placing luggage on the belt."
+        ],
+        "nextPageTitle": "Sending a Suitcase Through Security"
+      },
+      "drill": {
+        "childNodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+        "state": "generating_transition"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.6345804333686829,
+          "y": 0.709885984659195,
+          "w": 0.29917168617248535,
+          "h": 0.26604050397872925
+        },
+        "confidence": 0.4306394159793854,
+        "source": "grounding_dino",
+        "rawLabel": "suitcase luggage"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/masks/suitcase-22177379-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/cutouts/suitcase-22177379-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.058300630545910496,
+        "score": 0.9789958000183105,
+        "bbox": {
+          "x": 0.6341145833333334,
+          "y": 0.7106481481481481,
+          "w": 0.3001302083333333,
+          "h": 0.26967592592592593
+        },
+        "contour": [
+          {
+            "x": 0.6360677083333334,
+            "y": 0.7743055555555556
+          },
+          {
+            "x": 0.6412760416666666,
+            "y": 0.8993055555555556
+          },
+          {
+            "x": 0.759765625,
+            "y": 0.9791666666666666
+          },
+          {
+            "x": 0.93359375,
+            "y": 0.8761574074074074
+          },
+          {
+            "x": 0.931640625,
+            "y": 0.8506944444444444
+          },
+          {
+            "x": 0.9140625,
+            "y": 0.8368055555555556
+          },
+          {
+            "x": 0.916015625,
+            "y": 0.8125
+          },
+          {
+            "x": 0.9329427083333334,
+            "y": 0.7951388888888888
+          },
+          {
+            "x": 0.9296875,
+            "y": 0.7638888888888888
+          },
+          {
+            "x": 0.80859375,
+            "y": 0.7129629629629629
+          },
+          {
+            "x": 0.6516927083333334,
+            "y": 0.7523148148148148
+          }
+        ],
+        "bboxCoverage": 0.9777968220030279,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+      "clickableScore": 0.99,
+      "learning": {
+        "title": "Suitcase",
+        "summary": "A suitcase is a common piece of luggage that goes through the scanner.",
+        "useCase": "In this scene, the suitcase is ready to be placed on the conveyor belt for screening.",
+        "vocabulary": [
+          {
+            "word": "suitcase",
+            "phonetic": "/ˈsuːtkeɪs/",
+            "meaning": "行李箱",
+            "zh": "行李箱",
+            "example": "My suitcase is heavy."
+          },
+          {
+            "word": "belt",
+            "phonetic": "/belt/",
+            "meaning": "传送带",
+            "zh": "传送带",
+            "example": "Put your bag on the belt."
+          },
+          {
+            "word": "luggage",
+            "phonetic": "/ˈlʌɡɪdʒ/",
+            "meaning": "行李",
+            "zh": "行李",
+            "example": "All luggage must be screened."
+          }
+        ],
+        "detailBullets": [
+          "Suitcases are checked by X-ray before entering the secure area.",
+          "You may hear instructions about placing luggage on the belt."
+        ],
+        "nextPageTitle": "Sending a Suitcase Through Security"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration of a suitcase being placed onto an airport security conveyor belt, with clear focus on the luggage and screening process."
+    },
+    {
+      "id": "laptop-c026ed08",
+      "label": "laptop",
+      "zhLabel": "笔记本电脑",
+      "groundingPhrase": "closed gray laptop in the center foreground",
+      "bbox": {
+        "x": 0.37291326373815536,
+        "y": 0.5432980582118034,
+        "w": 0.22009243071079254,
+        "h": 0.1590128093957901
+      },
+      "sentence": "Please take your laptop out of your bag.",
+      "zh": "请把你的笔记本电脑从包里拿出来。",
+      "nextPrompt": "Create a simple educational close-up of a laptop being removed from a carry-on bag at airport security, with clear focus on the laptop and hands, in a warm illustrated teaching style.",
+      "confidence": 0.99,
+      "reason": "The laptop is a clear required object in the prompt and is visually separated and easy to click.",
+      "detail": {
+        "title": "Laptop",
+        "summary": "At airport security, you may need to remove your laptop from your bag.",
+        "useCase": "In this scene, the laptop is placed separately for inspection before screening.",
+        "vocabulary": [
+          {
+            "word": "laptop",
+            "phonetic": "/ˈlæptɑːp/",
+            "meaning": "笔记本电脑",
+            "zh": "笔记本电脑",
+            "example": "My laptop is in my backpack."
+          },
+          {
+            "word": "take out",
+            "phonetic": "/teɪk aʊt/",
+            "meaning": "拿出来",
+            "zh": "拿出来",
+            "example": "Please take out your laptop."
+          },
+          {
+            "word": "bag",
+            "phonetic": "/bæɡ/",
+            "meaning": "包",
+            "zh": "包",
+            "example": "He opened his bag at security."
+          }
+        ],
+        "detailBullets": [
+          "Laptops are often screened separately.",
+          "It is useful to understand short security instructions."
+        ],
+        "nextPageTitle": "Taking Out Your Laptop"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "closed gray laptop in center",
+        "bbox": {
+          "x": 0.37291326373815536,
+          "y": 0.5432980582118034,
+          "w": 0.22009243071079254,
+          "h": 0.1590128093957901
+        },
+        "confidence": 0.679409921169281,
+        "source": "grounding_dino",
+        "rawLabel": "closed gray laptop laptop"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/masks/laptop-c026ed08-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/cutouts/laptop-c026ed08-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.023537718219521605,
+        "score": 0.9871197938919067,
+        "bbox": {
+          "x": 0.3736979166666667,
+          "y": 0.5462962962962963,
+          "w": 0.21875,
+          "h": 0.15625
+        },
+        "contour": [
+          {
+            "x": 0.591796875,
+            "y": 0.6504629629629629
+          },
+          {
+            "x": 0.5885416666666666,
+            "y": 0.6273148148148148
+          },
+          {
+            "x": 0.5201822916666666,
+            "y": 0.5462962962962963
+          },
+          {
+            "x": 0.3834635416666667,
+            "y": 0.5729166666666666
+          },
+          {
+            "x": 0.3736979166666667,
+            "y": 0.5833333333333334
+          },
+          {
+            "x": 0.3743489583333333,
+            "y": 0.6145833333333334
+          },
+          {
+            "x": 0.435546875,
+            "y": 0.7013888888888888
+          },
+          {
+            "x": 0.5813802083333334,
+            "y": 0.6643518518518519
+          }
+        ],
+        "bboxCoverage": 0.973727413868296,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+      "clickableScore": 0.99,
+      "learning": {
+        "title": "Laptop",
+        "summary": "At airport security, you may need to remove your laptop from your bag.",
+        "useCase": "In this scene, the laptop is placed separately for inspection before screening.",
+        "vocabulary": [
+          {
+            "word": "laptop",
+            "phonetic": "/ˈlæptɑːp/",
+            "meaning": "笔记本电脑",
+            "zh": "笔记本电脑",
+            "example": "My laptop is in my backpack."
+          },
+          {
+            "word": "take out",
+            "phonetic": "/teɪk aʊt/",
+            "meaning": "拿出来",
+            "zh": "拿出来",
+            "example": "Please take out your laptop."
+          },
+          {
+            "word": "bag",
+            "phonetic": "/bæɡ/",
+            "meaning": "包",
+            "zh": "包",
+            "example": "He opened his bag at security."
+          }
+        ],
+        "detailBullets": [
+          "Laptops are often screened separately.",
+          "It is useful to understand short security instructions."
+        ],
+        "nextPageTitle": "Taking Out Your Laptop"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a simple educational close-up of a laptop being removed from a carry-on bag at airport security, with clear focus on the laptop and hands, in a warm illustrated teaching style."
+    },
+    {
+      "id": "security-tray-844e03c8",
+      "label": "security tray",
+      "zhLabel": "安检托盘",
+      "groundingPhrase": "gray plastic tray on the floor at the lower left",
+      "bbox": {
+        "x": 0.046498581767082214,
+        "y": 0.5192681327462196,
+        "w": 0.29509660601615906,
+        "h": 0.21604733169078827
+      },
+      "sentence": "Please put your items in the security tray.",
+      "zh": "请把你的物品放进安检托盘里。",
+      "nextPrompt": "Create a clean educational close-up of an airport security tray with small personal items placed neatly inside, showing how passengers put belongings in the tray before screening.",
+      "confidence": 0.98,
+      "reason": "The tray is large, fully visible, and central to airport security vocabulary and actions.",
+      "detail": {
+        "title": "Security tray",
+        "summary": "A security tray is used to hold your belongings during airport screening.",
+        "useCase": "In this scene, passengers place personal items in the tray before they go through the scanner.",
+        "vocabulary": [
+          {
+            "word": "security tray",
+            "phonetic": "/sɪˈkjʊrəti treɪ/",
+            "meaning": "安检托盘",
+            "zh": "安检托盘",
+            "example": "Put your phone in the security tray."
+          },
+          {
+            "word": "items",
+            "phonetic": "/ˈaɪtəmz/",
+            "meaning": "物品",
+            "zh": "物品",
+            "example": "Please remove metal items."
+          },
+          {
+            "word": "screening",
+            "phonetic": "/ˈskriːnɪŋ/",
+            "meaning": "安检检查",
+            "zh": "安检检查",
+            "example": "Screening takes a few minutes."
+          }
+        ],
+        "detailBullets": [
+          "You put loose belongings in the tray.",
+          "The tray goes through the X-ray machine."
+        ],
+        "nextPageTitle": "Using a Security Tray at the Airport"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "gray plastic tray",
+        "bbox": {
+          "x": 0.046498581767082214,
+          "y": 0.5192681327462196,
+          "w": 0.29509660601615906,
+          "h": 0.21604733169078827
+        },
+        "confidence": 0.6122350096702576,
+        "source": "grounding_dino",
+        "rawLabel": "gray plastic tray"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/masks/security-tray-844e03c8-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/cutouts/security-tray-844e03c8-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.04550434630594136,
+        "score": 0.9856463074684143,
+        "bbox": {
+          "x": 0.046875,
+          "y": 0.5231481481481481,
+          "w": 0.294921875,
+          "h": 0.21296296296296297
+        },
+        "contour": [
+          {
+            "x": 0.3411458333333333,
+            "y": 0.6041666666666666
+          },
+          {
+            "x": 0.3372395833333333,
+            "y": 0.5763888888888888
+          },
+          {
+            "x": 0.2578125,
+            "y": 0.5231481481481481
+          },
+          {
+            "x": 0.061848958333333336,
+            "y": 0.5567129629629629
+          },
+          {
+            "x": 0.046875,
+            "y": 0.5717592592592593
+          },
+          {
+            "x": 0.06510416666666667,
+            "y": 0.6643518518518519
+          },
+          {
+            "x": 0.130859375,
+            "y": 0.7349537037037037
+          },
+          {
+            "x": 0.31640625,
+            "y": 0.6828703703703703
+          }
+        ],
+        "bboxCoverage": 0.9765385820707151,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+      "clickableScore": 0.98,
+      "learning": {
+        "title": "Security tray",
+        "summary": "A security tray is used to hold your belongings during airport screening.",
+        "useCase": "In this scene, passengers place personal items in the tray before they go through the scanner.",
+        "vocabulary": [
+          {
+            "word": "security tray",
+            "phonetic": "/sɪˈkjʊrəti treɪ/",
+            "meaning": "安检托盘",
+            "zh": "安检托盘",
+            "example": "Put your phone in the security tray."
+          },
+          {
+            "word": "items",
+            "phonetic": "/ˈaɪtəmz/",
+            "meaning": "物品",
+            "zh": "物品",
+            "example": "Please remove metal items."
+          },
+          {
+            "word": "screening",
+            "phonetic": "/ˈskriːnɪŋ/",
+            "meaning": "安检检查",
+            "zh": "安检检查",
+            "example": "Screening takes a few minutes."
+          }
+        ],
+        "detailBullets": [
+          "You put loose belongings in the tray.",
+          "The tray goes through the X-ray machine."
+        ],
+        "nextPageTitle": "Using a Security Tray at the Airport"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational close-up of an airport security tray with small personal items placed neatly inside, showing how passengers put belongings in the tray before screening."
+    },
+    {
+      "id": "water-bottle-7c84dea7",
+      "label": "water bottle",
+      "zhLabel": "水瓶",
+      "groundingPhrase": "blue water bottle standing on the right side",
+      "bbox": {
+        "x": 0.8547769300639629,
+        "y": 0.4431784301996231,
+        "w": 0.08239112049341202,
+        "h": 0.29021748900413513
+      },
+      "sentence": "You cannot carry a large water bottle through security.",
+      "zh": "你不能携带大瓶水通过安检。",
+      "nextPrompt": "Create a simple educational close-up of a water bottle at airport security, highlighting liquid rules and screening in a clean illustrated style.",
+      "confidence": 0.98,
+      "reason": "The water bottle is clearly visible, distinct, and directly matches the user-requested learning objects.",
+      "detail": {
+        "title": "Water bottle",
+        "summary": "Liquids are important at airport security because there are size rules.",
+        "useCase": "In this scene, the water bottle is a common item that may need special attention at screening.",
+        "vocabulary": [
+          {
+            "word": "water bottle",
+            "phonetic": "/ˈwɔːtər ˌbɑːtəl/",
+            "meaning": "水瓶",
+            "zh": "水瓶",
+            "example": "I bought a water bottle after security."
+          },
+          {
+            "word": "liquid",
+            "phonetic": "/ˈlɪkwɪd/",
+            "meaning": "液体",
+            "zh": "液体",
+            "example": "Water is a liquid."
+          },
+          {
+            "word": "carry through",
+            "phonetic": "/ˈkæri θruː/",
+            "meaning": "携带通过",
+            "zh": "携带通过",
+            "example": "Can I carry this through security?"
+          }
+        ],
+        "detailBullets": [
+          "Airport rules often limit liquids.",
+          "You may need to throw away water before screening."
+        ],
+        "nextPageTitle": "Liquids and Water Bottles at the Airport"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "water bottle standing side",
+        "bbox": {
+          "x": 0.8547769300639629,
+          "y": 0.4431784301996231,
+          "w": 0.08239112049341202,
+          "h": 0.29021748900413513
+        },
+        "confidence": 0.3874149024486542,
+        "source": "grounding_dino",
+        "rawLabel": "water bottle standing side water bottle"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/masks/water-bottle-7c84dea7-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/cutouts/water-bottle-7c84dea7-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.013039671344521605,
+        "score": 0.9846675992012024,
+        "bbox": {
+          "x": 0.8678385416666666,
+          "y": 0.46296296296296297,
+          "w": 0.056640625,
+          "h": 0.26157407407407407
+        },
+        "contour": [
+          {
+            "x": 0.8854166666666666,
+            "y": 0.46412037037037035
+          },
+          {
+            "x": 0.8815104166666666,
+            "y": 0.4976851851851852
+          },
+          {
+            "x": 0.8684895833333334,
+            "y": 0.5335648148148148
+          },
+          {
+            "x": 0.8684895833333334,
+            "y": 0.7013888888888888
+          },
+          {
+            "x": 0.8776041666666666,
+            "y": 0.7199074074074074
+          },
+          {
+            "x": 0.9095052083333334,
+            "y": 0.7222222222222222
+          },
+          {
+            "x": 0.91796875,
+            "y": 0.7175925925925926
+          },
+          {
+            "x": 0.9231770833333334,
+            "y": 0.7013888888888888
+          },
+          {
+            "x": 0.923828125,
+            "y": 0.5358796296296297
+          },
+          {
+            "x": 0.91015625,
+            "y": 0.4965277777777778
+          },
+          {
+            "x": 0.91015625,
+            "y": 0.4664351851851852
+          }
+        ],
+        "bboxCoverage": 0.6196104649648828,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+      "clickableScore": 0.98,
+      "learning": {
+        "title": "Water bottle",
+        "summary": "Liquids are important at airport security because there are size rules.",
+        "useCase": "In this scene, the water bottle is a common item that may need special attention at screening.",
+        "vocabulary": [
+          {
+            "word": "water bottle",
+            "phonetic": "/ˈwɔːtər ˌbɑːtəl/",
+            "meaning": "水瓶",
+            "zh": "水瓶",
+            "example": "I bought a water bottle after security."
+          },
+          {
+            "word": "liquid",
+            "phonetic": "/ˈlɪkwɪd/",
+            "meaning": "液体",
+            "zh": "液体",
+            "example": "Water is a liquid."
+          },
+          {
+            "word": "carry through",
+            "phonetic": "/ˈkæri θruː/",
+            "meaning": "携带通过",
+            "zh": "携带通过",
+            "example": "Can I carry this through security?"
+          }
+        ],
+        "detailBullets": [
+          "Airport rules often limit liquids.",
+          "You may need to throw away water before screening."
+        ],
+        "nextPageTitle": "Liquids and Water Bottles at the Airport"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a simple educational close-up of a water bottle at airport security, highlighting liquid rules and screening in a clean illustrated style."
+    },
+    {
+      "id": "shoes-357d5dd3",
+      "label": "shoes",
+      "zhLabel": "鞋子",
+      "groundingPhrase": "pair of blue shoes to the right of the laptop",
+      "bbox": {
+        "x": 0.6876222565770149,
+        "y": 0.5350246205925941,
+        "w": 0.1272936910390854,
+        "h": 0.16153602302074432
+      },
+      "sentence": "You may need to take off your shoes at security.",
+      "zh": "过安检时你可能需要脱鞋。",
+      "nextPrompt": "Create a clean educational illustration showing a pair of shoes placed neatly beside an airport security tray, emphasizing the action of removing shoes for screening.",
+      "confidence": 0.97,
+      "reason": "The shoes are large, clearly separated, and highly relevant to airport security English.",
+      "detail": {
+        "title": "Shoes",
+        "summary": "Passengers sometimes remove their shoes during airport security checks.",
+        "useCase": "In this scene, the shoes are placed on the floor, ready to be screened separately.",
+        "vocabulary": [
+          {
+            "word": "shoes",
+            "phonetic": "/ʃuːz/",
+            "meaning": "鞋子",
+            "zh": "鞋子",
+            "example": "Please place your shoes in the tray."
+          },
+          {
+            "word": "take off",
+            "phonetic": "/teɪk ɔːf/",
+            "meaning": "脱下",
+            "zh": "脱下",
+            "example": "Take off your shoes, please."
+          },
+          {
+            "word": "pair",
+            "phonetic": "/per/",
+            "meaning": "一双",
+            "zh": "一双",
+            "example": "This pair of shoes is new."
+          }
+        ],
+        "detailBullets": [
+          "Shoes may need to go through the X-ray machine.",
+          "Staff may give simple instructions about footwear."
+        ],
+        "nextPageTitle": "Taking Off Your Shoes at Security"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "pair of shoes to of laptop",
+        "bbox": {
+          "x": 0.6876222565770149,
+          "y": 0.5350246205925941,
+          "w": 0.1272936910390854,
+          "h": 0.16153602302074432
+        },
+        "confidence": 0.3701397478580475,
+        "source": "grounding_dino",
+        "rawLabel": "shoes"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/masks/shoes-357d5dd3-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd/cutouts/shoes-357d5dd3-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.010134850019290124,
+        "score": 0.9666392207145691,
+        "bbox": {
+          "x": 0.6868489583333334,
+          "y": 0.5370370370370371,
+          "w": 0.12955729166666666,
+          "h": 0.16203703703703703
+        },
+        "contour": [
+          {
+            "x": 0.6868489583333334,
+            "y": 0.5474537037037037
+          },
+          {
+            "x": 0.6868489583333334,
+            "y": 0.5636574074074074
+          },
+          {
+            "x": 0.69921875,
+            "y": 0.5763888888888888
+          },
+          {
+            "x": 0.7194010416666666,
+            "y": 0.6238425925925926
+          },
+          {
+            "x": 0.751953125,
+            "y": 0.6701388888888888
+          },
+          {
+            "x": 0.7578125,
+            "y": 0.6956018518518519
+          },
+          {
+            "x": 0.7942708333333334,
+            "y": 0.6967592592592593
+          },
+          {
+            "x": 0.8157552083333334,
+            "y": 0.6770833333333334
+          },
+          {
+            "x": 0.8111979166666666,
+            "y": 0.6423611111111112
+          },
+          {
+            "x": 0.775390625,
+            "y": 0.6030092592592593
+          },
+          {
+            "x": 0.7486979166666666,
+            "y": 0.5567129629629629
+          },
+          {
+            "x": 0.7376302083333334,
+            "y": 0.5474537037037037
+          },
+          {
+            "x": 0.7194010416666666,
+            "y": 0.5543981481481481
+          },
+          {
+            "x": 0.70703125,
+            "y": 0.5370370370370371
+          },
+          {
+            "x": 0.6953125,
+            "y": 0.5370370370370371
+          }
+        ],
+        "bboxCoverage": 0.9556267160717082,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+      "clickableScore": 0.97,
+      "learning": {
+        "title": "Shoes",
+        "summary": "Passengers sometimes remove their shoes during airport security checks.",
+        "useCase": "In this scene, the shoes are placed on the floor, ready to be screened separately.",
+        "vocabulary": [
+          {
+            "word": "shoes",
+            "phonetic": "/ʃuːz/",
+            "meaning": "鞋子",
+            "zh": "鞋子",
+            "example": "Please place your shoes in the tray."
+          },
+          {
+            "word": "take off",
+            "phonetic": "/teɪk ɔːf/",
+            "meaning": "脱下",
+            "zh": "脱下",
+            "example": "Take off your shoes, please."
+          },
+          {
+            "word": "pair",
+            "phonetic": "/per/",
+            "meaning": "一双",
+            "zh": "一双",
+            "example": "This pair of shoes is new."
+          }
+        ],
+        "detailBullets": [
+          "Shoes may need to go through the X-ray machine.",
+          "Staff may give simple instructions about footwear."
+        ],
+        "nextPageTitle": "Taking Off Your Shoes at Security"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration showing a pair of shoes placed neatly beside an airport security tray, emphasizing the action of removing shoes for screening."
+    }
+  ],
+  "diagnostics": {
+    "imageModel": "gpt-image-2",
+    "visionModel": "gpt-5.5",
+    "createdAt": "2026-05-04 19:38:12.396",
+    "rawHotspotCount": 6,
+    "filteredHotspotCount": 5,
+    "warnings": [
+      "loop_video_skipped"
+    ],
+    "autoLabel": {
+      "enabled": true,
+      "mode": "hybrid",
+      "groundingProvider": "grounding_dino_swin_t",
+      "segmentationProvider": "sam2_hiera_tiny",
+      "requestedHotspotCount": 5,
+      "groundedCount": 5,
+      "maskCount": 5,
+      "fallbackCount": 0,
+      "totalDurationMs": 212200,
+      "warnings": []
+    }
+  },
+  "depth": 0,
+  "title": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "childNodeIds": [
+    "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a"
+  ],
+  "createdAt": "2026-05-04 19:38:12.396",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "parentNodeId": null,
+  "prompt": "Create a clean 16:9 educational illustration for English learning.\n\nTopic: 机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nRequirements:\n- One complete coherent scene, not a collage.\n- 6 to 8 clearly separated foreground objects.\n- Each important object should be large enough and visually distinct.\n- Minimal overlap between objects.\n- Clean outlines and simple shapes.\n- Warm paper-like teaching material style matching an educational vocabulary card product.\n- No tiny labels, no dense text, no crowded background.\n- The scene should include objects useful for English learning.\n- Avoid photorealism. Use clean educational illustration.\n- Leave enough visual breathing room around major objects so they can be highlighted later.\n- Do not add decorative UI panels, app chrome, watermarks, or tiny unreadable text.\n\nOpenFlipbook workflow requirements:\n- This image is the root page of a multi-layer interactive flipbook.\n- Keep 4 to 8 concrete objects visually separated for later segmentation.\n- Make every important object large enough for a precise hover outline.\n- Avoid accidental tiny text and avoid UI-like panels.",
+  "learningGoal": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "status": "ready",
+  "loopVideoStatus": "skipped"
+}

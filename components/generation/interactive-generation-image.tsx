@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { GenerationPreviewImage } from "@/components/generation-preview-image"
 import { Button } from "@/components/ui/button"
+import { playOpenFlipbookAudio } from "@/components/openflipbook/openflipbook-audio"
 import { cn } from "@/lib/utils"
 import type {
   GenerationInteractiveDisplayMapPayload,
@@ -75,14 +76,20 @@ export function getInteractiveWordKey(item: InteractiveDisplayWordPayload) {
 export function getInteractiveWordAudioLabel(
   item: InteractiveDisplayWordPayload,
 ) {
-  const word = item.status === 2 ? item.correctedEn : item.expectedEn
+  const word = getInteractiveWordPronunciationText(item)
   return item.zh ? `${word}，${item.zh}` : word
+}
+
+export function getInteractiveWordPronunciationText(
+  item: InteractiveDisplayWordPayload,
+) {
+  return item.status === 2 ? item.correctedEn : item.expectedEn
 }
 
 export function getInteractiveWordAudioUrl(
   item: InteractiveDisplayWordPayload,
 ) {
-  const word = item.status === 2 ? item.correctedEn : item.expectedEn
+  const word = getInteractiveWordPronunciationText(item)
   if (item.audioUrl.startsWith("/api/pronunciation")) {
     return item.audioUrl
   }
@@ -107,7 +114,6 @@ export function InteractiveGenerationImage({
   const [src, setSrc] = useState(assetUrl || fallbackSrc || PLACEHOLDER_SRC)
   const [activeWord, setActiveWord] = useState<string | null>(null)
   const [playMessage, setPlayMessage] = useState("")
-  const audioRef = useRef<HTMLAudioElement | null>(null)
   const activeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const resolvedActiveWordKey =
     typeof activeWordKey === "undefined" ? activeWord : activeWordKey
@@ -121,7 +127,6 @@ export function InteractiveGenerationImage({
       if (activeTimerRef.current) {
         clearTimeout(activeTimerRef.current)
       }
-      audioRef.current?.pause()
     }
   }, [])
 
@@ -170,12 +175,6 @@ export function InteractiveGenerationImage({
   }
 
   function playWord(item: InteractiveDisplayWordPayload) {
-    const audio = audioRef.current ?? new Audio()
-    audioRef.current = audio
-    audio.pause()
-    audio.currentTime = 0
-    audio.src = getInteractiveWordAudioUrl(item)
-
     const label = getInteractiveWordAudioLabel(item)
     setActiveWord(getInteractiveWordKey(item))
     setPlayMessage(`正在播放 ${label}`)
@@ -186,9 +185,7 @@ export function InteractiveGenerationImage({
       setActiveWord(null)
     }, 1200)
 
-    void audio.play().catch(() => {
-      setPlayMessage(`${label} 发音加载失败`)
-    })
+    playOpenFlipbookAudio(getInteractiveWordPronunciationText(item))
   }
 
   const imageNode = (

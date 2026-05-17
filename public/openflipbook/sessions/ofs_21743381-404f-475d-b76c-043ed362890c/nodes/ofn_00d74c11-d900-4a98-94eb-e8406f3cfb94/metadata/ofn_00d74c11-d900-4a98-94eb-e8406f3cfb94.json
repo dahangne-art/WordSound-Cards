@@ -1,0 +1,512 @@
+{
+  "cache": {
+    "imageWidth": 1536,
+    "imageHeight": 864,
+    "maskPostprocess": {
+      "blurRadius": 1,
+      "dilatePixels": 2,
+      "erodePixels": 0,
+      "minComponentArea": 64,
+      "alpha": 0.42
+    }
+  },
+  "diagnostics": {
+    "enabled": true,
+    "mode": "hybrid",
+    "groundingProvider": "grounding_dino_swin_t",
+    "segmentationProvider": "sam2_hiera_tiny",
+    "requestedHotspotCount": 5,
+    "groundedCount": 5,
+    "maskCount": 4,
+    "fallbackCount": 1,
+    "totalDurationMs": 206326,
+    "warnings": [
+      "zipper-slider-07ca3f5f:grounding_low_iou",
+      "suitcase-corner-5fe11494:grounding_box_too_large",
+      "zipper-tape-c9ed56dc:grounding_low_iou",
+      "zipper-tape-c9ed56dc:mask_low_bbox_coverage"
+    ]
+  },
+  "hotspots": [
+    {
+      "id": "zipper-pulls-cbfefe5a",
+      "bbox": {
+        "x": 0.5533298477530479,
+        "y": 0.4473108500242233,
+        "w": 0.1971861869096756,
+        "h": 0.38772109150886536
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-pulls-cbfefe5a-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-pulls-cbfefe5a-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.040512273341049385,
+        "score": 0.9163526296615601,
+        "bbox": {
+          "x": 0.55859375,
+          "y": 0.4537037037037037,
+          "w": 0.18880208333333334,
+          "h": 0.37962962962962965
+        },
+        "contour": [
+          {
+            "x": 0.5651041666666666,
+            "y": 0.4710648148148148
+          },
+          {
+            "x": 0.5638020833333334,
+            "y": 0.5497685185185185
+          },
+          {
+            "x": 0.5794270833333334,
+            "y": 0.5682870370370371
+          },
+          {
+            "x": 0.5618489583333334,
+            "y": 0.7673611111111112
+          },
+          {
+            "x": 0.591796875,
+            "y": 0.7881944444444444
+          },
+          {
+            "x": 0.61328125,
+            "y": 0.7731481481481481
+          },
+          {
+            "x": 0.6276041666666666,
+            "y": 0.5648148148148148
+          },
+          {
+            "x": 0.6341145833333334,
+            "y": 0.59375
+          },
+          {
+            "x": 0.6647135416666666,
+            "y": 0.5983796296296297
+          },
+          {
+            "x": 0.6946614583333334,
+            "y": 0.8217592592592593
+          },
+          {
+            "x": 0.7180989583333334,
+            "y": 0.8321759259259259
+          },
+          {
+            "x": 0.7415364583333334,
+            "y": 0.8136574074074074
+          },
+          {
+            "x": 0.7454427083333334,
+            "y": 0.7638888888888888
+          },
+          {
+            "x": 0.7024739583333334,
+            "y": 0.5046296296296297
+          },
+          {
+            "x": 0.6595052083333334,
+            "y": 0.46412037037037035
+          },
+          {
+            "x": 0.6282552083333334,
+            "y": 0.4976851851851852
+          },
+          {
+            "x": 0.6087239583333334,
+            "y": 0.4548611111111111
+          }
+        ],
+        "bboxCoverage": 0.9374993339228114,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "two silver zipper pulls hanging center",
+        "bbox": {
+          "x": 0.5533298477530479,
+          "y": 0.4473108500242233,
+          "w": 0.1971861869096756,
+          "h": 0.38772109150886536
+        },
+        "confidence": 0.34943687915802,
+        "source": "grounding_dino",
+        "rawLabel": "two silver zipper"
+      }
+    },
+    {
+      "id": "zipper-teeth-30d91a3e",
+      "bbox": {
+        "x": 0.2851244658231735,
+        "y": 0.3839962109923363,
+        "w": 0.27210375666618347,
+        "h": 0.17009557783603668
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-teeth-30d91a3e-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-teeth-30d91a3e-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.028228383005401234,
+        "score": 0.7938582301139832,
+        "bbox": {
+          "x": 0.2877604166666667,
+          "y": 0.38773148148148145,
+          "w": 0.2721354166666667,
+          "h": 0.16666666666666666
+        },
+        "contour": [
+          {
+            "x": 0.2884114583333333,
+            "y": 0.3900462962962963
+          },
+          {
+            "x": 0.2890625,
+            "y": 0.4618055555555556
+          },
+          {
+            "x": 0.3274739583333333,
+            "y": 0.48148148148148145
+          },
+          {
+            "x": 0.3307291666666667,
+            "y": 0.4976851851851852
+          },
+          {
+            "x": 0.33984375,
+            "y": 0.48726851851851855
+          },
+          {
+            "x": 0.4075520833333333,
+            "y": 0.5069444444444444
+          },
+          {
+            "x": 0.390625,
+            "y": 0.5104166666666666
+          },
+          {
+            "x": 0.3899739583333333,
+            "y": 0.5243055555555556
+          },
+          {
+            "x": 0.4928385416666667,
+            "y": 0.5532407407407407
+          },
+          {
+            "x": 0.5123697916666666,
+            "y": 0.5405092592592593
+          },
+          {
+            "x": 0.55859375,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.5546875,
+            "y": 0.4675925925925926
+          },
+          {
+            "x": 0.5266927083333334,
+            "y": 0.46412037037037035
+          },
+          {
+            "x": 0.5143229166666666,
+            "y": 0.4363425925925926
+          },
+          {
+            "x": 0.3665364583333333,
+            "y": 0.39467592592592593
+          },
+          {
+            "x": 0.3313802083333333,
+            "y": 0.40625
+          }
+        ],
+        "bboxCoverage": 0.9576581805451103,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.2851244658231735,
+          "y": 0.3839962109923363,
+          "w": 0.27210375666618347,
+          "h": 0.17009557783603668
+        },
+        "confidence": 0.33273959159851074,
+        "source": "grounding_dino",
+        "rawLabel": "black interlocking zipper teeth zipper teeth"
+      }
+    },
+    {
+      "id": "zipper-slider-07ca3f5f",
+      "bbox": {
+        "x": 0.557,
+        "y": 0.387,
+        "w": 0.15,
+        "h": 0.133
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-slider-07ca3f5f-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-slider-07ca3f5f-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.012839988425925927,
+        "score": 0.5733150839805603,
+        "bbox": {
+          "x": 0.5533854166666666,
+          "y": 0.3761574074074074,
+          "w": 0.15950520833333334,
+          "h": 0.1284722222222222
+        },
+        "contour": [
+          {
+            "x": 0.5540364583333334,
+            "y": 0.4861111111111111
+          },
+          {
+            "x": 0.5625,
+            "y": 0.4988425925925926
+          },
+          {
+            "x": 0.5657552083333334,
+            "y": 0.4756944444444444
+          },
+          {
+            "x": 0.60546875,
+            "y": 0.45949074074074076
+          },
+          {
+            "x": 0.6217447916666666,
+            "y": 0.4849537037037037
+          },
+          {
+            "x": 0.6243489583333334,
+            "y": 0.5034722222222222
+          },
+          {
+            "x": 0.6321614583333334,
+            "y": 0.5023148148148148
+          },
+          {
+            "x": 0.6497395833333334,
+            "y": 0.4710648148148148
+          },
+          {
+            "x": 0.66015625,
+            "y": 0.4722222222222222
+          },
+          {
+            "x": 0.669921875,
+            "y": 0.49421296296296297
+          },
+          {
+            "x": 0.6888020833333334,
+            "y": 0.4988425925925926
+          },
+          {
+            "x": 0.6907552083333334,
+            "y": 0.4409722222222222
+          },
+          {
+            "x": 0.7044270833333334,
+            "y": 0.4363425925925926
+          },
+          {
+            "x": 0.7122395833333334,
+            "y": 0.41087962962962965
+          },
+          {
+            "x": 0.6946614583333334,
+            "y": 0.39467592592592593
+          },
+          {
+            "x": 0.609375,
+            "y": 0.3761574074074074
+          },
+          {
+            "x": 0.568359375,
+            "y": 0.41550925925925924
+          },
+          {
+            "x": 0.5703125,
+            "y": 0.42476851851851855
+          },
+          {
+            "x": 0.5546875,
+            "y": 0.4479166666666667
+          }
+        ],
+        "bboxCoverage": 0.7739625087159968,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "metal slider pieces attached to zipper pulls",
+        "bbox": {
+          "x": 0.557,
+          "y": 0.387,
+          "w": 0.15,
+          "h": 0.133
+        },
+        "confidence": 0.45973700284957886,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "metal slider pieces"
+      }
+    },
+    {
+      "id": "suitcase-corner-5fe11494",
+      "bbox": {
+        "x": 0.836,
+        "y": 0.372,
+        "w": 0.145,
+        "h": 0.373
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/suitcase-corner-5fe11494-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/suitcase-corner-5fe11494-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.05002999011381173,
+        "score": 0.8524672985076904,
+        "bbox": {
+          "x": 0.8177083333333334,
+          "y": 0.4236111111111111,
+          "w": 0.18229166666666666,
+          "h": 0.30324074074074076
+        },
+        "contour": [
+          {
+            "x": 0.8333333333333334,
+            "y": 0.44328703703703703
+          },
+          {
+            "x": 0.8313802083333334,
+            "y": 0.5254629629629629
+          },
+          {
+            "x": 0.818359375,
+            "y": 0.5717592592592593
+          },
+          {
+            "x": 0.8177083333333334,
+            "y": 0.6342592592592593
+          },
+          {
+            "x": 0.83203125,
+            "y": 0.6597222222222222
+          },
+          {
+            "x": 0.828125,
+            "y": 0.7048611111111112
+          },
+          {
+            "x": 0.923828125,
+            "y": 0.7256944444444444
+          },
+          {
+            "x": 0.9993489583333334,
+            "y": 0.6932870370370371
+          },
+          {
+            "x": 0.9993489583333334,
+            "y": 0.42476851851851855
+          },
+          {
+            "x": 0.8977864583333334,
+            "y": 0.4236111111111111
+          }
+        ],
+        "bboxCoverage": 0.6723910863018712,
+        "edgeTouchRatio": 0.00350930039912644,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.836,
+          "y": 0.372,
+          "w": 0.145,
+          "h": 0.373
+        },
+        "confidence": 0.4358021020889282,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "suitcase luggage"
+      }
+    },
+    {
+      "id": "zipper-tape-c9ed56dc",
+      "bbox": {
+        "x": 0.501,
+        "y": 0.423,
+        "w": 0.466,
+        "h": 0.135
+      },
+      "fallbackReason": "mask_low_bbox_coverage",
+      "source": "gpt_vision_bbox",
+      "status": "mask_failed",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.501,
+          "y": 0.423,
+          "w": 0.466,
+          "h": 0.135
+        },
+        "confidence": 0.27845481038093567,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "black fabric strip zipper tape"
+      }
+    }
+  ]
+}

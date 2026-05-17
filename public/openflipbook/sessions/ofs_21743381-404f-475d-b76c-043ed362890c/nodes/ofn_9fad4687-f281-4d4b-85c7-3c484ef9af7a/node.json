@@ -1,0 +1,895 @@
+{
+  "id": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+  "userPrompt": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase",
+  "imagePrompt": "Create the next page of an interactive AI English learning flipbook.\n\nParent scene:\n机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nThe user clicked this object:\n- English label: suitcase\n- Chinese label: 行李箱\n- Sentence: Please put your suitcase on the belt.\n- Chinese explanation: 请把你的行李箱放到传送带上。\n- Next focus: Create a clean educational illustration of a suitcase being placed onto an airport security conveyor belt, with clear focus on the luggage and screening process.\n\nGenerate a 16:9 detailed continuation page focused on this object.\nThe page should feel like entering deeper into the object from the previous illustration.\nKeep the same warm educational illustration style.\nShow 3 to 5 visually separated details that can become clickable hotspots.\nMake object boundaries clear for segmentation.\nAvoid crowded composition.\nAvoid text-heavy UI panels.\nAvoid unrelated new objects.\nDo not create a marketing layout.\nMake the page itself the learning experience.\n\nOpenFlipbook detail page requirements:\n- Generate a complete new 16:9 page, not a crop or zoom of the parent image.\n- The clicked object must be the main visual focus and occupy about 35%-55% of the frame.\n- Include 3 to 5 separable sub-objects that can become the next layer's hotspots.\n- The image must work as the end frame of a parent-to-child transition video.",
+  "imageUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/image.png",
+  "imageWidth": 1536,
+  "imageHeight": 864,
+  "hotspots": [
+    {
+      "id": "zipper-6ec2d3d2",
+      "label": "zipper",
+      "zhLabel": "拉链",
+      "groundingPhrase": "the black zipper line with two zipper pulls across the middle of the suitcase",
+      "bbox": {
+        "x": 0.21668195724487305,
+        "y": 0.5273948609828949,
+        "w": 0.5221012830734253,
+        "h": 0.16941851377487183
+      },
+      "sentence": "Make sure the zipper is fully closed.",
+      "zh": "请确认拉链已经完全拉好。",
+      "nextPrompt": "Create a clean educational illustration focused on the suitcase zipper at airport security, showing the zipper track and zipper pulls clearly on a hard-shell suitcase. Keep the warm educational style and include separable details like the z",
+      "confidence": 0.98,
+      "reason": "The zipper and pulls are central, visually isolated, and highly practical for learner vocabulary.",
+      "detail": {
+        "title": "Suitcase Zipper",
+        "summary": "The zipper opens and closes the suitcase.",
+        "useCase": "In this scene, the zipper keeps the suitcase securely closed during screening.",
+        "vocabulary": [
+          {
+            "word": "zipper",
+            "phonetic": "/ˈzɪp.ɚ/",
+            "meaning": "拉链",
+            "zh": "拉链",
+            "example": "Close the zipper before security."
+          },
+          {
+            "word": "zipper pull",
+            "phonetic": "/ˈzɪp.ɚ pʊl/",
+            "meaning": "拉链头",
+            "zh": "拉链头",
+            "example": "Both zipper pulls are in the middle."
+          }
+        ],
+        "detailBullets": [
+          "A zipper helps keep clothes and items inside the suitcase.",
+          "Security staff may ask you to open the bag if needed."
+        ],
+        "nextPageTitle": "Closing the Suitcase Zipper"
+      },
+      "drill": {
+        "childNodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+        "state": "ready"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.21668195724487305,
+          "y": 0.5273948609828949,
+          "w": 0.5221012830734253,
+          "h": 0.16941851377487183
+        },
+        "confidence": 0.4654991328716278,
+        "source": "grounding_dino",
+        "rawLabel": "black zipper line"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/zipper-6ec2d3d2-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/zipper-6ec2d3d2-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.023075056664737654,
+        "score": 0.8712792992591858,
+        "bbox": {
+          "x": 0.21809895833333334,
+          "y": 0.5416666666666666,
+          "w": 0.5104166666666666,
+          "h": 0.15625
+        },
+        "contour": [
+          {
+            "x": 0.7278645833333334,
+            "y": 0.5648148148148148
+          },
+          {
+            "x": 0.7135416666666666,
+            "y": 0.5428240740740741
+          },
+          {
+            "x": 0.546875,
+            "y": 0.6400462962962963
+          },
+          {
+            "x": 0.3235677083333333,
+            "y": 0.6018518518518519
+          },
+          {
+            "x": 0.21809895833333334,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.2649739583333333,
+            "y": 0.6180555555555556
+          },
+          {
+            "x": 0.404296875,
+            "y": 0.6574074074074074
+          },
+          {
+            "x": 0.42578125,
+            "y": 0.6215277777777778
+          },
+          {
+            "x": 0.4524739583333333,
+            "y": 0.6331018518518519
+          },
+          {
+            "x": 0.4596354166666667,
+            "y": 0.6724537037037037
+          },
+          {
+            "x": 0.5364583333333334,
+            "y": 0.6967592592592593
+          },
+          {
+            "x": 0.6634114583333334,
+            "y": 0.6331018518518519
+          }
+        ],
+        "bboxCoverage": 0.8896017313127275,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+      "clickableScore": 0.98,
+      "learning": {
+        "title": "Suitcase Zipper",
+        "summary": "The zipper opens and closes the suitcase.",
+        "useCase": "In this scene, the zipper keeps the suitcase securely closed during screening.",
+        "vocabulary": [
+          {
+            "word": "zipper",
+            "phonetic": "/ˈzɪp.ɚ/",
+            "meaning": "拉链",
+            "zh": "拉链",
+            "example": "Close the zipper before security."
+          },
+          {
+            "word": "zipper pull",
+            "phonetic": "/ˈzɪp.ɚ pʊl/",
+            "meaning": "拉链头",
+            "zh": "拉链头",
+            "example": "Both zipper pulls are in the middle."
+          }
+        ],
+        "detailBullets": [
+          "A zipper helps keep clothes and items inside the suitcase.",
+          "Security staff may ask you to open the bag if needed."
+        ],
+        "nextPageTitle": "Closing the Suitcase Zipper"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the suitcase zipper at airport security, showing the zipper track and zipper pulls clearly on a hard-shell suitcase. Keep the warm educational style and include separable details like the z"
+    },
+    {
+      "id": "suitcase-handle-eaa2203c",
+      "label": "handle",
+      "zhLabel": "拉手",
+      "groundingPhrase": "the recessed suitcase handle on the left side",
+      "bbox": {
+        "x": 0.26454493403434753,
+        "y": 0.49845918267965317,
+        "w": 0.12946218252182007,
+        "h": 0.1195584088563919
+      },
+      "sentence": "Hold the suitcase by the handle.",
+      "zh": "请抓住行李箱的拉手。",
+      "nextPrompt": "Create a clean educational illustration focused on the suitcase handle at airport security, showing a traveler lifting and guiding the suitcase by the handle onto the conveyor belt. Keep the warm educational illustration style and show clea",
+      "confidence": 0.97,
+      "reason": "The handle is large, clearly outlined, and useful for learning travel and luggage vocabulary.",
+      "detail": {
+        "title": "Suitcase Handle",
+        "summary": "The handle is the part you hold when you lift or move the suitcase.",
+        "useCase": "In this scene, the handle helps place the suitcase onto the security belt.",
+        "vocabulary": [
+          {
+            "word": "handle",
+            "phonetic": "/ˈhæn.dəl/",
+            "meaning": "拉手",
+            "zh": "拉手",
+            "example": "Please hold the handle carefully."
+          },
+          {
+            "word": "lift",
+            "phonetic": "/lɪft/",
+            "meaning": "提起",
+            "zh": "提起",
+            "example": "Lift the suitcase onto the belt."
+          }
+        ],
+        "detailBullets": [
+          "A handle is used to carry or guide luggage.",
+          "Many suitcases have a top handle and a side handle."
+        ],
+        "nextPageTitle": "Using the Suitcase Handle"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.26454493403434753,
+          "y": 0.49845918267965317,
+          "w": 0.12946218252182007,
+          "h": 0.1195584088563919
+        },
+        "confidence": 0.3748423159122467,
+        "source": "grounding_dino",
+        "rawLabel": "recessed suitcase handle side"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/suitcase-handle-eaa2203c-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/suitcase-handle-eaa2203c-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.014446494020061729,
+        "score": 0.9172649383544922,
+        "bbox": {
+          "x": 0.2565104166666667,
+          "y": 0.4976851851851852,
+          "w": 0.138671875,
+          "h": 0.13541666666666666
+        },
+        "contour": [
+          {
+            "x": 0.2669270833333333,
+            "y": 0.5104166666666666
+          },
+          {
+            "x": 0.263671875,
+            "y": 0.5682870370370371
+          },
+          {
+            "x": 0.2708333333333333,
+            "y": 0.5891203703703703
+          },
+          {
+            "x": 0.2565104166666667,
+            "y": 0.5914351851851852
+          },
+          {
+            "x": 0.265625,
+            "y": 0.6134259259259259
+          },
+          {
+            "x": 0.2955729166666667,
+            "y": 0.6099537037037037
+          },
+          {
+            "x": 0.2994791666666667,
+            "y": 0.6226851851851852
+          },
+          {
+            "x": 0.3587239583333333,
+            "y": 0.6319444444444444
+          },
+          {
+            "x": 0.392578125,
+            "y": 0.6099537037037037
+          },
+          {
+            "x": 0.39453125,
+            "y": 0.5474537037037037
+          },
+          {
+            "x": 0.3860677083333333,
+            "y": 0.5243055555555556
+          },
+          {
+            "x": 0.2838541666666667,
+            "y": 0.4976851851851852
+          }
+        ],
+        "bboxCoverage": 0.8242568097371092,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+      "clickableScore": 0.97,
+      "learning": {
+        "title": "Suitcase Handle",
+        "summary": "The handle is the part you hold when you lift or move the suitcase.",
+        "useCase": "In this scene, the handle helps place the suitcase onto the security belt.",
+        "vocabulary": [
+          {
+            "word": "handle",
+            "phonetic": "/ˈhæn.dəl/",
+            "meaning": "拉手",
+            "zh": "拉手",
+            "example": "Please hold the handle carefully."
+          },
+          {
+            "word": "lift",
+            "phonetic": "/lɪft/",
+            "meaning": "提起",
+            "zh": "提起",
+            "example": "Lift the suitcase onto the belt."
+          }
+        ],
+        "detailBullets": [
+          "A handle is used to carry or guide luggage.",
+          "Many suitcases have a top handle and a side handle."
+        ],
+        "nextPageTitle": "Using the Suitcase Handle"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the suitcase handle at airport security, showing a traveler lifting and guiding the suitcase by the handle onto the conveyor belt. Keep the warm educational illustration style and show clea"
+    },
+    {
+      "id": "luggage-tag-741e84bd",
+      "label": "luggage tag",
+      "zhLabel": "行李牌",
+      "groundingPhrase": "the hanging luggage tag near the front left corner of the suitcase",
+      "bbox": {
+        "x": 0.2489755116403103,
+        "y": 0.6027095541357994,
+        "w": 0.06159592419862747,
+        "h": 0.22095461189746857
+      },
+      "sentence": "Please check the luggage tag before boarding.",
+      "zh": "登机前请检查行李牌。",
+      "nextPrompt": "Create a clean educational illustration focused on the luggage tag attached to a suitcase at airport security. Show the tag clearly hanging from the bag with visible strap, card, and suitcase corner. Keep the same warm educational style and",
+      "confidence": 0.96,
+      "reason": "The luggage tag is distinct, easy to click, and strongly related to airport English learning.",
+      "detail": {
+        "title": "Luggage Tag",
+        "summary": "A luggage tag helps identify your suitcase.",
+        "useCase": "In this scene, the tag stays attached while the suitcase goes through security screening.",
+        "vocabulary": [
+          {
+            "word": "luggage tag",
+            "phonetic": "/ˈlʌɡ.ɪdʒ tæɡ/",
+            "meaning": "行李牌",
+            "zh": "行李牌",
+            "example": "Your luggage tag should stay on the suitcase."
+          },
+          {
+            "word": "attach",
+            "phonetic": "/əˈtætʃ/",
+            "meaning": "系上;附上",
+            "zh": "系上;附上",
+            "example": "Attach the tag securely."
+          }
+        ],
+        "detailBullets": [
+          "A luggage tag often shows the traveler's name or contact details.",
+          "It helps airport staff identify the correct bag."
+        ],
+        "nextPageTitle": "Reading a Luggage Tag"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.2489755116403103,
+          "y": 0.6027095541357994,
+          "w": 0.06159592419862747,
+          "h": 0.22095461189746857
+        },
+        "confidence": 0.3485410511493683,
+        "source": "grounding_dino",
+        "rawLabel": "luggage tag corner luggage tag"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/luggage-tag-741e84bd-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/luggage-tag-741e84bd-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.00897970317322531,
+        "score": 0.9523611068725586,
+        "bbox": {
+          "x": 0.25,
+          "y": 0.6041666666666666,
+          "w": 0.057291666666666664,
+          "h": 0.21875
+        },
+        "contour": [
+          {
+            "x": 0.279296875,
+            "y": 0.6041666666666666
+          },
+          {
+            "x": 0.2747395833333333,
+            "y": 0.6168981481481481
+          },
+          {
+            "x": 0.2747395833333333,
+            "y": 0.6504629629629629
+          },
+          {
+            "x": 0.2584635416666667,
+            "y": 0.6736111111111112
+          },
+          {
+            "x": 0.25,
+            "y": 0.7905092592592593
+          },
+          {
+            "x": 0.2532552083333333,
+            "y": 0.8043981481481481
+          },
+          {
+            "x": 0.2623697916666667,
+            "y": 0.8136574074074074
+          },
+          {
+            "x": 0.2936197916666667,
+            "y": 0.8217592592592593
+          },
+          {
+            "x": 0.30078125,
+            "y": 0.8125
+          },
+          {
+            "x": 0.3040364583333333,
+            "y": 0.7893518518518519
+          },
+          {
+            "x": 0.306640625,
+            "y": 0.6909722222222222
+          },
+          {
+            "x": 0.30078125,
+            "y": 0.6655092592592593
+          },
+          {
+            "x": 0.291015625,
+            "y": 0.6550925925925926
+          },
+          {
+            "x": 0.291015625,
+            "y": 0.6076388888888888
+          }
+        ],
+        "bboxCoverage": 0.9208406260632149,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+      "clickableScore": 0.96,
+      "learning": {
+        "title": "Luggage Tag",
+        "summary": "A luggage tag helps identify your suitcase.",
+        "useCase": "In this scene, the tag stays attached while the suitcase goes through security screening.",
+        "vocabulary": [
+          {
+            "word": "luggage tag",
+            "phonetic": "/ˈlʌɡ.ɪdʒ tæɡ/",
+            "meaning": "行李牌",
+            "zh": "行李牌",
+            "example": "Your luggage tag should stay on the suitcase."
+          },
+          {
+            "word": "attach",
+            "phonetic": "/əˈtætʃ/",
+            "meaning": "系上;附上",
+            "zh": "系上;附上",
+            "example": "Attach the tag securely."
+          }
+        ],
+        "detailBullets": [
+          "A luggage tag often shows the traveler's name or contact details.",
+          "It helps airport staff identify the correct bag."
+        ],
+        "nextPageTitle": "Reading a Luggage Tag"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the luggage tag attached to a suitcase at airport security. Show the tag clearly hanging from the bag with visible strap, card, and suitcase corner. Keep the same warm educational style and"
+    },
+    {
+      "id": "suitcase-wheel-66fba150",
+      "label": "wheel",
+      "zhLabel": "轮子",
+      "groundingPhrase": "the visible wheel on the right side of the suitcase",
+      "bbox": {
+        "x": 0.705,
+        "y": 0.52,
+        "w": 0.071,
+        "h": 0.127
+      },
+      "sentence": "The wheel helps the suitcase roll smoothly.",
+      "zh": "轮子帮助行李箱顺畅滚动。",
+      "nextPrompt": "Create a clean educational illustration focused on a suitcase wheel at airport security, showing the wheel attached to the lower corner of the luggage on a conveyor belt. Keep the warm educational illustration style and include 3 to 5 separ",
+      "confidence": 0.95,
+      "reason": "The wheel is clearly visible, separated from other parts, and useful for everyday travel vocabulary.",
+      "detail": {
+        "title": "Suitcase Wheel",
+        "summary": "A wheel lets the suitcase roll instead of being carried.",
+        "useCase": "In this scene, the wheel rests on the conveyor belt as the suitcase moves into the scanner.",
+        "vocabulary": [
+          {
+            "word": "wheel",
+            "phonetic": "/wiːl/",
+            "meaning": "轮子",
+            "zh": "轮子",
+            "example": "One wheel is on the belt."
+          },
+          {
+            "word": "roll",
+            "phonetic": "/roʊl/",
+            "meaning": "滚动",
+            "zh": "滚动",
+            "example": "The suitcase can roll easily."
+          }
+        ],
+        "detailBullets": [
+          "Most modern suitcases have two or four wheels.",
+          "Wheels make heavy luggage easier to move."
+        ],
+        "nextPageTitle": "How a Suitcase Wheel Works"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.705,
+          "y": 0.52,
+          "w": 0.071,
+          "h": 0.127
+        },
+        "confidence": 0.36410418152809143,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "visible wheel side wheel"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/suitcase-wheel-66fba150-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/suitcase-wheel-66fba150-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.005603931568287037,
+        "score": 0.7299524545669556,
+        "bbox": {
+          "x": 0.7272135416666666,
+          "y": 0.5335648148148148,
+          "w": 0.05859375,
+          "h": 0.1284722222222222
+        },
+        "contour": [
+          {
+            "x": 0.7356770833333334,
+            "y": 0.5347222222222222
+          },
+          {
+            "x": 0.7278645833333334,
+            "y": 0.5763888888888888
+          },
+          {
+            "x": 0.7272135416666666,
+            "y": 0.6030092592592593
+          },
+          {
+            "x": 0.7434895833333334,
+            "y": 0.6168981481481481
+          },
+          {
+            "x": 0.7493489583333334,
+            "y": 0.6412037037037037
+          },
+          {
+            "x": 0.7493489583333334,
+            "y": 0.6585648148148148
+          },
+          {
+            "x": 0.7688802083333334,
+            "y": 0.6574074074074074
+          },
+          {
+            "x": 0.7708333333333334,
+            "y": 0.6469907407407407
+          },
+          {
+            "x": 0.7779947916666666,
+            "y": 0.6493055555555556
+          },
+          {
+            "x": 0.7845052083333334,
+            "y": 0.6423611111111112
+          },
+          {
+            "x": 0.7825520833333334,
+            "y": 0.5532407407407407
+          },
+          {
+            "x": 0.7727864583333334,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.7688802083333334,
+            "y": 0.5358796296296297
+          }
+        ],
+        "bboxCoverage": 0.502617191689145,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+      "clickableScore": 0.95,
+      "learning": {
+        "title": "Suitcase Wheel",
+        "summary": "A wheel lets the suitcase roll instead of being carried.",
+        "useCase": "In this scene, the wheel rests on the conveyor belt as the suitcase moves into the scanner.",
+        "vocabulary": [
+          {
+            "word": "wheel",
+            "phonetic": "/wiːl/",
+            "meaning": "轮子",
+            "zh": "轮子",
+            "example": "One wheel is on the belt."
+          },
+          {
+            "word": "roll",
+            "phonetic": "/roʊl/",
+            "meaning": "滚动",
+            "zh": "滚动",
+            "example": "The suitcase can roll easily."
+          }
+        ],
+        "detailBullets": [
+          "Most modern suitcases have two or four wheels.",
+          "Wheels make heavy luggage easier to move."
+        ],
+        "nextPageTitle": "How a Suitcase Wheel Works"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on a suitcase wheel at airport security, showing the wheel attached to the lower corner of the luggage on a conveyor belt. Keep the warm educational illustration style and include 3 to 5 separ"
+    },
+    {
+      "id": "scanner-opening-00dc7e2e",
+      "label": "scanner opening",
+      "zhLabel": "安检机入口",
+      "groundingPhrase": "the dark rectangular opening of the security scanner behind the suitcase",
+      "bbox": {
+        "x": 0.555,
+        "y": 0.085,
+        "w": 0.333,
+        "h": 0.402
+      },
+      "sentence": "The suitcase goes into the scanner opening.",
+      "zh": "行李箱会进入安检机入口。",
+      "nextPrompt": "Create a clean educational illustration focused on the scanner opening of an airport security machine, with a suitcase entering the dark curtain area. Keep the same warm educational style and include clear separable learning details such as",
+      "confidence": 0.93,
+      "reason": "The scanner opening is clearly visible and central to understanding the security screening process.",
+      "detail": {
+        "title": "Security Scanner Opening",
+        "summary": "This is the entrance where luggage goes into the security machine.",
+        "useCase": "In this scene, the suitcase is about to enter the scanner opening for inspection.",
+        "vocabulary": [
+          {
+            "word": "scanner",
+            "phonetic": "/ˈskæn.ɚ/",
+            "meaning": "扫描机;安检机",
+            "zh": "扫描机;安检机",
+            "example": "The scanner checks every bag."
+          },
+          {
+            "word": "opening",
+            "phonetic": "/ˈoʊ.pən.ɪŋ/",
+            "meaning": "开口;入口",
+            "zh": "开口;入口",
+            "example": "Push the suitcase toward the opening."
+          }
+        ],
+        "detailBullets": [
+          "The dark curtain helps block light and guides the bag inside.",
+          "Bags pass through here for an X-ray check."
+        ],
+        "nextPageTitle": "Entering the Security Scanner"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.555,
+          "y": 0.085,
+          "w": 0.333,
+          "h": 0.402
+        },
+        "confidence": 0.4628894329071045,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "suitcase luggage"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/scanner-opening-00dc7e2e-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/scanner-opening-00dc7e2e-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.03984239366319445,
+        "score": 0.8886451125144958,
+        "bbox": {
+          "x": 0.5520833333333334,
+          "y": 0.05555555555555555,
+          "w": 0.3548177083333333,
+          "h": 0.3136574074074074
+        },
+        "contour": [
+          {
+            "x": 0.5533854166666666,
+            "y": 0.3611111111111111
+          },
+          {
+            "x": 0.5950520833333334,
+            "y": 0.3680555555555556
+          },
+          {
+            "x": 0.6048177083333334,
+            "y": 0.16319444444444445
+          },
+          {
+            "x": 0.8984375,
+            "y": 0.15162037037037038
+          },
+          {
+            "x": 0.90625,
+            "y": 0.12268518518518519
+          },
+          {
+            "x": 0.8450520833333334,
+            "y": 0.07523148148148148
+          },
+          {
+            "x": 0.81640625,
+            "y": 0.11342592592592593
+          },
+          {
+            "x": 0.8098958333333334,
+            "y": 0.08912037037037036
+          },
+          {
+            "x": 0.826171875,
+            "y": 0.059027777777777776
+          },
+          {
+            "x": 0.568359375,
+            "y": 0.06365740740740741
+          },
+          {
+            "x": 0.5533854166666666,
+            "y": 0.09375
+          }
+        ],
+        "bboxCoverage": 0.6287969021935838,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+      "clickableScore": 0.93,
+      "learning": {
+        "title": "Security Scanner Opening",
+        "summary": "This is the entrance where luggage goes into the security machine.",
+        "useCase": "In this scene, the suitcase is about to enter the scanner opening for inspection.",
+        "vocabulary": [
+          {
+            "word": "scanner",
+            "phonetic": "/ˈskæn.ɚ/",
+            "meaning": "扫描机;安检机",
+            "zh": "扫描机;安检机",
+            "example": "The scanner checks every bag."
+          },
+          {
+            "word": "opening",
+            "phonetic": "/ˈoʊ.pən.ɪŋ/",
+            "meaning": "开口;入口",
+            "zh": "开口;入口",
+            "example": "Push the suitcase toward the opening."
+          }
+        ],
+        "detailBullets": [
+          "The dark curtain helps block light and guides the bag inside.",
+          "Bags pass through here for an X-ray check."
+        ],
+        "nextPageTitle": "Entering the Security Scanner"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the scanner opening of an airport security machine, with a suitcase entering the dark curtain area. Keep the same warm educational style and include clear separable learning details such as"
+    }
+  ],
+  "diagnostics": {
+    "imageModel": "gpt-image-2",
+    "visionModel": "gpt-5.5",
+    "createdAt": "2026-05-04 19:44:07.851",
+    "rawHotspotCount": 7,
+    "filteredHotspotCount": 5,
+    "warnings": [
+      "suitcase-wheel-66fba150:grounding_low_iou",
+      "scanner-opening-00dc7e2e:grounding_low_iou",
+      "loop_video_skipped"
+    ],
+    "autoLabel": {
+      "enabled": true,
+      "mode": "hybrid",
+      "groundingProvider": "grounding_dino_swin_t",
+      "segmentationProvider": "sam2_hiera_tiny",
+      "requestedHotspotCount": 5,
+      "groundedCount": 5,
+      "maskCount": 5,
+      "fallbackCount": 0,
+      "totalDurationMs": 206479,
+      "warnings": [
+        "suitcase-wheel-66fba150:grounding_low_iou",
+        "scanner-opening-00dc7e2e:grounding_low_iou"
+      ]
+    }
+  },
+  "parentId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+  "depth": 1,
+  "title": "Sending a Suitcase Through Security",
+  "sourceHotspotId": "suitcase-22177379",
+  "childNodeIds": [
+    "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94"
+  ],
+  "createdAt": "2026-05-04 19:44:07.851",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "parentNodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+  "prompt": "Create the next page of an interactive AI English learning flipbook.\n\nParent scene:\n机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nThe user clicked this object:\n- English label: suitcase\n- Chinese label: 行李箱\n- Sentence: Please put your suitcase on the belt.\n- Chinese explanation: 请把你的行李箱放到传送带上。\n- Next focus: Create a clean educational illustration of a suitcase being placed onto an airport security conveyor belt, with clear focus on the luggage and screening process.\n\nGenerate a 16:9 detailed continuation page focused on this object.\nThe page should feel like entering deeper into the object from the previous illustration.\nKeep the same warm educational illustration style.\nShow 3 to 5 visually separated details that can become clickable hotspots.\nMake object boundaries clear for segmentation.\nAvoid crowded composition.\nAvoid text-heavy UI panels.\nAvoid unrelated new objects.\nDo not create a marketing layout.\nMake the page itself the learning experience.\n\nOpenFlipbook detail page requirements:\n- Generate a complete new 16:9 page, not a crop or zoom of the parent image.\n- The clicked object must be the main visual focus and occupy about 35%-55% of the frame.\n- Include 3 to 5 separable sub-objects that can become the next layer's hotspots.\n- The image must work as the end frame of a parent-to-child transition video.",
+  "learningGoal": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase",
+  "status": "ready",
+  "loopVideoStatus": "skipped"
+}

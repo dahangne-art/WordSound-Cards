@@ -1,0 +1,17 @@
+{
+  "id": "ofj_629f09fb-acc1-454f-88e9-87e1d92e65b9",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "type": "transition_video",
+  "status": "ready",
+  "targetNodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+  "targetHotspotId": "suitcase-22177379",
+  "dependsOn": [
+    "ofj_10d69a11-73d4-4194-b656-78d473681d67"
+  ],
+  "retryCount": 0,
+  "createdAt": "2026-05-04 19:44:08.592",
+  "updatedAt": "2026-05-04 20:02:25.784",
+  "startedAt": "2026-05-04 19:44:09.036",
+  "targetTransitionId": "ldt_f5488b34-24f3-4d36-a7b1-873d78119093",
+  "finishedAt": "2026-05-04 20:02:25.767"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ofj_10d69a11-73d4-4194-b656-78d473681d67",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "type": "detail_image",
+  "status": "ready",
+  "targetNodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+  "targetHotspotId": "suitcase-22177379",
+  "retryCount": 0,
+  "createdAt": "2026-05-04 19:38:47.330",
+  "updatedAt": "2026-05-04 19:44:08.271",
+  "startedAt": "2026-05-04 19:38:47.625",
+  "finishedAt": "2026-05-04 19:44:08.263"
+}

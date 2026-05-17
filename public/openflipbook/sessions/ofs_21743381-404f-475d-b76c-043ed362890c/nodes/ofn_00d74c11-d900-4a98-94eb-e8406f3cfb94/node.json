@@ -1,0 +1,918 @@
+{
+  "id": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+  "userPrompt": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase / zipper",
+  "imagePrompt": "Create the next page of an interactive AI English learning flipbook.\n\nParent scene:\n机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase\n\nThe user clicked this object:\n- English label: zipper\n- Chinese label: 拉链\n- Sentence: Make sure the zipper is fully closed.\n- Chinese explanation: 请确认拉链已经完全拉好。\n- Next focus: Create a clean educational illustration focused on the suitcase zipper at airport security, showing the zipper track and zipper pulls clearly on a hard-shell suitcase. Keep the warm educational style and include separable details like the z\n\nGenerate a 16:9 detailed continuation page focused on this object.\nThe page should feel like entering deeper into the object from the previous illustration.\nKeep the same warm educational illustration style.\nShow 3 to 5 visually separated details that can become clickable hotspots.\nMake object boundaries clear for segmentation.\nAvoid crowded composition.\nAvoid text-heavy UI panels.\nAvoid unrelated new objects.\nDo not create a marketing layout.\nMake the page itself the learning experience.\n\nOpenFlipbook detail page requirements:\n- Generate a complete new 16:9 page, not a crop or zoom of the parent image.\n- The clicked object must be the main visual focus and occupy about 35%-55% of the frame.\n- Include 3 to 5 separable sub-objects that can become the next layer's hotspots.\n- The image must work as the end frame of a parent-to-child transition video.",
+  "imageUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/image.png",
+  "imageWidth": 1536,
+  "imageHeight": 864,
+  "hotspots": [
+    {
+      "id": "zipper-pulls-cbfefe5a",
+      "label": "zipper pulls",
+      "zhLabel": "拉链拉片",
+      "groundingPhrase": "the two silver zipper pulls hanging at the center",
+      "bbox": {
+        "x": 0.5533298477530479,
+        "y": 0.4473108500242233,
+        "w": 0.1971861869096756,
+        "h": 0.38772109150886536
+      },
+      "sentence": "Hold the zipper pulls and close the suitcase tightly.",
+      "zh": "握住拉链拉片,把行李箱拉紧关好。",
+      "nextPrompt": "Create a clean educational illustration focused on the two zipper pulls of a hard-shell suitcase at airport security. Show their metal shape, openings, and connection points clearly in a warm educational style. Include 3 to 5 separable deta",
+      "confidence": 0.99,
+      "reason": "The two zipper pulls are large, highly visible, and directly related to the target word and action sentence.",
+      "detail": {
+        "title": "Zipper Pulls",
+        "summary": "Zipper pulls are the parts you hold to open or close the zipper.",
+        "useCase": "Travelers use the zipper pulls to close a suitcase before putting it through security.",
+        "vocabulary": [
+          {
+            "word": "zipper pull",
+            "meaning": "拉链拉片",
+            "zh": "拉链拉片",
+            "example": "Grab the zipper pull with your fingers."
+          },
+          {
+            "word": "pull",
+            "meaning": "拉",
+            "zh": "拉",
+            "example": "Pull the zipper slowly."
+          },
+          {
+            "word": "metal",
+            "meaning": "金属",
+            "zh": "金属",
+            "example": "The zipper pulls are made of metal."
+          }
+        ],
+        "detailBullets": [
+          "Many suitcases have two zipper pulls that meet in the middle.",
+          "The hole in the pull can be used with a lock.",
+          "A strong pull makes the zipper easier to use."
+        ],
+        "nextPageTitle": "Using the Zipper Pulls"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "two silver zipper pulls hanging center",
+        "bbox": {
+          "x": 0.5533298477530479,
+          "y": 0.4473108500242233,
+          "w": 0.1971861869096756,
+          "h": 0.38772109150886536
+        },
+        "confidence": 0.34943687915802,
+        "source": "grounding_dino",
+        "rawLabel": "two silver zipper"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-pulls-cbfefe5a-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-pulls-cbfefe5a-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.040512273341049385,
+        "score": 0.9163526296615601,
+        "bbox": {
+          "x": 0.55859375,
+          "y": 0.4537037037037037,
+          "w": 0.18880208333333334,
+          "h": 0.37962962962962965
+        },
+        "contour": [
+          {
+            "x": 0.5651041666666666,
+            "y": 0.4710648148148148
+          },
+          {
+            "x": 0.5638020833333334,
+            "y": 0.5497685185185185
+          },
+          {
+            "x": 0.5794270833333334,
+            "y": 0.5682870370370371
+          },
+          {
+            "x": 0.5618489583333334,
+            "y": 0.7673611111111112
+          },
+          {
+            "x": 0.591796875,
+            "y": 0.7881944444444444
+          },
+          {
+            "x": 0.61328125,
+            "y": 0.7731481481481481
+          },
+          {
+            "x": 0.6276041666666666,
+            "y": 0.5648148148148148
+          },
+          {
+            "x": 0.6341145833333334,
+            "y": 0.59375
+          },
+          {
+            "x": 0.6647135416666666,
+            "y": 0.5983796296296297
+          },
+          {
+            "x": 0.6946614583333334,
+            "y": 0.8217592592592593
+          },
+          {
+            "x": 0.7180989583333334,
+            "y": 0.8321759259259259
+          },
+          {
+            "x": 0.7415364583333334,
+            "y": 0.8136574074074074
+          },
+          {
+            "x": 0.7454427083333334,
+            "y": 0.7638888888888888
+          },
+          {
+            "x": 0.7024739583333334,
+            "y": 0.5046296296296297
+          },
+          {
+            "x": 0.6595052083333334,
+            "y": 0.46412037037037035
+          },
+          {
+            "x": 0.6282552083333334,
+            "y": 0.4976851851851852
+          },
+          {
+            "x": 0.6087239583333334,
+            "y": 0.4548611111111111
+          }
+        ],
+        "bboxCoverage": 0.9374993339228114,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+      "clickableScore": 0.99,
+      "learning": {
+        "title": "Zipper Pulls",
+        "summary": "Zipper pulls are the parts you hold to open or close the zipper.",
+        "useCase": "Travelers use the zipper pulls to close a suitcase before putting it through security.",
+        "vocabulary": [
+          {
+            "word": "zipper pull",
+            "meaning": "拉链拉片",
+            "zh": "拉链拉片",
+            "example": "Grab the zipper pull with your fingers."
+          },
+          {
+            "word": "pull",
+            "meaning": "拉",
+            "zh": "拉",
+            "example": "Pull the zipper slowly."
+          },
+          {
+            "word": "metal",
+            "meaning": "金属",
+            "zh": "金属",
+            "example": "The zipper pulls are made of metal."
+          }
+        ],
+        "detailBullets": [
+          "Many suitcases have two zipper pulls that meet in the middle.",
+          "The hole in the pull can be used with a lock.",
+          "A strong pull makes the zipper easier to use."
+        ],
+        "nextPageTitle": "Using the Zipper Pulls"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the two zipper pulls of a hard-shell suitcase at airport security. Show their metal shape, openings, and connection points clearly in a warm educational style. Include 3 to 5 separable deta"
+    },
+    {
+      "id": "zipper-teeth-30d91a3e",
+      "label": "zipper teeth",
+      "zhLabel": "拉链齿",
+      "groundingPhrase": "the black interlocking zipper teeth along the suitcase opening",
+      "bbox": {
+        "x": 0.2851244658231735,
+        "y": 0.3839962109923363,
+        "w": 0.27210375666618347,
+        "h": 0.17009557783603668
+      },
+      "sentence": "Check that the zipper teeth line up properly.",
+      "zh": "检查拉链齿是否正确咬合对齐。",
+      "nextPrompt": "Create a clean educational illustration focused on the zipper teeth of a hard-shell suitcase at airport security. Show the interlocking teeth clearly, with a warm educational style and 3 to 5 separable parts such as individual teeth, the zi",
+      "confidence": 0.98,
+      "reason": "The zipper teeth are the main learning target, large, centered, and clearly separated from the suitcase shell and pulls.",
+      "detail": {
+        "title": "Zipper Teeth",
+        "summary": "Zipper teeth are the small interlocking parts that close the suitcase securely.",
+        "useCase": "At airport security, you check the zipper teeth to make sure the suitcase is fully closed.",
+        "vocabulary": [
+          {
+            "word": "zipper teeth",
+            "meaning": "拉链齿",
+            "zh": "拉链齿",
+            "example": "The zipper teeth are locked together."
+          },
+          {
+            "word": "interlock",
+            "meaning": "相互扣住",
+            "zh": "相互扣住",
+            "example": "The teeth interlock when you pull the zipper."
+          },
+          {
+            "word": "close securely",
+            "meaning": "牢固关好",
+            "zh": "牢固关好",
+            "example": "Please close the suitcase securely."
+          }
+        ],
+        "detailBullets": [
+          "If the teeth do not line up, the zipper may stay open.",
+          "Broken teeth can make the suitcase hard to close.",
+          "Smooth, even teeth help the zipper move easily."
+        ],
+        "nextPageTitle": "How Zipper Teeth Close a Suitcase"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.2851244658231735,
+          "y": 0.3839962109923363,
+          "w": 0.27210375666618347,
+          "h": 0.17009557783603668
+        },
+        "confidence": 0.33273959159851074,
+        "source": "grounding_dino",
+        "rawLabel": "black interlocking zipper teeth zipper teeth"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-teeth-30d91a3e-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-teeth-30d91a3e-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.028228383005401234,
+        "score": 0.7938582301139832,
+        "bbox": {
+          "x": 0.2877604166666667,
+          "y": 0.38773148148148145,
+          "w": 0.2721354166666667,
+          "h": 0.16666666666666666
+        },
+        "contour": [
+          {
+            "x": 0.2884114583333333,
+            "y": 0.3900462962962963
+          },
+          {
+            "x": 0.2890625,
+            "y": 0.4618055555555556
+          },
+          {
+            "x": 0.3274739583333333,
+            "y": 0.48148148148148145
+          },
+          {
+            "x": 0.3307291666666667,
+            "y": 0.4976851851851852
+          },
+          {
+            "x": 0.33984375,
+            "y": 0.48726851851851855
+          },
+          {
+            "x": 0.4075520833333333,
+            "y": 0.5069444444444444
+          },
+          {
+            "x": 0.390625,
+            "y": 0.5104166666666666
+          },
+          {
+            "x": 0.3899739583333333,
+            "y": 0.5243055555555556
+          },
+          {
+            "x": 0.4928385416666667,
+            "y": 0.5532407407407407
+          },
+          {
+            "x": 0.5123697916666666,
+            "y": 0.5405092592592593
+          },
+          {
+            "x": 0.55859375,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.5546875,
+            "y": 0.4675925925925926
+          },
+          {
+            "x": 0.5266927083333334,
+            "y": 0.46412037037037035
+          },
+          {
+            "x": 0.5143229166666666,
+            "y": 0.4363425925925926
+          },
+          {
+            "x": 0.3665364583333333,
+            "y": 0.39467592592592593
+          },
+          {
+            "x": 0.3313802083333333,
+            "y": 0.40625
+          }
+        ],
+        "bboxCoverage": 0.9576581805451103,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+      "clickableScore": 0.98,
+      "learning": {
+        "title": "Zipper Teeth",
+        "summary": "Zipper teeth are the small interlocking parts that close the suitcase securely.",
+        "useCase": "At airport security, you check the zipper teeth to make sure the suitcase is fully closed.",
+        "vocabulary": [
+          {
+            "word": "zipper teeth",
+            "meaning": "拉链齿",
+            "zh": "拉链齿",
+            "example": "The zipper teeth are locked together."
+          },
+          {
+            "word": "interlock",
+            "meaning": "相互扣住",
+            "zh": "相互扣住",
+            "example": "The teeth interlock when you pull the zipper."
+          },
+          {
+            "word": "close securely",
+            "meaning": "牢固关好",
+            "zh": "牢固关好",
+            "example": "Please close the suitcase securely."
+          }
+        ],
+        "detailBullets": [
+          "If the teeth do not line up, the zipper may stay open.",
+          "Broken teeth can make the suitcase hard to close.",
+          "Smooth, even teeth help the zipper move easily."
+        ],
+        "nextPageTitle": "How Zipper Teeth Close a Suitcase"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the zipper teeth of a hard-shell suitcase at airport security. Show the interlocking teeth clearly, with a warm educational style and 3 to 5 separable parts such as individual teeth, the zi"
+    },
+    {
+      "id": "zipper-slider-07ca3f5f",
+      "label": "zipper slider",
+      "zhLabel": "拉链头",
+      "groundingPhrase": "the metal slider pieces attached to the zipper pulls",
+      "bbox": {
+        "x": 0.557,
+        "y": 0.387,
+        "w": 0.15,
+        "h": 0.133
+      },
+      "sentence": "The zipper slider moves along the teeth to open or close the bag.",
+      "zh": "拉链头沿着拉链齿滑动来打开或关闭包。",
+      "nextPrompt": "Create a clean educational illustration focused on the zipper slider of a suitcase at airport security. Show the metal slider mechanism clearly where it joins the zipper teeth and the pull tab. Keep the warm educational style and include 3 ",
+      "confidence": 0.94,
+      "reason": "The slider is clearly visible as a distinct mechanism between the pull and the zipper teeth, making it a useful vocabulary hotspot.",
+      "detail": {
+        "title": "Zipper Slider",
+        "summary": "The zipper slider is the small metal part that guides the teeth together or apart.",
+        "useCase": "When closing luggage for security screening, the slider helps seal the suitcase opening.",
+        "vocabulary": [
+          {
+            "word": "slider",
+            "meaning": "拉链头",
+            "zh": "拉链头",
+            "example": "The slider is stuck near the corner."
+          },
+          {
+            "word": "guide",
+            "meaning": "引导",
+            "zh": "引导",
+            "example": "The slider guides the teeth into place."
+          },
+          {
+            "word": "open and close",
+            "meaning": "开合",
+            "zh": "开合",
+            "example": "This part helps the zipper open and close."
+          }
+        ],
+        "detailBullets": [
+          "The slider connects the pull tab to the zipper chain.",
+          "If the slider is bent, the zipper may not work well.",
+          "The slider must move smoothly along the teeth."
+        ],
+        "nextPageTitle": "How the Zipper Slider Works"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "metal slider pieces attached to zipper pulls",
+        "bbox": {
+          "x": 0.557,
+          "y": 0.387,
+          "w": 0.15,
+          "h": 0.133
+        },
+        "confidence": 0.45973700284957886,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "metal slider pieces"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/zipper-slider-07ca3f5f-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/zipper-slider-07ca3f5f-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.012839988425925927,
+        "score": 0.5733150839805603,
+        "bbox": {
+          "x": 0.5533854166666666,
+          "y": 0.3761574074074074,
+          "w": 0.15950520833333334,
+          "h": 0.1284722222222222
+        },
+        "contour": [
+          {
+            "x": 0.5540364583333334,
+            "y": 0.4861111111111111
+          },
+          {
+            "x": 0.5625,
+            "y": 0.4988425925925926
+          },
+          {
+            "x": 0.5657552083333334,
+            "y": 0.4756944444444444
+          },
+          {
+            "x": 0.60546875,
+            "y": 0.45949074074074076
+          },
+          {
+            "x": 0.6217447916666666,
+            "y": 0.4849537037037037
+          },
+          {
+            "x": 0.6243489583333334,
+            "y": 0.5034722222222222
+          },
+          {
+            "x": 0.6321614583333334,
+            "y": 0.5023148148148148
+          },
+          {
+            "x": 0.6497395833333334,
+            "y": 0.4710648148148148
+          },
+          {
+            "x": 0.66015625,
+            "y": 0.4722222222222222
+          },
+          {
+            "x": 0.669921875,
+            "y": 0.49421296296296297
+          },
+          {
+            "x": 0.6888020833333334,
+            "y": 0.4988425925925926
+          },
+          {
+            "x": 0.6907552083333334,
+            "y": 0.4409722222222222
+          },
+          {
+            "x": 0.7044270833333334,
+            "y": 0.4363425925925926
+          },
+          {
+            "x": 0.7122395833333334,
+            "y": 0.41087962962962965
+          },
+          {
+            "x": 0.6946614583333334,
+            "y": 0.39467592592592593
+          },
+          {
+            "x": 0.609375,
+            "y": 0.3761574074074074
+          },
+          {
+            "x": 0.568359375,
+            "y": 0.41550925925925924
+          },
+          {
+            "x": 0.5703125,
+            "y": 0.42476851851851855
+          },
+          {
+            "x": 0.5546875,
+            "y": 0.4479166666666667
+          }
+        ],
+        "bboxCoverage": 0.7739625087159968,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+      "clickableScore": 0.94,
+      "learning": {
+        "title": "Zipper Slider",
+        "summary": "The zipper slider is the small metal part that guides the teeth together or apart.",
+        "useCase": "When closing luggage for security screening, the slider helps seal the suitcase opening.",
+        "vocabulary": [
+          {
+            "word": "slider",
+            "meaning": "拉链头",
+            "zh": "拉链头",
+            "example": "The slider is stuck near the corner."
+          },
+          {
+            "word": "guide",
+            "meaning": "引导",
+            "zh": "引导",
+            "example": "The slider guides the teeth into place."
+          },
+          {
+            "word": "open and close",
+            "meaning": "开合",
+            "zh": "开合",
+            "example": "This part helps the zipper open and close."
+          }
+        ],
+        "detailBullets": [
+          "The slider connects the pull tab to the zipper chain.",
+          "If the slider is bent, the zipper may not work well.",
+          "The slider must move smoothly along the teeth."
+        ],
+        "nextPageTitle": "How the Zipper Slider Works"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the zipper slider of a suitcase at airport security. Show the metal slider mechanism clearly where it joins the zipper teeth and the pull tab. Keep the warm educational style and include 3 "
+    },
+    {
+      "id": "suitcase-corner-5fe11494",
+      "label": "suitcase corner",
+      "zhLabel": "行李箱边角",
+      "groundingPhrase": "the rounded black reinforced corner on the right side of the suitcase",
+      "bbox": {
+        "x": 0.836,
+        "y": 0.372,
+        "w": 0.145,
+        "h": 0.373
+      },
+      "sentence": "The suitcase corner protects the edge from damage.",
+      "zh": "行李箱边角可以保护边缘不受损坏。",
+      "nextPrompt": "Create a clean educational illustration focused on the reinforced corner of a hard-shell suitcase at airport security. Show the rounded protective corner piece clearly where the zipper path bends around the edge. Keep the warm educational s",
+      "confidence": 0.9,
+      "reason": "The corner piece is large, clearly separated, and contextually related because the zipper wraps around it on the suitcase.",
+      "detail": {
+        "title": "Suitcase Corner",
+        "summary": "The suitcase corner is a reinforced part that helps protect the case during travel.",
+        "useCase": "At security and during baggage handling, corners protect the suitcase from bumps and scratches.",
+        "vocabulary": [
+          {
+            "word": "corner",
+            "meaning": "边角",
+            "zh": "边角",
+            "example": "This corner is rounded and strong."
+          },
+          {
+            "word": "protect",
+            "meaning": "保护",
+            "zh": "保护",
+            "example": "Hard corners protect the suitcase."
+          },
+          {
+            "word": "edge",
+            "meaning": "边缘",
+            "zh": "边缘",
+            "example": "The zipper runs along the edge of the case."
+          }
+        ],
+        "detailBullets": [
+          "Corners often get hit when luggage is moved.",
+          "A reinforced corner adds durability.",
+          "The zipper usually curves around the corner area."
+        ],
+        "nextPageTitle": "Protective Corners on a Suitcase"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.836,
+          "y": 0.372,
+          "w": 0.145,
+          "h": 0.373
+        },
+        "confidence": 0.4358021020889282,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "suitcase luggage"
+      },
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/masks/suitcase-corner-5fe11494-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94/cutouts/suitcase-corner-5fe11494-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.05002999011381173,
+        "score": 0.8524672985076904,
+        "bbox": {
+          "x": 0.8177083333333334,
+          "y": 0.4236111111111111,
+          "w": 0.18229166666666666,
+          "h": 0.30324074074074076
+        },
+        "contour": [
+          {
+            "x": 0.8333333333333334,
+            "y": 0.44328703703703703
+          },
+          {
+            "x": 0.8313802083333334,
+            "y": 0.5254629629629629
+          },
+          {
+            "x": 0.818359375,
+            "y": 0.5717592592592593
+          },
+          {
+            "x": 0.8177083333333334,
+            "y": 0.6342592592592593
+          },
+          {
+            "x": 0.83203125,
+            "y": 0.6597222222222222
+          },
+          {
+            "x": 0.828125,
+            "y": 0.7048611111111112
+          },
+          {
+            "x": 0.923828125,
+            "y": 0.7256944444444444
+          },
+          {
+            "x": 0.9993489583333334,
+            "y": 0.6932870370370371
+          },
+          {
+            "x": 0.9993489583333334,
+            "y": 0.42476851851851855
+          },
+          {
+            "x": 0.8977864583333334,
+            "y": 0.4236111111111111
+          }
+        ],
+        "bboxCoverage": 0.6723910863018712,
+        "edgeTouchRatio": 0.00350930039912644,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "nodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+      "clickableScore": 0.9,
+      "learning": {
+        "title": "Suitcase Corner",
+        "summary": "The suitcase corner is a reinforced part that helps protect the case during travel.",
+        "useCase": "At security and during baggage handling, corners protect the suitcase from bumps and scratches.",
+        "vocabulary": [
+          {
+            "word": "corner",
+            "meaning": "边角",
+            "zh": "边角",
+            "example": "This corner is rounded and strong."
+          },
+          {
+            "word": "protect",
+            "meaning": "保护",
+            "zh": "保护",
+            "example": "Hard corners protect the suitcase."
+          },
+          {
+            "word": "edge",
+            "meaning": "边缘",
+            "zh": "边缘",
+            "example": "The zipper runs along the edge of the case."
+          }
+        ],
+        "detailBullets": [
+          "Corners often get hit when luggage is moved.",
+          "A reinforced corner adds durability.",
+          "The zipper usually curves around the corner area."
+        ],
+        "nextPageTitle": "Protective Corners on a Suitcase"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the reinforced corner of a hard-shell suitcase at airport security. Show the rounded protective corner piece clearly where the zipper path bends around the edge. Keep the warm educational s"
+    },
+    {
+      "id": "zipper-tape-c9ed56dc",
+      "label": "zipper tape",
+      "zhLabel": "拉链布带",
+      "groundingPhrase": "the black fabric strip holding the zipper teeth on the suitcase",
+      "bbox": {
+        "x": 0.501,
+        "y": 0.423,
+        "w": 0.466,
+        "h": 0.135
+      },
+      "sentence": "The zipper tape holds the zipper in place on the suitcase.",
+      "zh": "拉链布带把拉链固定在行李箱上。",
+      "nextPrompt": "Create a clean educational illustration focused on the zipper tape of a hard-shell suitcase at airport security. Show the fabric strip that supports the zipper teeth clearly, with visible texture and attachment to the suitcase. Keep the war",
+      "confidence": 0.88,
+      "reason": "The tape is visible as a distinct fabric strip around the zipper and is useful for deeper vocabulary learning about suitcase construction.",
+      "detail": {
+        "title": "Zipper Tape",
+        "summary": "Zipper tape is the fabric part that the zipper teeth are attached to.",
+        "useCase": "On a suitcase, the zipper tape connects the zipper assembly to the case opening.",
+        "vocabulary": [
+          {
+            "word": "zipper tape",
+            "meaning": "拉链布带",
+            "zh": "拉链布带",
+            "example": "The zipper tape is sewn onto the suitcase."
+          },
+          {
+            "word": "fabric",
+            "meaning": "织物",
+            "zh": "织物",
+            "example": "This fabric supports the zipper teeth."
+          },
+          {
+            "word": "attach",
+            "meaning": "连接;固定",
+            "zh": "连接;固定",
+            "example": "The tape attaches the zipper to the case."
+          }
+        ],
+        "detailBullets": [
+          "The tape gives the zipper flexibility and support.",
+          "Strong tape helps the zipper last longer.",
+          "If the tape tears, the zipper can come loose."
+        ],
+        "nextPageTitle": "The Fabric Part of the Zipper"
+      },
+      "drill": {
+        "state": "idle"
+      },
+      "source": "gpt_vision_bbox",
+      "status": "mask_failed",
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.501,
+          "y": 0.423,
+          "w": 0.466,
+          "h": 0.135
+        },
+        "confidence": 0.27845481038093567,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "black fabric strip zipper tape"
+      },
+      "fallbackReason": "mask_low_bbox_coverage",
+      "nodeId": "ofn_00d74c11-d900-4a98-94eb-e8406f3cfb94",
+      "clickableScore": 0.88,
+      "learning": {
+        "title": "Zipper Tape",
+        "summary": "Zipper tape is the fabric part that the zipper teeth are attached to.",
+        "useCase": "On a suitcase, the zipper tape connects the zipper assembly to the case opening.",
+        "vocabulary": [
+          {
+            "word": "zipper tape",
+            "meaning": "拉链布带",
+            "zh": "拉链布带",
+            "example": "The zipper tape is sewn onto the suitcase."
+          },
+          {
+            "word": "fabric",
+            "meaning": "织物",
+            "zh": "织物",
+            "example": "This fabric supports the zipper teeth."
+          },
+          {
+            "word": "attach",
+            "meaning": "连接;固定",
+            "zh": "连接;固定",
+            "example": "The tape attaches the zipper to the case."
+          }
+        ],
+        "detailBullets": [
+          "The tape gives the zipper flexibility and support.",
+          "Strong tape helps the zipper last longer.",
+          "If the tape tears, the zipper can come loose."
+        ],
+        "nextPageTitle": "The Fabric Part of the Zipper"
+      },
+      "canDrillDown": true,
+      "detailPagePromptHint": "Create a clean educational illustration focused on the zipper tape of a hard-shell suitcase at airport security. Show the fabric strip that supports the zipper teeth clearly, with visible texture and attachment to the suitcase. Keep the war"
+    }
+  ],
+  "diagnostics": {
+    "imageModel": "gpt-image-2",
+    "visionModel": "gpt-5.5",
+    "createdAt": "2026-05-04 20:09:57.018",
+    "rawHotspotCount": 6,
+    "filteredHotspotCount": 5,
+    "warnings": [
+      "zipper-slider-07ca3f5f:grounding_low_iou",
+      "suitcase-corner-5fe11494:grounding_box_too_large",
+      "zipper-tape-c9ed56dc:grounding_low_iou",
+      "zipper-tape-c9ed56dc:mask_low_bbox_coverage",
+      "loop_video_skipped"
+    ],
+    "autoLabel": {
+      "enabled": true,
+      "mode": "hybrid",
+      "groundingProvider": "grounding_dino_swin_t",
+      "segmentationProvider": "sam2_hiera_tiny",
+      "requestedHotspotCount": 5,
+      "groundedCount": 5,
+      "maskCount": 4,
+      "fallbackCount": 1,
+      "totalDurationMs": 206326,
+      "warnings": [
+        "zipper-slider-07ca3f5f:grounding_low_iou",
+        "suitcase-corner-5fe11494:grounding_box_too_large",
+        "zipper-tape-c9ed56dc:grounding_low_iou",
+        "zipper-tape-c9ed56dc:mask_low_bbox_coverage"
+      ]
+    }
+  },
+  "parentId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+  "depth": 2,
+  "title": "Closing the Suitcase Zipper",
+  "sourceHotspotId": "zipper-6ec2d3d2",
+  "childNodeIds": [],
+  "createdAt": "2026-05-04 20:09:57.018",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "parentNodeId": "ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a",
+  "prompt": "Create the next page of an interactive AI English learning flipbook.\n\nParent scene:\n机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase\n\nThe user clicked this object:\n- English label: zipper\n- Chinese label: 拉链\n- Sentence: Make sure the zipper is fully closed.\n- Chinese explanation: 请确认拉链已经完全拉好。\n- Next focus: Create a clean educational illustration focused on the suitcase zipper at airport security, showing the zipper track and zipper pulls clearly on a hard-shell suitcase. Keep the warm educational style and include separable details like the z\n\nGenerate a 16:9 detailed continuation page focused on this object.\nThe page should feel like entering deeper into the object from the previous illustration.\nKeep the same warm educational illustration style.\nShow 3 to 5 visually separated details that can become clickable hotspots.\nMake object boundaries clear for segmentation.\nAvoid crowded composition.\nAvoid text-heavy UI panels.\nAvoid unrelated new objects.\nDo not create a marketing layout.\nMake the page itself the learning experience.\n\nOpenFlipbook detail page requirements:\n- Generate a complete new 16:9 page, not a crop or zoom of the parent image.\n- The clicked object must be the main visual focus and occupy about 35%-55% of the frame.\n- Include 3 to 5 separable sub-objects that can become the next layer's hotspots.\n- The image must work as the end frame of a parent-to-child transition video.",
+  "learningGoal": "机场安检英语场景,清晰展示托盘、笔记本、鞋子、水瓶、行李箱和安检标识 / suitcase / zipper",
+  "status": "ready",
+  "loopVideoStatus": "skipped"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "ofn_69831356-0cfe-4d92-8475-1376730832dd",
+  "userPrompt": "机场安检英语场景:托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "imagePrompt": "Create a clean 16:9 educational illustration for English learning.\n\nTopic: 机场安检英语场景:托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nRequirements:\n- One complete coherent scene, not a collage.\n- 6 to 8 clearly separated foreground objects.\n- Each important object should be large enough and visually distinct.\n- Minimal overlap between objects.\n- Clean outlines and simple shapes.\n- Warm paper-like teaching material style matching an educational vocabulary card product.\n- No tiny labels, no dense text, no crowded background.\n- The scene should include objects useful for English learning.\n- Avoid photorealism. Use clean educational illustration.\n- Leave enough visual breathing room around major objects so they can be highlighted later.\n- Do not add decorative UI panels, app chrome, watermarks, or tiny unreadable text.\n\nOpenFlipbook workflow requirements:\n- This image is the root page of a multi-layer interactive flipbook.\n- Keep 4 to 8 concrete objects visually separated for later segmentation.\n- Make every important object large enough for a precise hover outline.\n- Avoid accidental tiny text and avoid UI-like panels.",
+  "imageUrl": "",
+  "imageWidth": 1536,
+  "imageHeight": 864,
+  "hotspots": [],
+  "diagnostics": {
+    "imageModel": "pending",
+    "visionModel": "pending",
+    "createdAt": "2026-05-04 19:29:33.594",
+    "rawHotspotCount": 0,
+    "filteredHotspotCount": 0,
+    "warnings": [
+      "root_image_failed"
+    ]
+  },
+  "depth": 0,
+  "title": "机场安检英语场景:托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "childNodeIds": [],
+  "createdAt": "2026-05-04 19:29:33.594",
+  "sessionId": "ofs_fd3f1c4a-2836-4803-9b14-ef5427b6f6ee",
+  "parentNodeId": null,
+  "prompt": "Create a clean 16:9 educational illustration for English learning.\n\nTopic: 机场安检英语场景:托盘、笔记本、鞋子、水瓶、行李箱和安检标识\n\nRequirements:\n- One complete coherent scene, not a collage.\n- 6 to 8 clearly separated foreground objects.\n- Each important object should be large enough and visually distinct.\n- Minimal overlap between objects.\n- Clean outlines and simple shapes.\n- Warm paper-like teaching material style matching an educational vocabulary card product.\n- No tiny labels, no dense text, no crowded background.\n- The scene should include objects useful for English learning.\n- Avoid photorealism. Use clean educational illustration.\n- Leave enough visual breathing room around major objects so they can be highlighted later.\n- Do not add decorative UI panels, app chrome, watermarks, or tiny unreadable text.\n\nOpenFlipbook workflow requirements:\n- This image is the root page of a multi-layer interactive flipbook.\n- Keep 4 to 8 concrete objects visually separated for later segmentation.\n- Make every important object large enough for a precise hover outline.\n- Avoid accidental tiny text and avoid UI-like panels.",
+  "learningGoal": "机场安检英语场景:托盘、笔记本、鞋子、水瓶、行李箱和安检标识",
+  "status": "partial_ready",
+  "loopVideoStatus": "idle"
+}

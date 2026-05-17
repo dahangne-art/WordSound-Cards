@@ -1,0 +1,538 @@
+{
+  "cache": {
+    "imageWidth": 1536,
+    "imageHeight": 864,
+    "maskPostprocess": {
+      "blurRadius": 1,
+      "dilatePixels": 2,
+      "erodePixels": 0,
+      "minComponentArea": 64,
+      "alpha": 0.42
+    }
+  },
+  "diagnostics": {
+    "enabled": true,
+    "mode": "hybrid",
+    "groundingProvider": "grounding_dino_swin_t",
+    "segmentationProvider": "sam2_hiera_tiny",
+    "requestedHotspotCount": 5,
+    "groundedCount": 5,
+    "maskCount": 5,
+    "fallbackCount": 0,
+    "totalDurationMs": 206479,
+    "warnings": [
+      "suitcase-wheel-66fba150:grounding_low_iou",
+      "scanner-opening-00dc7e2e:grounding_low_iou"
+    ]
+  },
+  "hotspots": [
+    {
+      "id": "zipper-6ec2d3d2",
+      "bbox": {
+        "x": 0.21668195724487305,
+        "y": 0.5273948609828949,
+        "w": 0.5221012830734253,
+        "h": 0.16941851377487183
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/zipper-6ec2d3d2-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/zipper-6ec2d3d2-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.023075056664737654,
+        "score": 0.8712792992591858,
+        "bbox": {
+          "x": 0.21809895833333334,
+          "y": 0.5416666666666666,
+          "w": 0.5104166666666666,
+          "h": 0.15625
+        },
+        "contour": [
+          {
+            "x": 0.7278645833333334,
+            "y": 0.5648148148148148
+          },
+          {
+            "x": 0.7135416666666666,
+            "y": 0.5428240740740741
+          },
+          {
+            "x": 0.546875,
+            "y": 0.6400462962962963
+          },
+          {
+            "x": 0.3235677083333333,
+            "y": 0.6018518518518519
+          },
+          {
+            "x": 0.21809895833333334,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.2649739583333333,
+            "y": 0.6180555555555556
+          },
+          {
+            "x": 0.404296875,
+            "y": 0.6574074074074074
+          },
+          {
+            "x": 0.42578125,
+            "y": 0.6215277777777778
+          },
+          {
+            "x": 0.4524739583333333,
+            "y": 0.6331018518518519
+          },
+          {
+            "x": 0.4596354166666667,
+            "y": 0.6724537037037037
+          },
+          {
+            "x": 0.5364583333333334,
+            "y": 0.6967592592592593
+          },
+          {
+            "x": 0.6634114583333334,
+            "y": 0.6331018518518519
+          }
+        ],
+        "bboxCoverage": 0.8896017313127275,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.21668195724487305,
+          "y": 0.5273948609828949,
+          "w": 0.5221012830734253,
+          "h": 0.16941851377487183
+        },
+        "confidence": 0.4654991328716278,
+        "source": "grounding_dino",
+        "rawLabel": "black zipper line"
+      }
+    },
+    {
+      "id": "suitcase-handle-eaa2203c",
+      "bbox": {
+        "x": 0.26454493403434753,
+        "y": 0.49845918267965317,
+        "w": 0.12946218252182007,
+        "h": 0.1195584088563919
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/suitcase-handle-eaa2203c-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/suitcase-handle-eaa2203c-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.014446494020061729,
+        "score": 0.9172649383544922,
+        "bbox": {
+          "x": 0.2565104166666667,
+          "y": 0.4976851851851852,
+          "w": 0.138671875,
+          "h": 0.13541666666666666
+        },
+        "contour": [
+          {
+            "x": 0.2669270833333333,
+            "y": 0.5104166666666666
+          },
+          {
+            "x": 0.263671875,
+            "y": 0.5682870370370371
+          },
+          {
+            "x": 0.2708333333333333,
+            "y": 0.5891203703703703
+          },
+          {
+            "x": 0.2565104166666667,
+            "y": 0.5914351851851852
+          },
+          {
+            "x": 0.265625,
+            "y": 0.6134259259259259
+          },
+          {
+            "x": 0.2955729166666667,
+            "y": 0.6099537037037037
+          },
+          {
+            "x": 0.2994791666666667,
+            "y": 0.6226851851851852
+          },
+          {
+            "x": 0.3587239583333333,
+            "y": 0.6319444444444444
+          },
+          {
+            "x": 0.392578125,
+            "y": 0.6099537037037037
+          },
+          {
+            "x": 0.39453125,
+            "y": 0.5474537037037037
+          },
+          {
+            "x": 0.3860677083333333,
+            "y": 0.5243055555555556
+          },
+          {
+            "x": 0.2838541666666667,
+            "y": 0.4976851851851852
+          }
+        ],
+        "bboxCoverage": 0.8242568097371092,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.26454493403434753,
+          "y": 0.49845918267965317,
+          "w": 0.12946218252182007,
+          "h": 0.1195584088563919
+        },
+        "confidence": 0.3748423159122467,
+        "source": "grounding_dino",
+        "rawLabel": "recessed suitcase handle side"
+      }
+    },
+    {
+      "id": "luggage-tag-741e84bd",
+      "bbox": {
+        "x": 0.2489755116403103,
+        "y": 0.6027095541357994,
+        "w": 0.06159592419862747,
+        "h": 0.22095461189746857
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/luggage-tag-741e84bd-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/luggage-tag-741e84bd-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.00897970317322531,
+        "score": 0.9523611068725586,
+        "bbox": {
+          "x": 0.25,
+          "y": 0.6041666666666666,
+          "w": 0.057291666666666664,
+          "h": 0.21875
+        },
+        "contour": [
+          {
+            "x": 0.279296875,
+            "y": 0.6041666666666666
+          },
+          {
+            "x": 0.2747395833333333,
+            "y": 0.6168981481481481
+          },
+          {
+            "x": 0.2747395833333333,
+            "y": 0.6504629629629629
+          },
+          {
+            "x": 0.2584635416666667,
+            "y": 0.6736111111111112
+          },
+          {
+            "x": 0.25,
+            "y": 0.7905092592592593
+          },
+          {
+            "x": 0.2532552083333333,
+            "y": 0.8043981481481481
+          },
+          {
+            "x": 0.2623697916666667,
+            "y": 0.8136574074074074
+          },
+          {
+            "x": 0.2936197916666667,
+            "y": 0.8217592592592593
+          },
+          {
+            "x": 0.30078125,
+            "y": 0.8125
+          },
+          {
+            "x": 0.3040364583333333,
+            "y": 0.7893518518518519
+          },
+          {
+            "x": 0.306640625,
+            "y": 0.6909722222222222
+          },
+          {
+            "x": 0.30078125,
+            "y": 0.6655092592592593
+          },
+          {
+            "x": 0.291015625,
+            "y": 0.6550925925925926
+          },
+          {
+            "x": 0.291015625,
+            "y": 0.6076388888888888
+          }
+        ],
+        "bboxCoverage": 0.9208406260632149,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.2489755116403103,
+          "y": 0.6027095541357994,
+          "w": 0.06159592419862747,
+          "h": 0.22095461189746857
+        },
+        "confidence": 0.3485410511493683,
+        "source": "grounding_dino",
+        "rawLabel": "luggage tag corner luggage tag"
+      }
+    },
+    {
+      "id": "suitcase-wheel-66fba150",
+      "bbox": {
+        "x": 0.705,
+        "y": 0.52,
+        "w": 0.071,
+        "h": 0.127
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/suitcase-wheel-66fba150-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/suitcase-wheel-66fba150-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.005603931568287037,
+        "score": 0.7299524545669556,
+        "bbox": {
+          "x": 0.7272135416666666,
+          "y": 0.5335648148148148,
+          "w": 0.05859375,
+          "h": 0.1284722222222222
+        },
+        "contour": [
+          {
+            "x": 0.7356770833333334,
+            "y": 0.5347222222222222
+          },
+          {
+            "x": 0.7278645833333334,
+            "y": 0.5763888888888888
+          },
+          {
+            "x": 0.7272135416666666,
+            "y": 0.6030092592592593
+          },
+          {
+            "x": 0.7434895833333334,
+            "y": 0.6168981481481481
+          },
+          {
+            "x": 0.7493489583333334,
+            "y": 0.6412037037037037
+          },
+          {
+            "x": 0.7493489583333334,
+            "y": 0.6585648148148148
+          },
+          {
+            "x": 0.7688802083333334,
+            "y": 0.6574074074074074
+          },
+          {
+            "x": 0.7708333333333334,
+            "y": 0.6469907407407407
+          },
+          {
+            "x": 0.7779947916666666,
+            "y": 0.6493055555555556
+          },
+          {
+            "x": 0.7845052083333334,
+            "y": 0.6423611111111112
+          },
+          {
+            "x": 0.7825520833333334,
+            "y": 0.5532407407407407
+          },
+          {
+            "x": 0.7727864583333334,
+            "y": 0.5486111111111112
+          },
+          {
+            "x": 0.7688802083333334,
+            "y": 0.5358796296296297
+          }
+        ],
+        "bboxCoverage": 0.502617191689145,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.705,
+          "y": 0.52,
+          "w": 0.071,
+          "h": 0.127
+        },
+        "confidence": 0.36410418152809143,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "visible wheel side wheel"
+      }
+    },
+    {
+      "id": "scanner-opening-00dc7e2e",
+      "bbox": {
+        "x": 0.555,
+        "y": 0.085,
+        "w": 0.333,
+        "h": 0.402
+      },
+      "source": "grounded_sam_mask",
+      "status": "mask_generated",
+      "mask": {
+        "maskUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/masks/scanner-opening-00dc7e2e-mask.png",
+        "cutoutUrl": "https://file.yboshi.com/openflipbook/sessions/ofs_21743381-404f-475d-b76c-043ed362890c/nodes/ofn_9fad4687-f281-4d4b-85c7-3c484ef9af7a/cutouts/scanner-opening-00dc7e2e-cutout.png",
+        "width": 1536,
+        "height": 864,
+        "areaRatio": 0.03984239366319445,
+        "score": 0.8886451125144958,
+        "bbox": {
+          "x": 0.5520833333333334,
+          "y": 0.05555555555555555,
+          "w": 0.3548177083333333,
+          "h": 0.3136574074074074
+        },
+        "contour": [
+          {
+            "x": 0.5533854166666666,
+            "y": 0.3611111111111111
+          },
+          {
+            "x": 0.5950520833333334,
+            "y": 0.3680555555555556
+          },
+          {
+            "x": 0.6048177083333334,
+            "y": 0.16319444444444445
+          },
+          {
+            "x": 0.8984375,
+            "y": 0.15162037037037038
+          },
+          {
+            "x": 0.90625,
+            "y": 0.12268518518518519
+          },
+          {
+            "x": 0.8450520833333334,
+            "y": 0.07523148148148148
+          },
+          {
+            "x": 0.81640625,
+            "y": 0.11342592592592593
+          },
+          {
+            "x": 0.8098958333333334,
+            "y": 0.08912037037037036
+          },
+          {
+            "x": 0.826171875,
+            "y": 0.059027777777777776
+          },
+          {
+            "x": 0.568359375,
+            "y": 0.06365740740740741
+          },
+          {
+            "x": 0.5533854166666666,
+            "y": 0.09375
+          }
+        ],
+        "bboxCoverage": 0.6287969021935838,
+        "edgeTouchRatio": 0,
+        "componentCount": 1,
+        "quality": {
+          "accepted": true
+        },
+        "source": "sam2_hiera_tiny",
+        "postprocess": {
+          "blurRadius": 1,
+          "dilatePixels": 2,
+          "erodePixels": 0,
+          "minComponentArea": 64
+        }
+      },
+      "grounding": {
+        "phrase": "suitcase",
+        "bbox": {
+          "x": 0.555,
+          "y": 0.085,
+          "w": 0.333,
+          "h": 0.402
+        },
+        "confidence": 0.4628894329071045,
+        "source": "gpt_vision_bbox",
+        "rawLabel": "suitcase luggage"
+      }
+    }
+  ]
+}

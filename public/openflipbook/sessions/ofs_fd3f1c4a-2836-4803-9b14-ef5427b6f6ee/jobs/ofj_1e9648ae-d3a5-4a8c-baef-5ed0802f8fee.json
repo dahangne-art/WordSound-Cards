@@ -1,0 +1,16 @@
+{
+  "id": "ofj_1e9648ae-d3a5-4a8c-baef-5ed0802f8fee",
+  "sessionId": "ofs_fd3f1c4a-2836-4803-9b14-ef5427b6f6ee",
+  "type": "root_image",
+  "status": "failed",
+  "targetNodeId": "ofn_69831356-0cfe-4d92-8475-1376730832dd",
+  "retryCount": 0,
+  "createdAt": "2026-05-04 19:29:33.883",
+  "updatedAt": "2026-05-04 19:29:57.621",
+  "startedAt": "2026-05-04 19:29:34.054",
+  "finishedAt": "2026-05-04 19:29:57.620",
+  "error": {
+    "code": "root_image_failed",
+    "message": "生成失败，请稍后重试"
+  }
+}

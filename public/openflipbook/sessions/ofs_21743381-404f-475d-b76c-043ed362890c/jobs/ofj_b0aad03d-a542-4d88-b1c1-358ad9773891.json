@@ -1,0 +1,12 @@
+{
+  "id": "ofj_b0aad03d-a542-4d88-b1c1-358ad9773891",
+  "sessionId": "ofs_21743381-404f-475d-b76c-043ed362890c",
+  "type": "root_image",
+  "status": "ready",
+  "targetNodeId": "ofn_f01f50a9-5ef0-4865-9dda-368bbb00c3bd",
+  "retryCount": 0,
+  "createdAt": "2026-05-04 19:32:57.940",
+  "updatedAt": "2026-05-04 19:38:12.678",
+  "startedAt": "2026-05-04 19:32:57.952",
+  "finishedAt": "2026-05-04 19:38:12.673"
+}
