@@ -111,7 +111,8 @@ export async function applyWalletChange(
       : wallet.totalRechargedCredits
 
   const totalConsumedCredits =
-    input.changeType === "generation_consume"
+    input.changeType === "generation_consume" ||
+    input.changeType === "layer_demo_consume"
       ? wallet.totalConsumedCredits + input.credits
       : wallet.totalConsumedCredits
 

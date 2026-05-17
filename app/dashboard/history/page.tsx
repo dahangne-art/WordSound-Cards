@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { CheckCircle2, Clock3, ImageIcon, ListFilter, Loader2, XCircle } from "lucide-react"
+import {
+  BookOpenText,
+  CheckCircle2,
+  Clock3,
+  ImageIcon,
+  ListFilter,
+  Loader2,
+  XCircle,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -49,10 +57,11 @@ import type {
   GenerationBatchPayload,
   GenerationBatchRetryMode,
 } from "@/types/generator"
+import type { LayerDemoHistoryRecord } from "@/types/layer-demo"
 import type { PaginationMeta } from "@/types/pagination"
 import type { GenerationVariantGroup } from "@/types/user"
 
-type HistoryView = "images" | "batches"
+type HistoryView = "images" | "batches" | "layerDemos"
 type HistoryStatusFilter = "all" | "success" | "processing" | "failed"
 
 const PAGE_SIZE = 20
@@ -84,6 +93,51 @@ function getGroupStatusLabel(status: string) {
   return status
 }
 
+function getLayerDemoStatusLabel(status: string) {
+  if (status === "ready") return "已完成"
+  if (status === "partial_ready") return "部分完成"
+  if (status === "root_ready") return "根页完成"
+  if (status === "paused") return "已暂停"
+  if (status === "failed") return "失败"
+  if (status === "queued") return "排队中"
+  return "生成中"
+}
+
+function getLayerDemoStatusSummary(item: LayerDemoHistoryRecord) {
+  if (item.status === "failed") {
+    return item.errorMessage || "根页不可用，请重试"
+  }
+  if (item.status === "paused") {
+    return (
+      item.lastProgressMessage ||
+      item.statusSnapshot?.lastProgressMessage ||
+      "后续增强已暂停，可稍后继续生成"
+    )
+  }
+  if (item.status === "partial_ready") {
+    const failedCount = item.retryableFailedJobCount ?? 0
+    if (failedCount > 0) {
+      return `根页可学习，${failedCount} 个增强任务失败，可继续或重试`
+    }
+    return (
+      item.lastProgressMessage ||
+      item.statusSnapshot?.lastProgressMessage ||
+      "根页可学习，但后续增强尚未全部完成"
+    )
+  }
+  if (item.status === "root_ready") {
+    return (
+      item.lastProgressMessage ||
+      item.statusSnapshot?.lastProgressMessage ||
+      "根页已经可学习，后台仍在继续补充增强效果"
+    )
+  }
+  if (item.status === "ready") {
+    return "当前计划中的页面与增强任务已处理完成"
+  }
+  return "正在生成根页和可点击物品"
+}
+
 function getSuccessfulVariantItems(group: GenerationVariantGroup | null) {
   return (
     group?.items.filter(
@@ -95,7 +149,13 @@ function getSuccessfulVariantItems(group: GenerationVariantGroup | null) {
 function matchesHistoryStatus(status: string, filter: HistoryStatusFilter) {
   if (filter === "all") return true
   if (filter === "success") {
-    return status === "success" || status === "partial_success"
+    return (
+      status === "success" ||
+      status === "partial_success" ||
+      status === "ready" ||
+      status === "root_ready" ||
+      status === "partial_ready"
+    )
   }
   if (filter === "processing") {
     return status === "queued" || status === "processing"
@@ -153,6 +213,16 @@ export default function HistoryPage() {
     useState<PaginationMeta | null>(null)
   const [batchesLoading, setBatchesLoading] = useState(false)
   const [batchesError, setBatchesError] = useState<string | null>(null)
+  const [layerDemoSessions, setLayerDemoSessions] = useState<
+    LayerDemoHistoryRecord[]
+  >([])
+  const [layerDemoSessionsPage, setLayerDemoSessionsPage] = useState(1)
+  const [layerDemoSessionsPagination, setLayerDemoSessionsPagination] =
+    useState<PaginationMeta | null>(null)
+  const [layerDemoSessionsLoading, setLayerDemoSessionsLoading] =
+    useState(false)
+  const [layerDemoSessionsError, setLayerDemoSessionsError] =
+    useState<string | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<GenerationBatchPayload | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
   const [imageGroupDetailOpen, setImageGroupDetailOpen] = useState(false)
@@ -245,6 +315,39 @@ export default function HistoryPage() {
       setBatchesError(error instanceof Error ? error.message : "批次加载失败")
     } finally {
       setBatchesLoading(false)
+    }
+  }
+
+  async function loadLayerDemoSessions(nextPage = layerDemoSessionsPage) {
+    setLayerDemoSessionsLoading(true)
+    setLayerDemoSessionsError(null)
+    try {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(PAGE_SIZE),
+      })
+      const data = await apiFetch<{
+        sessions: LayerDemoHistoryRecord[]
+        pagination: PaginationMeta
+      }>(`/api/layer-demo/sessions?${params.toString()}`)
+      if (
+        data.sessions.length === 0 &&
+        nextPage > 1 &&
+        data.pagination.total > 0
+      ) {
+        const previousPage = nextPage - 1
+        setLayerDemoSessionsPage(previousPage)
+        await loadLayerDemoSessions(previousPage)
+        return
+      }
+      setLayerDemoSessions(data.sessions)
+      setLayerDemoSessionsPagination(data.pagination)
+    } catch (error) {
+      setLayerDemoSessionsError(
+        error instanceof Error ? error.message : "互动图解书历史加载失败",
+      )
+    } finally {
+      setLayerDemoSessionsLoading(false)
     }
   }
 
@@ -653,6 +756,9 @@ export default function HistoryPage() {
     if (view === "batches" && !batchesPagination) {
       void loadBatches()
     }
+    if (view === "layerDemos" && !layerDemoSessionsPagination) {
+      void loadLayerDemoSessions()
+    }
   }, [view])
 
   useEffect(() => {
@@ -674,11 +780,17 @@ export default function HistoryPage() {
   const batchTotalLabel = batchesPagination
     ? `${batchesPagination.total} 个`
     : "切换后加载"
+  const layerDemoTotalLabel = layerDemoSessionsPagination
+    ? `${layerDemoSessionsPagination.total} 个`
+    : "切换后加载"
   const filteredImageGroups = imageGroups.filter((group) =>
     matchesHistoryStatus(group.status, statusFilter),
   )
   const filteredBatches = batches.filter((batch) =>
     matchesHistoryStatus(batch.status, statusFilter),
+  )
+  const filteredLayerDemoSessions = layerDemoSessions.filter((item) =>
+    matchesHistoryStatus(item.status, statusFilter),
   )
 
   return (
@@ -690,7 +802,7 @@ export default function HistoryPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             候选图组 {imageGroupTotalLabel} · 图片 {generationTotalLabel} · 批次{" "}
-            {batchTotalLabel}
+            {batchTotalLabel} · 互动图解书 {layerDemoTotalLabel}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -698,6 +810,7 @@ export default function HistoryPage() {
             <TabsList>
               <TabsTrigger value="images">按候选图组</TabsTrigger>
               <TabsTrigger value="batches">按批次</TabsTrigger>
+              <TabsTrigger value="layerDemos">互动图解书</TabsTrigger>
             </TabsList>
           </Tabs>
           <Sheet>
@@ -1032,7 +1145,7 @@ export default function HistoryPage() {
             </div>
           </div>
         )
-      ) : (
+      ) : view === "batches" ? (
         <div className="space-y-3">
           {batchesLoading ? (
             <div className="text-sm text-muted-foreground">正在加载批次…</div>
@@ -1274,6 +1387,191 @@ export default function HistoryPage() {
                     onPageChange={(nextPage) => {
                       setBatchesPage(nextPage)
                       void loadBatches(nextPage)
+                    }}
+                  />
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {layerDemoSessionsLoading ? (
+            <div className="text-sm text-muted-foreground">
+              正在加载互动图解书…
+            </div>
+          ) : null}
+          {layerDemoSessionsError ? (
+            <div className="text-sm text-destructive">
+              {layerDemoSessionsError}
+            </div>
+          ) : null}
+          {layerDemoSessions.length === 0 && !layerDemoSessionsLoading ? (
+            <MascotEmptyState
+              title="还没有互动图解书历史"
+              description="在互动图解书页面生成后，登录账号会在这里保存记录。"
+              action={
+                <Button size="sm" variant="outline" className="rounded-full" asChild>
+                  <Link href="/layer-demo">去生成图解书</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <div className="space-y-3 md:hidden">
+                {filteredLayerDemoSessions.map((item) => {
+                  const statusTone =
+                    item.status === "ready" ||
+                    item.status === "root_ready" ||
+                    item.status === "partial_ready"
+                      ? "success"
+                      : item.status === "failed"
+                        ? "danger"
+                        : "neutral"
+
+                  return (
+                    <article
+                      key={item.sessionId}
+                      className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-sm"
+                    >
+                      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 p-3">
+                        <div className="relative h-24 overflow-hidden rounded-xl border border-border bg-secondary">
+                          {item.previewImageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.previewImageUrl}
+                              alt={item.title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="grid h-full place-items-center">
+                              <BookOpenText className="h-5 w-5 text-muted-foreground" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <MobileStatusPill tone={statusTone}>
+                              {getLayerDemoStatusLabel(item.status)}
+                            </MobileStatusPill>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {item.nodeCount} 层
+                            </span>
+                          </div>
+                          <div className="mt-2 line-clamp-2 text-sm font-semibold leading-5">
+                            {item.title || item.prompt}
+                          </div>
+                          <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-muted-foreground">
+                            <div>{item.hotspotCount} 个可点物品</div>
+                            <div className="line-clamp-2">
+                              {getLayerDemoStatusSummary(item)}
+                            </div>
+                            <div>{formatDateTime(item.updatedAt)}</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 border-t border-border px-3 py-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 rounded-full"
+                          asChild
+                        >
+                          <Link href={`/layer-demo?sessionId=${item.sessionId}`}>
+                            打开
+                          </Link>
+                        </Button>
+                      </div>
+                    </article>
+                  )
+                })}
+                {layerDemoSessionsPagination ? (
+                  <PaginationControls
+                    pagination={layerDemoSessionsPagination}
+                    disabled={layerDemoSessionsLoading}
+                    onPageChange={(nextPage) => {
+                      setLayerDemoSessionsPage(nextPage)
+                      void loadLayerDemoSessions(nextPage)
+                    }}
+                  />
+                ) : null}
+              </div>
+
+              <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+                <Table className="min-w-full">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-32">预览</TableHead>
+                      <TableHead className="min-w-[18rem]">图解书</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead className="text-right">规模</TableHead>
+                      <TableHead>更新时间</TableHead>
+                      <TableHead className="sticky right-0 z-20 min-w-[8rem] bg-card text-right shadow-[-12px_0_16px_-16px_rgba(15,23,42,0.35)]">
+                        操作
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredLayerDemoSessions.map((item) => (
+                      <TableRow key={item.sessionId}>
+                        <TableCell>
+                          <div className="relative h-16 w-28 overflow-hidden rounded-md border border-border bg-secondary">
+                            {item.previewImageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.previewImageUrl}
+                                alt={item.title}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-full place-items-center">
+                                <BookOpenText className="h-4 w-4 text-muted-foreground" />
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          <div className="font-medium leading-6">
+                            {item.title || item.prompt}
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            {item.sessionId}
+                          </div>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {getLayerDemoStatusSummary(item)}
+                          </div>
+                          {item.errorMessage ? (
+                            <div className="mt-1 text-xs text-destructive">
+                              {item.errorMessage}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>{getLayerDemoStatusLabel(item.status)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          <div>{item.nodeCount} 层页面</div>
+                          <div className="text-xs text-muted-foreground">
+                            {item.hotspotCount} 个可点物品
+                          </div>
+                        </TableCell>
+                        <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
+                        <TableCell className="sticky right-0 z-10 bg-card text-right shadow-[-12px_0_16px_-16px_rgba(15,23,42,0.35)]">
+                          <Button variant="outline" size="sm" asChild>
+                            <Link href={`/layer-demo?sessionId=${item.sessionId}`}>
+                              打开
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {layerDemoSessionsPagination ? (
+                  <PaginationControls
+                    pagination={layerDemoSessionsPagination}
+                    disabled={layerDemoSessionsLoading}
+                    onPageChange={(nextPage) => {
+                      setLayerDemoSessionsPage(nextPage)
+                      void loadLayerDemoSessions(nextPage)
                     }}
                   />
                 ) : null}

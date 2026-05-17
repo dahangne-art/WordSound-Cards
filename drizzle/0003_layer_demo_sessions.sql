@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS `layer_demo_sessions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `session_id` VARCHAR(80) NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `prompt` TEXT NOT NULL,
+  `title` VARCHAR(160) NOT NULL,
+  `preview_image_url` VARCHAR(500) NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'queued',
+  `root_node_id` VARCHAR(80) NULL,
+  `node_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `hotspot_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `max_depth` INT UNSIGNED NOT NULL DEFAULT 3,
+  `storage_root` VARCHAR(500) NULL,
+  `error_message` VARCHAR(500) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_layer_demo_sessions_session_id` (`session_id`),
+  KEY `idx_layer_demo_sessions_user_updated` (`user_id`, `updated_at`),
+  KEY `idx_layer_demo_sessions_user_status` (`user_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

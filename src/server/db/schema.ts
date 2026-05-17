@@ -645,6 +645,47 @@ export const generationRecords = mysqlTable(
   }),
 )
 
+export const layerDemoSessions = mysqlTable(
+  "layer_demo_sessions",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    sessionId: varchar("session_id", { length: 80 }).notNull(),
+    userId: bigint("user_id", { mode: "number", unsigned: true }).notNull(),
+    prompt: text("prompt").notNull(),
+    title: varchar("title", { length: 160 }).notNull(),
+    previewImageUrl: varchar("preview_image_url", { length: 500 }),
+    status: varchar("status", { length: 30 }).notNull().default("queued"),
+    rootNodeId: varchar("root_node_id", { length: 80 }),
+    nodeCount: int("node_count", { unsigned: true }).notNull().default(0),
+    hotspotCount: int("hotspot_count", { unsigned: true }).notNull().default(0),
+    maxDepth: int("max_depth", { unsigned: true }).notNull().default(3),
+    storageRoot: varchar("storage_root", { length: 500 }),
+    errorMessage: varchar("error_message", { length: 500 }),
+    statusSnapshot: json("status_snapshot"),
+    retryableFailedJobCount: int("retryable_failed_job_count", {
+      unsigned: true,
+    })
+      .notNull()
+      .default(0),
+    lastProgressMessage: varchar("last_progress_message", { length: 220 }),
+    createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
+    updatedAt: datetime("updated_at", { mode: "string", fsp: 3 }).notNull(),
+  },
+  (table) => ({
+    sessionIdUnique: uniqueIndex("uk_layer_demo_sessions_session_id").on(
+      table.sessionId,
+    ),
+    userUpdatedIdx: index("idx_layer_demo_sessions_user_updated").on(
+      table.userId,
+      table.updatedAt,
+    ),
+    userStatusIdx: index("idx_layer_demo_sessions_user_status").on(
+      table.userId,
+      table.status,
+    ),
+  }),
+)
+
 export const generationFeedbackCases = mysqlTable(
   "generation_feedback_cases",
   {
