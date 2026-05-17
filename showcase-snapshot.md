@@ -1,0 +1,63 @@
+- generic [active] [ref=e1] [box=0,0,1476,825]:
+  - main [ref=e2] [box=0,0,1476,825]:
+    - generic [ref=e5] [box=162,0,1152,64]:
+      - link "教育工坊" [ref=e6] [cursor=pointer] [box=178,12,133,40]:
+        - /url: /
+        - generic [ref=e11] [box=231,19,69,26]: 教育工坊
+      - generic [ref=e12] [box=1108,16,190,32]:
+        - link "Powered by Youmanlu" [ref=e13] [cursor=pointer] [box=1108,24,126,16]:
+          - /url: https://youmanlu.com
+        - link "登录" [ref=e14] [cursor=pointer] [box=1246,16,52,32]:
+          - /url: /login?next=/layer-demo-showcase
+    - generic [ref=e15] [box=162,65,1152,760]:
+      - generic [ref=e16] [box=178,97,1120,46]:
+        - navigation [ref=e17] [box=178,97,295,46]:
+          - button "上一层" [disabled] [box=191,106,84,28]:
+            - img [box=201,112,16,16]
+            - text: 上一层
+          - button "回到 Root" [disabled] [box=279,106,104,28]:
+            - img [box=289,112,16,16]
+            - text: 回到 Root
+          - generic [ref=e18] [box=387,106,73,28]:
+            - button "Root" [disabled] [box=387,106,73,28]
+        - button "重置" [ref=e19] [box=1222,102,76,36]:
+          - img [box=1234,112,16,16]
+          - text: 重置
+      - generic [ref=e21] [box=178,163,1120,630]:
+        - img "机场安检英语场景" [ref=e22] [box=179,164,1118,628]
+        - generic [ref=e23] [box=179,164,1118,628]:
+          - button "查看 suitcase 的学习反馈" [ref=e24] [cursor=pointer] [box=986,387,267,375]
+          - button "查看 security tray 的学习反馈" [ref=e25] [cursor=pointer] [box=433,448,367,150]
+          - button "查看 laptop 的学习反馈" [ref=e26] [cursor=pointer] [box=191,433,306,223]
+          - button "查看 shoes 的学习反馈" [ref=e27] [cursor=pointer] [box=794,575,168,144]
+          - button "查看 security check sign 的学习反馈" [ref=e28] [cursor=pointer] [box=206,181,169,111]
+          - button "查看 water bottle 的学习反馈" [ref=e29] [cursor=pointer] [box=709,476,104,135]
+        - generic [box=179,164,1118,628]:
+          - generic [ref=e30] [cursor=pointer] [box=1063,334,118,42]:
+            - button "查看 suitcase 单词详解" [ref=e31] [box=1072,341,66,28]
+            - button "播放 suitcase" [ref=e34] [box=1144,341,28,28]
+          - generic [ref=e39] [cursor=pointer] [box=544,397,145,42]:
+            - button "查看 security tray 单词详解" [ref=e40] [box=553,404,93,28]
+            - button "播放 security tray" [ref=e43] [box=652,404,28,28]
+          - generic [ref=e48] [cursor=pointer] [box=286,379,118,42]:
+            - button "查看 laptop 单词详解" [ref=e49] [box=295,386,66,28]
+            - button "播放 laptop" [ref=e52] [box=367,386,28,28]
+          - generic [ref=e57] [cursor=pointer] [box=663,628,118,42]:
+            - button "查看 shoes 单词详解" [ref=e58] [box=672,635,66,28]
+            - button "播放 shoes" [ref=e61] [box=744,635,28,28]
+          - generic [ref=e66] [cursor=pointer] [box=388,216,176,42]:
+            - button "查看 security check sign 单词详解" [ref=e67] [box=397,223,124,28]
+            - button "播放 security check sign" [ref=e70] [box=527,223,28,28]
+          - generic [ref=e75] [cursor=pointer] [box=815,508,138,42]:
+            - button "查看 water bottle 单词详解" [ref=e76] [box=824,515,86,28]
+            - button "播放 water bottle" [ref=e79] [box=916,515,28,28]
+        - generic [ref=e84] [box=1053,176,232,42]:
+          - generic "图片标注模式" [ref=e85] [box=1053,176,184,42]:
+            - button "隐藏图片标注" [ref=e86] [box=1058,181,58,32]
+            - button "在图片内显示单词标签" [pressed] [ref=e93] [box=1116,181,58,32]
+            - button "鼠标悬浮显示单词详解" [ref=e99] [box=1174,181,58,32]
+          - button "展开单词列表" [ref=e103] [box=1245,177,40,40]:
+            - img [ref=e104] [box=1255,187,20,20]
+  - button "Open Next.js Dev Tools" [ref=e112] [cursor=pointer] [box=22,621,32,32]:
+    - img [ref=e113] [box=22,617,40,40]
+  - alert [ref=e116] [box=-1,824,1,1]
