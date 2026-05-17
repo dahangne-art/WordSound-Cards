@@ -1788,15 +1788,15 @@ export function Workbench() {
           </div>
 
           <h1 className="mt-5 max-w-[22rem] font-serif text-4xl font-semibold leading-[1.08] text-balance sm:max-w-4xl sm:text-5xl lg:text-[4rem]">
-            让
+            用
             <span className="relative mx-2 inline-block px-1 text-[#0ea5e9]">
-              <span className="relative z-10 italic">Agent</span>
+              <span className="relative z-10 italic">AI</span>
               <span className="absolute inset-x-0 bottom-1 h-2 rotate-[-2deg] rounded-full bg-[#8bd8ff]/45" />
             </span>
-            <span className="inline-block whitespace-nowrap">接手这张词卡</span>
+            <span className="inline-block whitespace-nowrap">生成可播放英语词卡</span>
           </h1>
           <p className="mt-4 max-w-xs text-sm leading-6 text-pretty text-[#6d7680] sm:max-w-2xl sm:text-base">
-            说出主题，它会继续帮你选词、组织画面、生成插画，最后变成能播放的教学卡片。
+            输入一个课堂主题，自动整理英语词汇、组织画面、生成插画，并变成能点击单词播放发音的教学卡片。
           </p>
 
           <Tabs
@@ -1845,6 +1845,7 @@ export function Workbench() {
           </div>
 
           <form
+            id="generate"
             onSubmit={handleSubmit}
             className="relative mt-6 w-full max-w-5xl sm:mt-8"
           >

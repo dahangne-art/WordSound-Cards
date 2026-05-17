@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next"
 
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
-import { BRAND_DESCRIPTION, BRAND_TITLE } from "@/components/brand"
 import { AnnouncementGate } from "@/components/announcements/announcement-gate"
 import { AuthProvider } from "@/lib/auth-context"
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site-config"
 import {
   Inter as V0_Font_Inter,
   Geist_Mono as V0_Font_Geist_Mono,
@@ -28,9 +28,38 @@ const _sourceSerif = V0_Font_Source_Serif_4({
 })
 
 export const metadata: Metadata = {
-  title: BRAND_TITLE,
-  description: BRAND_DESCRIPTION,
-  generator: "v0.app",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "AI英语单词卡生成器 | 可播放发音词卡制作 | 教育工坊",
+    template: "%s | 教育工坊",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "zh_CN",
+    url: "/",
+    siteName: SITE_NAME,
+    title: "AI英语单词卡生成器 | 可播放发音词卡制作",
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/ip-concepts/ip-home-hero-assistant.jpg",
+        width: 1200,
+        height: 630,
+        alt: "教育工坊 AI 英语单词卡生成器",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI英语单词卡生成器 | 可播放发音词卡制作",
+    description: SITE_DESCRIPTION,
+    images: ["/ip-concepts/ip-home-hero-assistant.jpg"],
+  },
   icons: {
     icon: [
       { url: "/icon-light-32x32.png", media: "(prefers-color-scheme: light)" },

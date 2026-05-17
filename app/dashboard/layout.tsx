@@ -1,7 +1,17 @@
+import type { Metadata } from "next"
+
 import { DashboardNav } from "@/components/dashboard/dashboard-nav"
 import { RequireAuth } from "@/components/dashboard/require-auth"
 import { MobileBottomNav, MobileHeader } from "@/components/mobile/mobile-shell"
 import { SiteHeader } from "@/components/site-header"
+
+export const metadata: Metadata = {
+  title: "账户中心",
+  robots: {
+    index: false,
+    follow: false,
+  },
+}
 
 export default function DashboardLayout({
   children,
