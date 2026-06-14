@@ -21,7 +21,22 @@ ENV PORT=3000
 ENV OPEN_SOURCE_SINGLE_USER=true
 ENV LOCAL_APP_DATA_DIR=/app/data
 ENV LOCAL_APP_SETTINGS_PATH=/app/data/app-settings.json
+ENV OCR_ENABLED=true
+ENV OCR_PYTHON_PATH=/app/.venv-rapidocr/bin/python
+ENV OCR_SCRIPT_PATH=scripts/rapidocr-card-ocr.py
+ENV OCR_TIMEOUT_MS=120000
+ENV OCR_MIN_SCORE=0.5
 COPY --from=builder /app ./
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    libglib2.0-0 \
+    libgl1 \
+    python3-venv \
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable \
+  && corepack prepare pnpm@latest --activate \
+  && python3 -m venv .venv-rapidocr \
+  && .venv-rapidocr/bin/python -m pip install --no-cache-dir --upgrade pip \
+  && .venv-rapidocr/bin/python -m pip install --no-cache-dir -r scripts/requirements-rapidocr.txt
 EXPOSE 3000
 CMD ["sh", "-lc", "node scripts/wait-for-mysql.mjs && pnpm db:init && pnpm run start"]

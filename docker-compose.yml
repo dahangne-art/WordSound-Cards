@@ -32,6 +32,11 @@ services:
       SESSION_SECRET: change-me-to-a-long-random-string
       SESSION_COOKIE_NAME: word_cards_session
       NEXT_PUBLIC_SITE_URL: http://localhost:${APP_PORT:-3000}
+      OCR_ENABLED: "true"
+      OCR_PYTHON_PATH: /app/.venv-rapidocr/bin/python
+      OCR_SCRIPT_PATH: scripts/rapidocr-card-ocr.py
+      OCR_TIMEOUT_MS: "120000"
+      OCR_MIN_SCORE: "0.5"
     volumes:
       - app_data:/app/data
       - uploads_data:/app/public/uploads
