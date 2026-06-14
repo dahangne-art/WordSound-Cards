@@ -441,5 +441,5 @@ components/layer-demo/layer-demo-study-page.tsx
 - [x] Playwright 点击旋转后媒体 transform 为 `rotate(90deg)`。
 - [x] Playwright 确认 document 高度等于 viewport 高度，没有 body 级滚动。
 - [x] Playwright 控制台仅出现未登录访问 `/api/me` 的 401，showcase 未登录场景可接受。
-- [x] 生成移动端旋转截图：`layer-demo-study-mobile-rotated-final.png`。
+- [x] 生成移动端旋转截图：`docs/flipbook-layer-demo/assets/layer-demo-study-mobile-rotated-final.png`。
 
