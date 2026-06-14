@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import QRCode from "qrcode"
-import { Check, Hash, ImageIcon, Loader2, QrCode } from "lucide-react"
+import { Check, Gift, Hash, ImageIcon, Loader2, QrCode } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -12,11 +12,14 @@ import { Input } from "@/components/ui/input"
 import { MobileActionBar } from "@/components/mobile/mobile-shell"
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { formatCurrency, formatDateTime } from "@/lib/format"
 import {
   CREDIT_UNIT_PRICE_FEN,
   CUSTOM_RECHARGE_MIN_CREDITS,
+  DAILY_LOGIN_GIFT_CREDITS,
   GENERATION_COST_CREDITS,
+  REGISTER_GIFT_CREDITS,
   creditsToGenerationCount,
 } from "@/lib/pricing"
 import {
@@ -29,7 +32,7 @@ import {
 
 type RechargeMode = "times" | "credits"
 
-const RECHARGE_MASCOT_IMAGE = "/ip-concepts/ip-recharge-credits.jpg"
+const RECHARGE_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.recharge
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -43,7 +46,7 @@ function parsePositiveInteger(input: string) {
 }
 
 export default function RechargePage() {
-  const { balance, refresh, refreshOrders } = useAuth()
+  const { balance, wallet, refresh, refreshOrders } = useAuth()
 
   const [mode, setMode] = useState<RechargeMode>("times")
   const [inputValue, setInputValue] = useState("10")
@@ -71,11 +74,11 @@ export default function RechargePage() {
     let message: string | null = null
 
     if (empty) {
-      message = mode === "times" ? "请输入充值次数" : "请输入充值积分"
+      message = mode === "times" ? "请输入充值次数" : "请输入充值 AI 点数量"
     } else if (invalid) {
       message = "请输入正整数"
     } else if (credits < CUSTOM_RECHARGE_MIN_CREDITS) {
-      message = `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`
+      message = `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} 个 AI 点`
     }
 
     return {
@@ -114,7 +117,7 @@ export default function RechargePage() {
       }>(`/api/orders/${orderNo}`)
 
       if (data.order.status === "paid") {
-        const successMessage = `充值成功：${currentCredits ?? estimate.credits} credits 已到账`
+        const successMessage = `充值成功：${currentCredits ?? estimate.credits} 个 AI 点已到账`
         clearPaymentDialogState()
         setSuccess(successMessage)
         await Promise.allSettled([refresh(), refreshOrders()])
@@ -255,15 +258,56 @@ export default function RechargePage() {
     <div className="space-y-6 pb-36 md:pb-0">
       <div>
         <h1 className="font-serif text-2xl font-semibold tracking-tight md:text-3xl">
-          充值 credits
+          补充园丁 AI 点
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          1 credit = 0.1 元 · 每次生图消耗 {GENERATION_COST_CREDITS} credits · 当前余额
+          每次园丁生图消耗 {GENERATION_COST_CREDITS} AI 点 · 当前可用
           <span className="ml-1 font-medium tabular-nums text-foreground">
             {balance}
           </span>
+          <span className="ml-1">点</span>
         </p>
       </div>
+
+      <section className="rounded-2xl border border-[#cdeaf6] bg-[linear-gradient(135deg,#f0fbff,#fffdf7)] p-5 shadow-sm">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0f5f82] shadow-sm">
+              <Gift className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-serif text-lg font-semibold tracking-tight">
+                每日登录赠送说明
+              </h2>
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
+                每天首次登录自动获得 {DAILY_LOGIN_GIFT_CREDITS} 个每日 AI 点，当天有效、不累计。
+                生成时优先使用每日 AI 点；充值获得的 AI 点长期有效，不会被每日刷新清空。
+                新用户注册即赠 {REGISTER_GIFT_CREDITS} 个 AI 点。
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center md:min-w-[18rem]">
+            <div className="rounded-2xl bg-white/80 px-3 py-2 shadow-sm">
+              <div className="text-[11px] text-muted-foreground">当前可用</div>
+              <div className="mt-1 font-serif text-xl font-semibold tabular-nums">
+                {wallet.availableCredits}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white/80 px-3 py-2 shadow-sm">
+              <div className="text-[11px] text-muted-foreground">每日剩余</div>
+              <div className="mt-1 font-serif text-xl font-semibold tabular-nums text-[#0f766e]">
+                {wallet.dailyGiftCredits}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white/80 px-3 py-2 shadow-sm">
+              <div className="text-[11px] text-muted-foreground">长期点数</div>
+              <div className="mt-1 font-serif text-xl font-semibold tabular-nums">
+                {wallet.longTermCredits}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {success ? (
         <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm">
@@ -301,13 +345,13 @@ export default function RechargePage() {
               onClick={() => setMode("credits")}
             >
               <Hash className="h-4 w-4" />
-              按积分充值
+              按 AI 点充值
             </Button>
           </div>
 
           <div className="mt-6 space-y-2">
             <label className="text-sm font-medium" htmlFor="recharge-input">
-              {mode === "times" ? "充值生图次数" : "充值积分数量"}
+              {mode === "times" ? "充值生图次数" : "充值 AI 点数量"}
             </label>
             <Input
               id="recharge-input"
@@ -319,8 +363,8 @@ export default function RechargePage() {
             />
             <p className="text-xs text-muted-foreground">
               {mode === "times"
-                ? `每次生图需要 ${GENERATION_COST_CREDITS} credits`
-                : `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`}
+                ? `每次生图需要 ${GENERATION_COST_CREDITS} 个 AI 点`
+                : `单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} 个 AI 点`}
             </p>
           </div>
 
@@ -353,7 +397,7 @@ export default function RechargePage() {
                 充值预估
               </div>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                补充 credits 后可以继续生成
+                补充 AI 点后可以继续用园丁AI批量出图
               </p>
             </div>
             <div
@@ -371,7 +415,7 @@ export default function RechargePage() {
           </div>
           <dl className="mt-4 space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-sm text-muted-foreground">到账积分</dt>
+              <dt className="text-sm text-muted-foreground">到账 AI 点</dt>
               <dd className="font-serif text-3xl font-semibold tabular-nums">
                 {estimate.credits}
               </dd>
@@ -402,7 +446,7 @@ export default function RechargePage() {
             <span className="text-destructive">{estimate.message}</span>
           ) : (
             <span>
-              到账 {estimate.credits} credits · 应付{" "}
+              到账 {estimate.credits} 个 AI 点 · 应付{" "}
               {formatCurrency(estimate.amountFen / 100)}
             </span>
           )

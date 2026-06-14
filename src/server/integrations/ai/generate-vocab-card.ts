@@ -11,7 +11,17 @@ import {
   getIthnikImageNativeParams,
   getOpenAi1024ImageNativeParams,
 } from "@/src/server/integrations/ai/image-aspect-ratio"
+import { buildGeneralImagePrompt } from "@/src/server/integrations/ai/general-image-prompt"
 import { buildVocabularyCardImagePrompt } from "@/src/server/integrations/ai/vocab-card-prompt"
+import {
+  isOpenSourceSingleUserMode,
+  readRuntimeEnv,
+} from "@/src/server/config/local-app-settings"
+import {
+  getFileExtension,
+  resolveImageAsset,
+  type ImageAsset,
+} from "@/src/server/integrations/storage/image-asset"
 import type {
   CardStyle,
   ExpandedScene,
@@ -23,6 +33,10 @@ import type {
   ImageProvider,
 } from "@/types/generator"
 
+const PYTN_IMAGE_BASE_URL = "https://image.pytn.blog/v1"
+const PYTN_IMAGE_MODEL = "gpt-image-2"
+const PYTN_IMAGE_TIMEOUT_MS = 300_000
+const PYTN_IMAGE_ATTEMPTS_PER_CANDIDATE = 1
 const OPENAI_1024_IMAGE_BASE_URL = "https://1024token.one/v1"
 const OPENAI_1024_IMAGE_MODEL = "gpt-image-2"
 const OPENAI_1024_IMAGE_TIMEOUT_MS = 300_000
@@ -44,6 +58,7 @@ type ImagePipelineInput = {
   prompt: string
   aspectRatio: ImageAspectRatio
   count?: number
+  referenceImageUrls?: string[]
 }
 
 type ImagePipelineResult = {
@@ -53,6 +68,8 @@ type ImagePipelineResult = {
   contentType?: string | null
   upstream: ImageGenerationUpstream
   endpoint?: string
+  requestMode?: ImageRequestMode
+  referenceImageCount?: number
 }
 
 type ImagePipelineCandidate = {
@@ -60,9 +77,16 @@ type ImagePipelineCandidate = {
   model: string
   endpoint?: string
   supportsMultiImageCount?: boolean
+  supportsReferenceImages?: boolean
   attemptsPerCandidate?: number
   run: (input: ImagePipelineInput) => Promise<ImagePipelineResult>
 }
+
+type ReferenceImageAsset = ImageAsset & {
+  fileName: string
+}
+
+type ImageRequestMode = "generation" | "edit" | "chat" | "native"
 
 type ImageMultiNMode = "off" | "probe" | "force"
 
@@ -95,12 +119,16 @@ class OpenAiImageApiError extends Error {
   contentType: string | null
   endpoint: string
   gatewayLabel: string
+  requestMode: ImageRequestMode
+  referenceImageCount: number
 
   constructor(
     message: string,
     options: {
       endpoint: string
       gatewayLabel: string
+      requestMode: ImageRequestMode
+      referenceImageCount?: number
       status?: number
       requestId?: string | null
       contentType?: string | null
@@ -113,6 +141,8 @@ class OpenAiImageApiError extends Error {
     this.contentType = options.contentType ?? null
     this.endpoint = options.endpoint
     this.gatewayLabel = options.gatewayLabel
+    this.requestMode = options.requestMode
+    this.referenceImageCount = options.referenceImageCount ?? 0
   }
 }
 
@@ -121,11 +151,15 @@ class FreeFallbackImageApiError extends Error {
   requestId: string | null
   contentType: string | null
   endpoint: string
+  requestMode: ImageRequestMode
+  referenceImageCount: number
 
   constructor(
     message: string,
     options: {
       endpoint: string
+      requestMode?: ImageRequestMode
+      referenceImageCount?: number
       status?: number
       requestId?: string | null
       contentType?: string | null
@@ -137,16 +171,13 @@ class FreeFallbackImageApiError extends Error {
     this.requestId = options.requestId ?? null
     this.contentType = options.contentType ?? null
     this.endpoint = options.endpoint
+    this.requestMode = options.requestMode ?? "generation"
+    this.referenceImageCount = options.referenceImageCount ?? 0
   }
 }
 
 function readEnv(...names: string[]) {
-  for (const name of names) {
-    const value = process.env[name]?.trim()
-    if (value) return value
-  }
-
-  return null
+  return readRuntimeEnv(...names)
 }
 
 function parseTimeoutMs(value: string | null | undefined, fallback: number) {
@@ -197,6 +228,9 @@ function getImageMultiNAllowedUpstreams() {
 
 function isImageGenerationUpstream(value: string): value is ImageGenerationUpstream {
   return (
+    value === "local_openai" ||
+    value === "pytn_primary" ||
+    value === "pytn_fallback" ||
     value === "flxapi" ||
     value === "openai_1024" ||
     value === "ithnik_openai_legacy" ||
@@ -215,8 +249,20 @@ function isMultiNAllowedForUpstream(upstream: ImageGenerationUpstream) {
   )
 }
 
+function shouldUseMultiNForUpstream(upstream: ImageGenerationUpstream) {
+  return isMultiNAllowedForUpstream(upstream)
+}
+
 export function shouldAttemptVocabularyCardMultiImageGeneration() {
-  return isMultiNAllowedForUpstream("openai_1024")
+  if (isOpenSourceSingleUserMode()) {
+    return shouldUseMultiNForUpstream("local_openai")
+  }
+
+  return (
+    shouldUseMultiNForUpstream("pytn_primary") ||
+    shouldUseMultiNForUpstream("pytn_fallback") ||
+    shouldUseMultiNForUpstream("openai_1024")
+  )
 }
 
 export function isVocabularyCardMultiImageForceMode() {
@@ -238,7 +284,14 @@ function disableMultiNForUpstream(
 }
 
 type OpenAiImageGatewayConfig = {
-  upstream: Extract<ImageGenerationUpstream, "flxapi" | "openai_1024">
+  upstream: Extract<
+    ImageGenerationUpstream,
+    | "local_openai"
+    | "pytn_primary"
+    | "pytn_fallback"
+    | "flxapi"
+    | "openai_1024"
+  >
   label: string
   enabledEnvNames?: string[]
   defaultEnabled?: boolean
@@ -263,6 +316,14 @@ function isOpenAiImageGatewayEnabled(config: OpenAiImageGatewayConfig) {
   )
 }
 
+function hasOpenAiImageGatewayApiKey(config: OpenAiImageGatewayConfig) {
+  return Boolean(readEnv(...config.apiKeyEnvNames))
+}
+
+function isOpenAiImageGatewayConfigured(config: OpenAiImageGatewayConfig) {
+  return isOpenAiImageGatewayEnabled(config) && hasOpenAiImageGatewayApiKey(config)
+}
+
 function getOpenAiImageGatewayApiKey(
   config: OpenAiImageGatewayConfig,
   endpoint: string,
@@ -274,6 +335,7 @@ function getOpenAiImageGatewayApiKey(
       {
         endpoint,
         gatewayLabel: config.label,
+        requestMode: endpoint.includes("/images/edits") ? "edit" : "generation",
         status: 500,
       },
     )
@@ -311,6 +373,13 @@ function buildOpenAiImageGenerationsUrl(config: OpenAiImageGatewayConfig) {
     : `${baseUrl}/v1/images/generations`
 }
 
+function buildOpenAiImageEditsUrl(config: OpenAiImageGatewayConfig) {
+  const baseUrl = getOpenAiImageGatewayBaseUrl(config)
+  return baseUrl.endsWith("/v1")
+    ? `${baseUrl}/images/edits`
+    : `${baseUrl}/v1/images/edits`
+}
+
 const FLX_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
   upstream: "flxapi",
   label: "FLX API",
@@ -323,6 +392,36 @@ const FLX_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
   defaultBaseUrl: FLX_IMAGE_BASE_URL,
   defaultModel: FLX_IMAGE_MODEL,
   defaultTimeoutMs: FLX_IMAGE_TIMEOUT_MS,
+}
+
+const PYTN_PRIMARY_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
+  upstream: "pytn_primary",
+  label: "Pytn Image Primary",
+  enabledEnvNames: ["PYTN_IMAGE_ENABLED"],
+  defaultEnabled: true,
+  apiKeyEnvNames: ["PYTN_IMAGE_PRIMARY_API_KEY"],
+  baseUrlEnvNames: ["PYTN_IMAGE_BASE_URL"],
+  modelEnvNames: ["PYTN_IMAGE_MODEL"],
+  timeoutEnvNames: ["PYTN_IMAGE_TIMEOUT_MS"],
+  defaultBaseUrl: PYTN_IMAGE_BASE_URL,
+  defaultModel: PYTN_IMAGE_MODEL,
+  defaultTimeoutMs: PYTN_IMAGE_TIMEOUT_MS,
+  supportsMultiImageCount: true,
+}
+
+const PYTN_FALLBACK_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
+  upstream: "pytn_fallback",
+  label: "Pytn Image Fallback",
+  enabledEnvNames: ["PYTN_IMAGE_ENABLED"],
+  defaultEnabled: true,
+  apiKeyEnvNames: ["PYTN_IMAGE_FALLBACK_API_KEY"],
+  baseUrlEnvNames: ["PYTN_IMAGE_BASE_URL"],
+  modelEnvNames: ["PYTN_IMAGE_MODEL"],
+  timeoutEnvNames: ["PYTN_IMAGE_TIMEOUT_MS"],
+  defaultBaseUrl: PYTN_IMAGE_BASE_URL,
+  defaultModel: PYTN_IMAGE_MODEL,
+  defaultTimeoutMs: PYTN_IMAGE_TIMEOUT_MS,
+  supportsMultiImageCount: true,
 }
 
 const OPENAI_1024_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
@@ -338,22 +437,35 @@ const OPENAI_1024_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
   supportsMultiImageCount: true,
 }
 
+const LOCAL_OPENAI_IMAGE_GATEWAY: OpenAiImageGatewayConfig = {
+  upstream: "local_openai",
+  label: "本地配置模型",
+  apiKeyEnvNames: ["LOCAL_OPENAI_IMAGE_API_KEY"],
+  baseUrlEnvNames: ["LOCAL_OPENAI_IMAGE_BASE_URL"],
+  modelEnvNames: ["LOCAL_OPENAI_IMAGE_MODEL"],
+  timeoutEnvNames: ["LOCAL_OPENAI_IMAGE_TIMEOUT_MS", "OPENAI_IMAGE_TIMEOUT_MS"],
+  defaultBaseUrl: "http://localhost:9999/v1",
+  defaultModel: "gpt-image-2",
+  defaultTimeoutMs: OPENAI_1024_IMAGE_TIMEOUT_MS,
+  supportsMultiImageCount: true,
+}
+
 function getFreeFallbackImageApiUrl() {
   return (
-    process.env.PRIMARY_IMAGE_API_URL?.trim() || FREE_FALLBACK_IMAGE_API_URL
+    readRuntimeEnv("PRIMARY_IMAGE_API_URL") || FREE_FALLBACK_IMAGE_API_URL
   ).replace(/\/+$/, "")
 }
 
 function getFreeFallbackImageApiModel() {
   return (
-    process.env.PRIMARY_IMAGE_API_MODEL?.trim() ||
+    readRuntimeEnv("PRIMARY_IMAGE_API_MODEL") ||
     FREE_FALLBACK_IMAGE_API_MODEL
   )
 }
 
 function getFreeFallbackImageApiTimeoutMs() {
   return parseTimeoutMs(
-    process.env.PRIMARY_IMAGE_API_TIMEOUT_MS,
+    readRuntimeEnv("PRIMARY_IMAGE_API_TIMEOUT_MS"),
     FREE_FALLBACK_IMAGE_API_TIMEOUT_MS,
   )
 }
@@ -454,40 +566,114 @@ function getResponseRequestId(response: Response) {
   )
 }
 
+function getReferenceImageUrls(referenceImageUrls?: string[]) {
+  const urls = (referenceImageUrls ?? [])
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+
+  return urls
+}
+
+function getReferenceImageCount(referenceImageUrls?: string[]) {
+  return getReferenceImageUrls(referenceImageUrls).length
+}
+
+async function resolveReferenceImages(
+  referenceImageUrls?: string[],
+): Promise<ReferenceImageAsset[]> {
+  const urls = getReferenceImageUrls(referenceImageUrls)
+
+  if (!urls.length) return []
+
+  return Promise.all(
+    urls.map(async (url, index) => {
+      const asset = await resolveImageAsset(url)
+      const mediaType =
+        asset.mediaType.split(";")[0]?.trim().toLowerCase() || "image/png"
+      return {
+        buffer: asset.buffer,
+        mediaType,
+        fileName: `reference-${index + 1}.${getFileExtension(mediaType)}`,
+      }
+    }),
+  )
+}
+
 async function generateImageWithOpenAiGateway(
   config: OpenAiImageGatewayConfig,
   {
     prompt,
     aspectRatio,
     count,
+    referenceImageUrls,
   }: ImagePipelineInput,
 ): Promise<ImagePipelineResult> {
-  const endpoint = buildOpenAiImageGenerationsUrl(config)
-  const apiKey = getOpenAiImageGatewayApiKey(config, endpoint)
   const model = getOpenAiImageGatewayModel(config)
   const requestedCount = normalizeImageCount(count)
   const requestMultiN =
     config.supportsMultiImageCount === true &&
     requestedCount > 1 &&
-    isMultiNAllowedForUpstream(config.upstream)
+    shouldUseMultiNForUpstream(config.upstream)
+  const referenceImages = await resolveReferenceImages(referenceImageUrls)
+  const requestMode: ImageRequestMode = referenceImages.length
+    ? "edit"
+    : "generation"
+  const endpoint =
+    requestMode === "edit"
+      ? buildOpenAiImageEditsUrl(config)
+      : buildOpenAiImageGenerationsUrl(config)
+  const apiKey = getOpenAiImageGatewayApiKey(config, endpoint)
+  const timeoutMs = requestMultiN
+    ? getOpenAiImageGatewayMultiNTimeoutMs(config)
+    : getOpenAiImageGatewayTimeoutMs(config)
+
+  const request =
+    requestMode === "edit"
+      ? (() => {
+          const formData = new FormData()
+          const nativeParams = getOpenAi1024ImageNativeParams(aspectRatio)
+          formData.append("model", model)
+          formData.append("prompt", prompt)
+          formData.append("size", nativeParams.size)
+          if (requestMultiN) {
+            formData.append("n", String(requestedCount))
+          }
+          for (const referenceImage of referenceImages) {
+            formData.append(
+              "image",
+              new Blob([new Uint8Array(referenceImage.buffer)], {
+                type: referenceImage.mediaType,
+              }),
+              referenceImage.fileName,
+            )
+          }
+
+          return {
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: formData,
+          }
+        })()
+      : {
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            prompt,
+            ...getOpenAi1024ImageNativeParams(aspectRatio),
+            ...(requestMultiN ? { n: requestedCount } : {}),
+          }),
+        }
 
   const response = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      prompt,
-      ...getOpenAi1024ImageNativeParams(aspectRatio),
-      ...(requestMultiN ? { n: requestedCount } : {}),
-    }),
-    signal: AbortSignal.timeout(
-      requestMultiN
-        ? getOpenAiImageGatewayMultiNTimeoutMs(config)
-        : getOpenAiImageGatewayTimeoutMs(config),
-    ),
+    headers: request.headers,
+    body: request.body,
+    signal: AbortSignal.timeout(timeoutMs),
   }).catch((error: unknown) => {
     if (
       error instanceof DOMException &&
@@ -496,6 +682,8 @@ async function generateImageWithOpenAiGateway(
       throw new OpenAiImageApiError(`${config.label} 图片接口响应超时`, {
         endpoint,
         gatewayLabel: config.label,
+        requestMode,
+        referenceImageCount: referenceImages.length,
         status: 504,
       })
     }
@@ -514,6 +702,8 @@ async function generateImageWithOpenAiGateway(
       {
         endpoint,
         gatewayLabel: config.label,
+        requestMode,
+        referenceImageCount: referenceImages.length,
         status: response.status,
         requestId,
         contentType,
@@ -535,6 +725,8 @@ async function generateImageWithOpenAiGateway(
       {
         endpoint,
         gatewayLabel: config.label,
+        requestMode,
+        referenceImageCount: referenceImages.length,
         status: 502,
         requestId,
         contentType,
@@ -556,6 +748,8 @@ async function generateImageWithOpenAiGateway(
     contentType,
     upstream: config.upstream,
     endpoint,
+    requestMode,
+    referenceImageCount: referenceImages.length,
   }
 }
 
@@ -563,6 +757,18 @@ async function generateImageWithFlxApi(
   input: ImagePipelineInput,
 ): Promise<ImagePipelineResult> {
   return generateImageWithOpenAiGateway(FLX_IMAGE_GATEWAY, input)
+}
+
+async function generateImageWithPytnPrimary(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithOpenAiGateway(PYTN_PRIMARY_IMAGE_GATEWAY, input)
+}
+
+async function generateImageWithPytnFallback(
+  input: ImagePipelineInput,
+): Promise<ImagePipelineResult> {
+  return generateImageWithOpenAiGateway(PYTN_FALLBACK_IMAGE_GATEWAY, input)
 }
 
 async function generateImageWithOpenAi1024(
@@ -582,10 +788,18 @@ async function generateImageWithIthnikProvider(input: {
     | "ithnik_nanobanana"
   >
   aspectRatio: ImageAspectRatio
+  referenceImageUrls?: string[]
   model: string
   endpointMode?: "chat" | "native"
   apiKeyEnvNames: string[]
 }) {
+  const referenceImages = await resolveReferenceImages(input.referenceImageUrls)
+  const referenceImageBase64 = referenceImages.map((image) =>
+    image.buffer.toString("base64"),
+  )
+  const requestMode: ImageRequestMode = input.endpointMode === "native"
+    ? "native"
+    : "chat"
   const { data, requestId } = await createIthnikImageCompletion({
     provider: input.provider,
     prompt: input.prompt,
@@ -593,7 +807,18 @@ async function generateImageWithIthnikProvider(input: {
     model: input.model,
     endpointMode: input.endpointMode,
     apiKeyEnvNames: input.apiKeyEnvNames,
-    extraBody: getIthnikImageNativeParams(input.aspectRatio),
+    referenceImageUrls: input.referenceImageUrls,
+    extraBody: {
+      ...getIthnikImageNativeParams(input.aspectRatio),
+      ...(referenceImageBase64.length
+        ? {
+            image:
+              referenceImageBase64.length === 1
+                ? referenceImageBase64[0]
+                : referenceImageBase64,
+          }
+        : {}),
+    },
     timeoutMs: Math.max(getIthnikImageTimeoutMs(), ITHNIK_IMAGE_PIPELINE_TIMEOUT_MS),
   })
 
@@ -611,6 +836,8 @@ async function generateImageWithIthnikProvider(input: {
     requestId,
     model: input.model,
     upstream: input.upstream,
+    requestMode,
+    referenceImageCount: referenceImages.length,
   }
 }
 
@@ -700,9 +927,19 @@ async function generateImageWithIthnikDedicatedNanobanana(
 async function generateImageWithFreeFallbackApi({
   prompt,
   aspectRatio,
+  referenceImageUrls,
 }: ImagePipelineInput): Promise<ImagePipelineResult> {
   const endpoint = getFreeFallbackImageApiUrl()
   const model = getFreeFallbackImageApiModel()
+  const referenceImageCount = getReferenceImageCount(referenceImageUrls)
+  if (referenceImageCount > 0) {
+    throw new FreeFallbackImageApiError("当前线路不支持参考图", {
+      endpoint,
+      referenceImageCount,
+      status: 400,
+    })
+  }
+
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
@@ -720,6 +957,7 @@ async function generateImageWithFreeFallbackApi({
     ) {
       throw new FreeFallbackImageApiError("免费兜底接口响应超时", {
         endpoint,
+        requestMode: "generation",
         status: 504,
       })
     }
@@ -739,6 +977,7 @@ async function generateImageWithFreeFallbackApi({
       ),
       {
         endpoint,
+        requestMode: "generation",
         status: response.status,
         requestId,
         contentType,
@@ -752,6 +991,7 @@ async function generateImageWithFreeFallbackApi({
       "免费兜底接口已响应，但返回的不是图片内容",
       {
         endpoint,
+        requestMode: "generation",
         status: 502,
         requestId,
         contentType,
@@ -766,48 +1006,106 @@ async function generateImageWithFreeFallbackApi({
     contentType: mediaType,
     upstream: "justicewonderful",
     endpoint,
+    requestMode: "generation",
+    referenceImageCount: 0,
   }
 }
 
 function getPipelineCandidates(): ImagePipelineCandidate[] {
   const candidates: ImagePipelineCandidate[] = []
 
-  if (isOpenAiImageGatewayEnabled(FLX_IMAGE_GATEWAY)) {
+  if (isOpenSourceSingleUserMode()) {
+    return [
+      {
+        upstream: "local_openai",
+        model: getOpenAiImageGatewayModel(LOCAL_OPENAI_IMAGE_GATEWAY),
+        endpoint: buildOpenAiImageGenerationsUrl(LOCAL_OPENAI_IMAGE_GATEWAY),
+        supportsMultiImageCount: true,
+        supportsReferenceImages: true,
+        run: (input) =>
+          generateImageWithOpenAiGateway(LOCAL_OPENAI_IMAGE_GATEWAY, input),
+      },
+    ]
+  }
+
+  const hasDedicatedPytnGateway =
+    isOpenAiImageGatewayConfigured(PYTN_PRIMARY_IMAGE_GATEWAY) ||
+    isOpenAiImageGatewayConfigured(PYTN_FALLBACK_IMAGE_GATEWAY)
+
+  if (isOpenAiImageGatewayConfigured(PYTN_PRIMARY_IMAGE_GATEWAY)) {
+    candidates.push({
+      upstream: "pytn_primary",
+      model: getOpenAiImageGatewayModel(PYTN_PRIMARY_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(PYTN_PRIMARY_IMAGE_GATEWAY),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
+      attemptsPerCandidate: PYTN_IMAGE_ATTEMPTS_PER_CANDIDATE,
+      run: generateImageWithPytnPrimary,
+    })
+  }
+
+  if (isOpenAiImageGatewayConfigured(PYTN_FALLBACK_IMAGE_GATEWAY)) {
+    candidates.push({
+      upstream: "pytn_fallback",
+      model: getOpenAiImageGatewayModel(PYTN_FALLBACK_IMAGE_GATEWAY),
+      endpoint: buildOpenAiImageGenerationsUrl(PYTN_FALLBACK_IMAGE_GATEWAY),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
+      attemptsPerCandidate: PYTN_IMAGE_ATTEMPTS_PER_CANDIDATE,
+      run: generateImageWithPytnFallback,
+    })
+  }
+
+  if (!hasDedicatedPytnGateway && isOpenAiImageGatewayEnabled(FLX_IMAGE_GATEWAY)) {
     candidates.push({
       upstream: "flxapi",
       model: getOpenAiImageGatewayModel(FLX_IMAGE_GATEWAY),
       endpoint: buildOpenAiImageGenerationsUrl(FLX_IMAGE_GATEWAY),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       attemptsPerCandidate: FLX_IMAGE_ATTEMPTS_PER_CANDIDATE,
       run: generateImageWithFlxApi,
     })
   }
 
-  candidates.push(
-    {
+  if (!hasDedicatedPytnGateway) {
+    candidates.push({
       upstream: "openai_1024",
       model: getOpenAiImageGatewayModel(OPENAI_1024_IMAGE_GATEWAY),
       endpoint: buildOpenAiImageGenerationsUrl(OPENAI_1024_IMAGE_GATEWAY),
       supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       run: generateImageWithOpenAi1024,
-    },
+    })
+  }
+
+  candidates.push(
     {
       upstream: "ithnik_openai_legacy",
       model: getIthnikLegacyOpenAiImageModel(),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       run: generateImageWithIthnikLegacyOpenAi,
     },
     {
       upstream: "ithnik_openai",
       model: getIthnikDedicatedOpenAiImageModel(),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       run: generateImageWithIthnikDedicatedOpenAi,
     },
     {
       upstream: "ithnik_nanobanana_legacy",
       model: getIthnikLegacyNanobananaImageModel(),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       run: generateImageWithIthnikLegacyNanobanana,
     },
     {
       upstream: "ithnik_nanobanana",
       model: getIthnikDedicatedNanobananaImageModel(),
+      supportsMultiImageCount: true,
+      supportsReferenceImages: true,
       run: generateImageWithIthnikDedicatedNanobanana,
     },
     {
@@ -826,6 +1124,7 @@ function toFailedAttempt(
   candidate: ImagePipelineCandidate,
   durationMs: number,
   attempt: number,
+  referenceImageCount: number,
 ): GenerateImageAttempt {
   if (error instanceof OpenAiImageApiError) {
     return {
@@ -839,6 +1138,8 @@ function toFailedAttempt(
       error: error.message,
       durationMs,
       endpoint: error.endpoint,
+      requestMode: error.requestMode,
+      referenceImageCount: error.referenceImageCount,
     }
   }
 
@@ -854,6 +1155,8 @@ function toFailedAttempt(
       error: error.message,
       durationMs,
       endpoint: error.endpoint,
+      requestMode: error.requestMode,
+      referenceImageCount: error.referenceImageCount,
     }
   }
 
@@ -868,6 +1171,8 @@ function toFailedAttempt(
       error: error.message,
       durationMs,
       endpoint: candidate.endpoint,
+      requestMode: referenceImageCount > 0 ? "chat" : undefined,
+      referenceImageCount,
     }
   }
 
@@ -879,6 +1184,7 @@ function toFailedAttempt(
     error: error instanceof Error ? error.message : "图片生成线路调用失败",
     durationMs,
     endpoint: candidate.endpoint,
+    referenceImageCount,
   }
 }
 
@@ -894,7 +1200,7 @@ function shouldRunCandidateForRequestedCount(
 
   return (
     candidate.supportsMultiImageCount === true &&
-    isMultiNAllowedForUpstream(candidate.upstream)
+    shouldUseMultiNForUpstream(candidate.upstream)
   )
 }
 
@@ -931,26 +1237,27 @@ export async function generateVocabularyCardImage(input: {
   }
 }
 
-export async function generateVocabularyCardImages(input: {
-  scene: ExpandedScene
-  style: CardStyle
+async function generateImagesFromFinalPrompt(input: {
+  prompt: string
   provider: ImageProvider
   aspectRatio: ImageAspectRatio
   count?: number
+  referenceImageUrls?: string[]
 }): Promise<GenerateImagesResponse> {
-  const prompt = buildVocabularyCardImagePrompt(
-    input.scene,
-    input.style,
-    input.aspectRatio,
-  )
   const attempts: GenerateImageAttempt[] = []
   const requestedSize = getImageGenerationSize(input.aspectRatio)
   const requestedCount = normalizeImageCount(input.count)
+  const referenceImageCount = getReferenceImageCount(input.referenceImageUrls)
   let lastErrorStatus = 502
 
-  const candidates = getPipelineCandidates().filter((candidate) =>
-    shouldRunCandidateForRequestedCount(candidate, requestedCount),
-  )
+  const candidates = getPipelineCandidates()
+    .filter((candidate) =>
+      shouldRunCandidateForRequestedCount(candidate, requestedCount),
+    )
+    .filter(
+      (candidate) =>
+        referenceImageCount === 0 || candidate.supportsReferenceImages === true,
+    )
 
   for (const candidate of candidates) {
     const attemptsPerCandidate =
@@ -965,9 +1272,10 @@ export async function generateVocabularyCardImages(input: {
 
       try {
         const result = await candidate.run({
-          prompt,
+          prompt: input.prompt,
           aspectRatio: input.aspectRatio,
           count: requestedCount,
+          referenceImageUrls: input.referenceImageUrls,
         })
         const durationMs = Date.now() - startedAt
         const returnedCount = result.imageUrls.length
@@ -986,6 +1294,8 @@ export async function generateVocabularyCardImages(input: {
           endpoint: result.endpoint ?? candidate.endpoint,
           requestedCount,
           returnedCount,
+          requestMode: result.requestMode,
+          referenceImageCount: result.referenceImageCount ?? referenceImageCount,
         })
 
         console.info("[generate] image pipeline attempt completed:", {
@@ -996,6 +1306,8 @@ export async function generateVocabularyCardImages(input: {
           multiImageRequest: requestedCount > 1,
           requestedCount,
           returnedCount,
+          requestMode: result.requestMode,
+          referenceImageCount: result.referenceImageCount ?? referenceImageCount,
           fallbackUsed,
           durationMs,
         })
@@ -1008,7 +1320,7 @@ export async function generateVocabularyCardImages(input: {
           requestId: result.requestId,
           provider: input.provider,
           model: result.model,
-          prompt,
+          prompt: input.prompt,
           aspectRatio: input.aspectRatio,
           requestedSize,
           requestedCount,
@@ -1027,9 +1339,11 @@ export async function generateVocabularyCardImages(input: {
           candidate,
           Date.now() - startedAt,
           attemptNumber,
+          referenceImageCount,
         )
         failedAttempt.requestedCount = requestedCount
         failedAttempt.returnedCount = 0
+        failedAttempt.referenceImageCount = referenceImageCount
         attempts.push(failedAttempt)
         lastErrorStatus = getAttemptStatus(failedAttempt)
 
@@ -1040,6 +1354,7 @@ export async function generateVocabularyCardImages(input: {
           status: failedAttempt.status,
           requestId: failedAttempt.requestId,
           multiImageRequest: requestedCount > 1,
+          referenceImageCount: input.referenceImageUrls?.length ?? 0,
           willRetry: attemptNumber < attemptsPerCandidate,
           durationMs: failedAttempt.durationMs,
           message: failedAttempt.error,
@@ -1054,5 +1369,82 @@ export async function generateVocabularyCardImages(input: {
     upstream: lastAttempt?.upstream ?? "openai_1024",
     attempts,
     status: lastErrorStatus,
+  })
+}
+
+export async function generateGeneralImage(input: {
+  prompt: string
+  provider: ImageProvider
+  aspectRatio: ImageAspectRatio
+  stylePreset?: string | null
+  referenceImageUrls?: string[]
+}): Promise<GenerateImageResponse> {
+  const result = await generateGeneralImages({
+    ...input,
+    count: 1,
+  })
+  const firstImage = result.images[0]
+  if (!firstImage) {
+    throw new ImageGenerationError("生成失败", {
+      upstream: result.upstream ?? "justicewonderful",
+      attempts: result.attempts ?? [],
+      status: 502,
+    })
+  }
+
+  return {
+    imageUrl: firstImage.imageUrl,
+    requestId: result.requestId,
+    provider: result.provider,
+    model: result.model,
+    prompt: result.prompt,
+    aspectRatio: result.aspectRatio,
+    requestedSize: result.requestedSize,
+    warning: result.warning,
+    upstream: result.upstream,
+    attempts: result.attempts,
+  }
+}
+
+export async function generateGeneralImages(input: {
+  prompt: string
+  provider: ImageProvider
+  aspectRatio: ImageAspectRatio
+  stylePreset?: string | null
+  count?: number
+  referenceImageUrls?: string[]
+}): Promise<GenerateImagesResponse> {
+  const prompt = buildGeneralImagePrompt({
+    prompt: input.prompt,
+    aspectRatio: input.aspectRatio,
+    stylePreset: input.stylePreset,
+  })
+
+  return generateImagesFromFinalPrompt({
+    prompt,
+    provider: input.provider,
+    aspectRatio: input.aspectRatio,
+    count: input.count,
+    referenceImageUrls: input.referenceImageUrls,
+  })
+}
+
+export async function generateVocabularyCardImages(input: {
+  scene: ExpandedScene
+  style: CardStyle
+  provider: ImageProvider
+  aspectRatio: ImageAspectRatio
+  count?: number
+}): Promise<GenerateImagesResponse> {
+  const prompt = buildVocabularyCardImagePrompt(
+    input.scene,
+    input.style,
+    input.aspectRatio,
+  )
+  return generateImagesFromFinalPrompt({
+    prompt,
+    provider: input.provider,
+    aspectRatio: input.aspectRatio,
+    count: input.count,
   })
 }

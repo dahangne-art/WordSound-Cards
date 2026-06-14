@@ -63,6 +63,7 @@ import type { GenerationVariantGroup } from "@/types/user"
 
 type HistoryView = "images" | "batches" | "layerDemos"
 type HistoryStatusFilter = "all" | "success" | "processing" | "failed"
+type HistoryGenerationTypeFilter = "all" | "image" | "vocab_card"
 
 const PAGE_SIZE = 20
 
@@ -170,6 +171,11 @@ function getHistoryStatusFilterLabel(filter: HistoryStatusFilter) {
   return "全部状态"
 }
 
+function getGenerationTypeLabel(type?: string | null) {
+  if (type === "image") return "通用图片"
+  return "单词卡"
+}
+
 function getHistoryPreviewGridClassName(
   previewCount: number,
   className: string,
@@ -199,6 +205,8 @@ export default function HistoryPage() {
   const [view, setView] = useState<HistoryView>("images")
   const [statusFilter, setStatusFilter] =
     useState<HistoryStatusFilter>("all")
+  const [generationTypeFilter, setGenerationTypeFilter] =
+    useState<HistoryGenerationTypeFilter>("all")
   const [imageGroups, setImageGroups] = useState<GenerationVariantGroup[]>([])
   const [imageGroupsPage, setImageGroupsPage] = useState(1)
   const [imageGroupsPagination, setImageGroupsPagination] =
@@ -260,6 +268,9 @@ export default function HistoryPage() {
         page: String(nextPage),
         pageSize: String(PAGE_SIZE),
       })
+      if (generationTypeFilter !== "all") {
+        params.set("generationType", generationTypeFilter)
+      }
       const data = await apiFetch<{
         generationGroups: GenerationVariantGroup[]
         generationsPagination: PaginationMeta
@@ -295,6 +306,9 @@ export default function HistoryPage() {
         page: String(nextPage),
         pageSize: String(PAGE_SIZE),
       })
+      if (generationTypeFilter !== "all") {
+        params.set("generationType", generationTypeFilter)
+      }
       const data = await apiFetch<{
         batches: GenerationBatchPayload[]
         pagination: PaginationMeta
@@ -403,6 +417,7 @@ export default function HistoryPage() {
 
   async function downloadSelectedBatchItemsWithQr() {
     if (!selectedBatch || !user || downloadingBatch) return
+    if (selectedBatch.generationType === "image") return
     const items = selectedBatch.items
       .filter((item) => item.status === "success" && item.generationNo)
       .sort((a, b) => a.batchIndex - b.batchIndex)
@@ -432,6 +447,7 @@ export default function HistoryPage() {
 
   async function downloadBatchItemsWithQr(targetBatch: GenerationBatchPayload) {
     if (!user || exportingBatchNo) return
+    if (targetBatch.generationType === "image") return
     const items = targetBatch.items
       .filter((item) => item.status === "success" && item.generationNo)
       .sort((a, b) => a.batchIndex - b.batchIndex)
@@ -486,6 +502,7 @@ export default function HistoryPage() {
 
   async function downloadVariantItemWithQr(item: GenerationVariantPanelItem) {
     if (!user || item.status !== "success" || !item.imageUrl || downloadingImageQr) return
+    if (item.generationType === "image") return
 
     const baseFileName = item.downloadFileName || `${item.title ?? item.topic}.png`
     setDownloadingImageQr(true)
@@ -557,6 +574,7 @@ export default function HistoryPage() {
     group: GenerationVariantGroup | null = selectedImageGroup,
   ) {
     if (!group || !user || downloadingImageGroup) return
+    if (group.generationType === "image") return
 
     const items = getSuccessfulVariantItems(group).sort(
       (left, right) => left.variantIndex - right.variantIndex,
@@ -749,8 +767,9 @@ export default function HistoryPage() {
   }
 
   useEffect(() => {
-    void loadImageGroups()
-  }, [])
+    setImageGroupsPage(1)
+    void loadImageGroups(1)
+  }, [generationTypeFilter])
 
   useEffect(() => {
     if (view === "batches" && !batchesPagination) {
@@ -760,6 +779,13 @@ export default function HistoryPage() {
       void loadLayerDemoSessions()
     }
   }, [view])
+
+  useEffect(() => {
+    if (view === "batches") {
+      setBatchesPage(1)
+      void loadBatches(1)
+    }
+  }, [generationTypeFilter])
 
   useEffect(() => {
     if (!selectedImageGroup) return
@@ -813,6 +839,20 @@ export default function HistoryPage() {
               <TabsTrigger value="layerDemos">互动图解书</TabsTrigger>
             </TabsList>
           </Tabs>
+          {view !== "layerDemos" ? (
+            <Tabs
+              value={generationTypeFilter}
+              onValueChange={(value) =>
+                setGenerationTypeFilter(value as HistoryGenerationTypeFilter)
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="all">全部类型</TabsTrigger>
+                <TabsTrigger value="image">通用图片</TabsTrigger>
+                <TabsTrigger value="vocab_card">单词卡</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : null}
           <Sheet>
             <SheetTrigger asChild>
               <Button
@@ -866,8 +906,8 @@ export default function HistoryPage() {
         ) : imageGroups.length === 0 ? (
           <MascotEmptyState
             className="py-12 md:py-16"
-            title="还没有生成过任何教学插画"
-            description="输入一个主题，小助手会把它整理成可下载的词卡。"
+            title="还没有生成记录"
+            description="在首页输入 prompt，园丁鸟会帮你整理画面并生成图片；也可以进入单词卡模式制作教学词卡。"
             action={
               <Button size="sm" variant="outline" asChild>
                 <Link href="/">去生成第一张</Link>
@@ -958,6 +998,7 @@ export default function HistoryPage() {
                           {group.title ?? group.topic}
                         </div>
                         <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-muted-foreground">
+                          <div>{getGenerationTypeLabel(group.generationType)}</div>
                           <div>
                             {group.variantCount}x 候选图 · 成功{" "}
                             {group.successCount} / 失败 {group.failedCount}
@@ -984,9 +1025,12 @@ export default function HistoryPage() {
                         disabled={!hasDownload || downloadingImageGroup}
                         loading={downloadingImageGroup}
                         onDownloadImage={() => void downloadImageGroupItems(group)}
-                        onDownloadAudioImage={() =>
-                          void downloadImageGroupItemsWithQr(group)
+                        onDownloadAudioImage={
+                          group.generationType === "image"
+                            ? undefined
+                            : () => void downloadImageGroupItemsWithQr(group)
                         }
+                        showAudioImage={group.generationType !== "image"}
                       />
                     </div>
                   </article>
@@ -1085,6 +1129,9 @@ export default function HistoryPage() {
                               {group.title ?? group.topic}
                             </span>
                           </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            {getGenerationTypeLabel(group.generationType)}
+                          </div>
                           <div className="mt-0.5 text-xs text-muted-foreground md:hidden">
                             {group.variantCount}x 候选图 · 成功 {group.successCount} /
                             失败 {group.failedCount} · {formatDateTime(group.createdAt)}
@@ -1121,9 +1168,12 @@ export default function HistoryPage() {
                               disabled={!hasDownload || downloadingImageGroup}
                               loading={downloadingImageGroup}
                               onDownloadImage={() => void downloadImageGroupItems(group)}
-                              onDownloadAudioImage={() =>
-                                void downloadImageGroupItemsWithQr(group)
+                              onDownloadAudioImage={
+                                group.generationType === "image"
+                                  ? undefined
+                                  : () => void downloadImageGroupItemsWithQr(group)
                               }
+                              showAudioImage={group.generationType !== "image"}
                             />
                           </div>
                         </TableCell>
@@ -1156,7 +1206,7 @@ export default function HistoryPage() {
           {batches.length === 0 && !batchesLoading ? (
             <MascotEmptyState
               title="还没有批量生成记录"
-              description="批量主题完成后，可以在这里查看进度并导出。"
+              description="每行一个提示词，完成后可以在这里查看进度并下载。"
               action={
                 <Button size="sm" variant="outline" className="rounded-full" asChild>
                   <Link href="/">去创建批次</Link>
@@ -1255,9 +1305,12 @@ export default function HistoryPage() {
                           onDownloadImage={() =>
                             void exportBatchZip(batch, "all_success")
                           }
-                          onDownloadAudioImage={() =>
-                            void downloadBatchItemsWithQr(batch)
+                          onDownloadAudioImage={
+                            batch.generationType === "image"
+                              ? undefined
+                              : () => void downloadBatchItemsWithQr(batch)
                           }
+                          showAudioImage={batch.generationType !== "image"}
                         />
                         <Button
                           variant="outline"
@@ -1320,6 +1373,7 @@ export default function HistoryPage() {
                             <div className="mt-0.5 text-xs text-muted-foreground">
                               {batch.batchNo} · {getImageProviderLabel(batch.provider)} ·
                               机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"}
+                              · {getGenerationTypeLabel(batch.generationType)}
                             </div>
                           </TableCell>
                           <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
@@ -1362,9 +1416,12 @@ export default function HistoryPage() {
                                 onDownloadImage={() =>
                                   void exportBatchZip(batch, "all_success")
                                 }
-                                onDownloadAudioImage={() =>
-                                  void downloadBatchItemsWithQr(batch)
+                                onDownloadAudioImage={
+                                  batch.generationType === "image"
+                                    ? undefined
+                                    : () => void downloadBatchItemsWithQr(batch)
                                 }
+                                showAudioImage={batch.generationType !== "image"}
                               />
                               <Button
                                 variant="outline"
@@ -1600,6 +1657,11 @@ export default function HistoryPage() {
                 styleLabel={`${getImageProviderLabel(selectedImageGroup.provider)} · ${
                   selectedImageGroup.style
                 }`}
+                resultMode={
+                  selectedImageGroup.generationType === "image"
+                    ? "image"
+                    : "vocab_card"
+                }
                 totalCostCredits={selectedImageGroup.totalCostCredits}
                 downloadingAll={downloadingImageGroup}
                 downloadingCurrentWithQr={downloadingImageQr}
@@ -1615,11 +1677,17 @@ export default function HistoryPage() {
                   )
                 }}
                 onDownloadCurrent={downloadSelectedImageVariant}
-                onDownloadCurrentWithQr={() =>
-                  void downloadSelectedImageVariantWithQr()
+                onDownloadCurrentWithQr={
+                  selectedImageGroup.generationType === "image"
+                    ? undefined
+                    : () => void downloadSelectedImageVariantWithQr()
                 }
                 onDownloadAll={() => void downloadImageGroupItems()}
-                onDownloadAllWithQr={() => void downloadImageGroupItemsWithQr()}
+                onDownloadAllWithQr={
+                  selectedImageGroup.generationType === "image"
+                    ? undefined
+                    : () => void downloadImageGroupItemsWithQr()
+                }
                 onQualityFeedback={setQualityFeedbackGenerationNo}
               />
             </>
@@ -1642,7 +1710,11 @@ export default function HistoryPage() {
               retrying={retryingBatch}
               exporting={exportingBatch}
               onDownloadAll={downloadSelectedBatchItems}
-              onDownloadAllWithQr={downloadSelectedBatchItemsWithQr}
+              onDownloadAllWithQr={
+                selectedBatch.generationType === "image"
+                  ? undefined
+                  : downloadSelectedBatchItemsWithQr
+              }
               onQrDownloaded={refresh}
               onRetryFailed={retrySelectedBatchFailedItems}
               onExportZip={exportSelectedBatchZip}

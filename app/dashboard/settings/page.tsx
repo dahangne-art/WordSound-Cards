@@ -34,7 +34,7 @@ function hasActiveVip(user: { vipTier: string; vipExpireAt?: string | null }) {
 }
 
 export default function DashboardSettingsPage() {
-  const { user, ready, refresh } = useAuth()
+  const { user, ready, refresh, localMode } = useAuth()
   const searchParams = useSearchParams()
   const [institutionName, setInstitutionName] = useState("")
   const [enabled, setEnabled] = useState(false)
@@ -49,8 +49,9 @@ export default function DashboardSettingsPage() {
   useEffect(() => {
     if (!user) return
     setInstitutionName(user.watermark.institutionName)
-    setEnabled(hasActiveVip(user) && user.watermark.enabled)
+    setEnabled((localMode || hasActiveVip(user)) && user.watermark.enabled)
   }, [
+    localMode,
     user?.id,
     user?.vipTier,
     user?.vipExpireAt,
@@ -158,7 +159,7 @@ export default function DashboardSettingsPage() {
     return <div className="text-sm text-muted-foreground">正在加载设置…</div>
   }
 
-  const isVipActive = hasActiveVip(user)
+  const isVipActive = localMode || hasActiveVip(user)
   const section =
     searchParams.get("tab") === "watermark" ? "watermark" : "account"
 
@@ -310,7 +311,7 @@ export default function DashboardSettingsPage() {
                     />
                   </div>
 
-                  {!isVipActive ? (
+                  {!localMode && !isVipActive ? (
                     <div className="rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm">
                       <div className="font-medium">开通 VIP 后可启用机构水印</div>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -379,7 +380,7 @@ export default function DashboardSettingsPage() {
                         className="aspect-[4/3] justify-center border-0 bg-transparent px-4 py-5 shadow-none"
                         imageClassName="h-24 w-24 md:h-24 md:w-24"
                         title="还没有上传机构 Logo"
-                        description="上传后，小助手会在预览和下载图上帮你自动叠加 Logo"
+                        description="上传后，园丁AI会在预览和下载图上帮你自动叠加机构 Logo。"
                       />
                     )}
                   </div>

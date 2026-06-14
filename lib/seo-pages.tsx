@@ -15,6 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
+
 export type SeoLandingPageData = {
   slug: string
   title: string
@@ -80,7 +82,7 @@ export const seoPages = {
     slug: "ai-word-card",
     title: "AI单词卡生成器 | 输入主题生成英语词卡",
     description:
-      "用教育工坊 AI 单词卡生成器输入主题，自动整理英语词汇、生成场景插画和可播放发音词卡，适合老师备课、家长陪学和机构批量制作素材。",
+      "用园丁AI单词卡生成器输入主题，自动整理英语词汇、生成场景插画和可播放发音词卡，适合老师备课、家长陪学和机构批量制作素材。",
     eyebrow: "AI 单词卡生成器",
     h1: (
       <>
@@ -89,7 +91,7 @@ export const seoPages = {
       </>
     ),
     intro:
-      "输入一个课堂主题，教育工坊会帮你整理英语词汇、组织画面、生成插画，并把词卡变成可下载、可分享、可点击发音的教学素材。",
+      "输入一个课堂主题，园丁AI会帮你整理英语词汇、组织画面、生成插画，并把词卡变成可下载、可分享、可点击发音的教学素材。",
     heroImage: {
       src: "/samples/train.png",
       alt: "AI 生成的火车主题英语单词卡示例",
@@ -181,7 +183,7 @@ export const seoPages = {
       {
         question: "AI 单词卡生成器和普通模板有什么区别？",
         answer:
-          "普通模板通常需要自己找词、找图和排版。教育工坊会根据主题自动整理词汇和画面，直接生成可以用于课堂的英语单词卡。",
+          "普通模板通常需要自己找词、找图和排版。园丁AI会根据主题自动整理词汇和画面，直接生成可以用于课堂的英语单词卡。",
       },
       {
         question: "可以自己指定主题吗？",
@@ -216,7 +218,7 @@ export const seoPages = {
     slug: "english-vocab-card",
     title: "英语单词卡制作工具 | AI生成课堂词卡",
     description:
-      "教育工坊帮助老师和家长快速制作英语单词卡，输入主题即可生成词汇、插画和可播放发音的音频词卡，适合课堂教学、预习和复习。",
+      "园丁AI帮助老师和家长快速制作英语单词卡，输入主题即可生成词汇、插画和可播放发音的音频词卡，适合课堂教学、预习和复习。",
     eyebrow: "英语单词卡制作",
     h1: (
       <>
@@ -226,7 +228,7 @@ export const seoPages = {
       </>
     ),
     intro:
-      "把找词、找图、排版和导出压缩成一个流程。教育工坊帮助老师和家长快速制作适合课堂展示、学生预习和家庭复习的英语单词卡。",
+      "把找词、找图、排版和导出压缩成一个流程。园丁AI帮助老师和家长快速制作适合课堂展示、学生预习和家庭复习的英语单词卡。",
     heroImage: {
       src: "/samples/aquarium.png",
       alt: "英语单词卡制作后的水族馆主题词卡",
@@ -353,7 +355,7 @@ export const seoPages = {
     slug: "audio-word-card",
     title: "可播放英语单词卡 | 点击单词听发音的音频词卡",
     description:
-      "教育工坊可以把英语词卡变成可播放音频卡，学生打开链接后点击图片里的英文单词即可听发音，适合课堂互动、课前预习和家庭复习。",
+      "园丁AI可以把英语词卡变成可播放音频卡，学生打开链接后点击图片里的英文单词即可听发音，适合课堂互动、课前预习和家庭复习。",
     eyebrow: "可播放音频词卡",
     h1: (
       <>
@@ -364,7 +366,7 @@ export const seoPages = {
     intro:
       "生成后的英语词卡不只是一张图片。打开音频词卡页面后，学生可以点击图片里的英文单词，或从词表中逐个播放发音。",
     heroImage: {
-      src: "/ip-concepts/ip-audio-card-announcement.png",
+      src: GARDENER_BIRD_ASSETS.audio,
       alt: "可播放发音英语单词卡功能示意图",
       caption: "音频词卡功能 · click words to hear pronunciation",
     },
@@ -375,7 +377,7 @@ export const seoPages = {
         "可播放音频卡适合直接发给学生预习，也适合课堂投屏互动。学生看到图片、点击单词、听到发音，学习路径更短。",
       images: [
         {
-          src: "/ip-concepts/ip-audio-card-announcement.png",
+          src: GARDENER_BIRD_ASSETS.audio,
           alt: "网页播放音频词卡功能图",
           label: "音频词卡提醒",
         },
@@ -489,7 +491,7 @@ export const seoPages = {
     slug: "teacher-vocab-cards",
     title: "英语老师备课工具 | AI生成课堂单词卡",
     description:
-      "教育工坊为英语老师提供 AI 词卡生成工具，输入课堂主题即可生成英语词汇、场景插画和可播放发音词卡，减少找图、排版和重复备课时间。",
+      "园丁AI为英语老师提供 AI 词卡生成工具，输入课堂主题即可生成英语词汇、场景插画和可播放发音词卡，减少找图、排版和重复备课时间。",
     eyebrow: "英语老师备课工具",
     h1: (
       <>
@@ -498,11 +500,11 @@ export const seoPages = {
       </>
     ),
     intro:
-      "从单元主题到课堂词卡，教育工坊帮老师减少找图、排版和重复整理词汇的时间，把更多精力留给课堂设计。",
+      "从单元主题到课堂词卡，园丁AI帮老师减少找图、排版和重复整理词汇的时间，把更多精力留给课堂设计。",
     heroImage: {
-      src: "/ip-concepts/ip-home-hero-assistant.jpg",
-      alt: "教育工坊词卡小助手帮助英语老师备课",
-      caption: "词卡小助手 · teacher workflow",
+      src: GARDENER_BIRD_ASSETS.hero,
+      alt: "园丁AI园丁鸟助教帮助英语老师备课",
+      caption: "园丁鸟助教 · teacher workflow",
     },
     showcase: {
       eyebrow: "课堂备课",
@@ -511,9 +513,9 @@ export const seoPages = {
         "老师需要的不是一段说明，而是一套能直接进入课堂的素材。助手图和真实词卡示例一起展示完整工作流。",
       images: [
         {
-          src: "/ip-concepts/ip-home-hero-assistant.jpg",
-          alt: "AI 词卡小助手界面概念图",
-          label: "备课助手",
+          src: GARDENER_BIRD_ASSETS.hero,
+          alt: "园丁AI园丁鸟助教界面概念图",
+          label: "园丁鸟助教",
         },
         {
           src: "/samples/aquarium.png",
@@ -625,7 +627,7 @@ export const seoPages = {
     slug: "batch-word-cards",
     title: "批量生成英语词卡 | 机构和老师的 AI 备课素材工具",
     description:
-      "教育工坊支持批量生成英语词卡，适合英语老师、教研团队和培训机构一次制作多个主题的课堂图片、音频词卡和机构水印素材。",
+      "园丁AI支持批量生成英语词卡，适合英语老师、教研团队和培训机构一次制作多个主题的课堂图片、音频词卡和机构水印素材。",
     eyebrow: "批量生成英语词卡",
     h1: (
       <>
@@ -636,7 +638,7 @@ export const seoPages = {
     intro:
       "适合高频备课老师、教研团队和英语培训机构。一行一个主题，批量生成多组课堂词卡，再统一筛选、下载和复用。",
     heroImage: {
-      src: "/ip-concepts/ip-generating-loading.jpg",
+      src: GARDENER_BIRD_ASSETS.generating,
       alt: "批量生成英语教学词卡的进度面板概念图",
       caption: "批量生成中 · multi-topic workflow",
     },
@@ -647,12 +649,12 @@ export const seoPages = {
         "批量页要让机构和老师看到效率感：多主题生成、统一风格、可下载、可加水印。这里用生成状态和机构权益图片强化场景。",
       images: [
         {
-          src: "/ip-concepts/ip-generating-loading.jpg",
+          src: GARDENER_BIRD_ASSETS.generating,
           alt: "批量生成英语词卡过程示意图",
           label: "批量生成",
         },
         {
-          src: "/ip-concepts/ip-vip-membership.jpg",
+          src: GARDENER_BIRD_ASSETS.vip,
           alt: "机构水印和会员权益概念图",
           label: "机构水印",
         },

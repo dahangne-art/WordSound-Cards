@@ -108,7 +108,7 @@ export const IMAGE_ASPECT_RATIO_OPTIONS: ImageAspectRatioOption[] = [
   },
   {
     id: "auto",
-    label: "自定义",
+    label: "自适应",
     hint: "AI 判断",
     prompt:
       "an AI-selected composition that best fits the scene, objects, and label layout",

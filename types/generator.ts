@@ -1,5 +1,6 @@
 export type CardStyle = "scene" | "cross-section" | "cartoon"
 
+export const GENERATION_TYPE_VALUES = ["image", "vocab_card"] as const
 export const IMAGE_PROVIDER_VALUES = ["gemini", "openai"] as const
 export const IMAGE_ASPECT_RATIO_VALUES = [
   "16:9",
@@ -12,10 +13,14 @@ export const IMAGE_ASPECT_RATIO_VALUES = [
   "auto",
 ] as const
 
+export type GenerationType = (typeof GENERATION_TYPE_VALUES)[number]
 export type ImageProvider = (typeof IMAGE_PROVIDER_VALUES)[number]
 export type ImageAspectRatio = (typeof IMAGE_ASPECT_RATIO_VALUES)[number]
 export type StoredImageProvider = ImageProvider | "jimeng"
 export type ImageGenerationUpstream =
+  | "local_openai"
+  | "pytn_primary"
+  | "pytn_fallback"
   | "flxapi"
   | "openai_1024"
   | "ithnik_openai_legacy"
@@ -69,11 +74,23 @@ export type GenerationBatchRetryMode =
   | "failed_variants"
   | "unavailable_topics"
 
+export function normalizeGenerationType(value: unknown): GenerationType {
+  return value === "image" || value === "vocab_card" ? value : "vocab_card"
+}
+
+export function isGeneralImageGeneration(value: unknown) {
+  return normalizeGenerationType(value) === "image"
+}
+
+export function isVocabCardGeneration(value: unknown) {
+  return normalizeGenerationType(value) === "vocab_card"
+}
+
 export function isImageProvider(value: unknown): value is ImageProvider {
   return value === "gemini" || value === "openai"
 }
 
-export const DEFAULT_IMAGE_ASPECT_RATIO: ImageAspectRatio = "16:9"
+export const DEFAULT_IMAGE_ASPECT_RATIO: ImageAspectRatio = "auto"
 
 export function isImageAspectRatio(value: unknown): value is ImageAspectRatio {
   return IMAGE_ASPECT_RATIO_VALUES.some((item) => item === value)
@@ -223,6 +240,8 @@ export interface GenerateImageAttempt {
   endpoint?: string
   requestedCount?: number
   returnedCount?: number
+  requestMode?: "generation" | "edit" | "chat" | "native" | string | null
+  referenceImageCount?: number | null
 }
 
 export interface AdminGenerationAttemptSummary {
@@ -236,6 +255,8 @@ export interface AdminGenerationAttemptSummary {
   durationMs?: number | null
   requestedCount?: number | null
   returnedCount?: number | null
+  requestMode?: string | null
+  referenceImageCount?: number | null
 }
 
 export interface SuperadminGenerationAttemptDiagnostics
@@ -279,7 +300,9 @@ export interface GenerateImagesResponse {
 }
 
 export interface GenerationBatchCreateItem {
-  topic: string
+  topic?: string
+  prompt?: string
+  generationType?: GenerationType
   style?: CardStyle
   provider?: ImageProvider
   aspectRatio?: ImageAspectRatio
@@ -292,6 +315,7 @@ export interface GenerationVariantItemPayload {
   variantIndex: number
   variantCount: number
   title?: string
+  generationType?: GenerationType | string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -313,6 +337,7 @@ export interface GenerationVariantGroupPayload {
   id?: string
   variantGroupNo: string
   title?: string
+  generationType?: GenerationType | string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -354,6 +379,7 @@ export interface GenerationBatchItemPayload {
   variantCount?: number | null
   variantTotalCostCredits?: number | null
   title?: string
+  generationType?: GenerationType | string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -375,6 +401,7 @@ export interface GenerationBatchTopicGroupPayload {
   id?: string
   batchIndex: number
   title?: string
+  generationType?: GenerationType | string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider
@@ -447,6 +474,7 @@ export interface GenerationBatchPayload {
   id?: string
   batchNo: string
   title: string
+  generationType?: GenerationType | string
   style: CardStyle | string
   provider?: StoredImageProvider
   watermarkEnabled: boolean
@@ -481,6 +509,7 @@ export type UserGenerationBatchPayload = GenerationBatchPayload
 export interface UserGenerationPayload {
   generationNo: string
   title: string
+  generationType?: GenerationType | string
   topic: string
   style: CardStyle | string
   provider?: StoredImageProvider | string | null

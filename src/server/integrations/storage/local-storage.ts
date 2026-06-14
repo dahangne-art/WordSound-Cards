@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 import { env } from "@/src/server/env"
+import { getLocalUploadsDir } from "@/src/server/config/local-paths"
 import {
   getFileExtension,
   type ImageAsset,
@@ -28,7 +29,11 @@ export async function persistImageBufferToLocal(
   input: PersistImageBufferToLocalInput,
 ) {
   const relativeDir = path.join(...input.directorySegments)
-  const absDir = path.join(process.cwd(), "public", relativeDir)
+  const storageSegments =
+    input.directorySegments[0] === "uploads"
+      ? input.directorySegments.slice(1)
+      : input.directorySegments
+  const absDir = path.join(getLocalUploadsDir(), ...storageSegments)
   await mkdir(absDir, { recursive: true })
 
   const ext = getFileExtension(input.mediaType)

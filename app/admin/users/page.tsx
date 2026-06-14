@@ -31,6 +31,9 @@ type AdminUser = {
   updatedAt?: string
   wallet?: {
     availableCredits: number
+    dailyGiftCredits?: number
+    longTermCredits?: number
+    dailyGiftDate?: string | null
     totalRechargedCredits: number
     totalConsumedCredits: number
   }
@@ -170,7 +173,21 @@ export default function AdminUsersPage() {
                   {user.vipExpireAt ? formatDateTime(user.vipExpireAt) : "-"}
                 </TableCell>
                 <TableCell className="tabular-nums">
-                  {user.wallet?.availableCredits ?? 0}
+                  <div>{user.wallet?.availableCredits ?? 0}</div>
+                  <div className="text-xs text-muted-foreground">
+                    每日 {user.wallet?.dailyGiftCredits ?? 0} / 长期{" "}
+                    {user.wallet?.longTermCredits ??
+                      Math.max(
+                        0,
+                        (user.wallet?.availableCredits ?? 0) -
+                          (user.wallet?.dailyGiftCredits ?? 0),
+                      )}
+                  </div>
+                  {user.wallet?.dailyGiftDate ? (
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      {user.wallet.dailyGiftDate}
+                    </div>
+                  ) : null}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {user.wallet?.totalRechargedCredits ?? 0}

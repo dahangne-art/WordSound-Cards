@@ -6,6 +6,7 @@ import { and, eq, gt, isNull } from "drizzle-orm"
 import { db } from "@/src/server/db"
 import { userSessions, users } from "@/src/server/db/schema"
 import { env } from "@/src/server/env"
+import { getOrCreateLocalSingleUser } from "@/src/server/services/local-single-user-service"
 import { createRandomToken, hashToken } from "@/src/server/utils/id"
 import { daysFromNow, nowIso, parseStoredDateTime } from "@/src/server/utils/time"
 
@@ -112,8 +113,13 @@ export async function getCurrentSession() {
 }
 
 export async function getCurrentUserRecord() {
+  const localUser = await getOrCreateLocalSingleUser()
+  if (localUser) return localUser
+
   const session = await getCurrentSession()
-  if (!session) return null
+  if (!session) {
+    return null
+  }
 
   const [user] = await db
     .select({

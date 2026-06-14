@@ -21,9 +21,9 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen bg-background">
       <div className="hidden md:block">
-        <SiteHeader />
+        <SiteHeader brandVariant="mascot" />
       </div>
-      <MobileHeader title="账户中心" subtitle="词卡生成与账户管理" />
+      <MobileHeader showBrand showModeNav loginHref="/login?next=/dashboard" />
       <RequireAuth>
         <div className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:py-8">
           <div className="flex flex-col gap-8 md:flex-row md:gap-10">

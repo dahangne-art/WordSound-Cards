@@ -7,8 +7,10 @@ import {
   Crown,
   History,
   Home,
+  ImageIcon,
   LayoutDashboard,
   Loader2,
+  PanelsTopLeft,
   Settings2,
   Wallet,
   type LucideIcon,
@@ -27,6 +29,7 @@ type MobileHeaderProps = {
   homeHref?: string
   loginHref?: string
   showBrand?: boolean
+  showModeNav?: boolean
   right?: React.ReactNode
   className?: string
 }
@@ -105,30 +108,77 @@ export function MobileHeader({
   subtitle,
   backHref,
   homeHref = "/",
-  loginHref = "/login",
+  loginHref,
   showBrand,
+  showModeNav,
   right,
   className,
 }: MobileHeaderProps) {
-  const { user, balance, ready } = useAuth()
+  const { user, balance, ready, localMode } = useAuth()
+  const pathname = usePathname()
+  const resolvedLoginHref =
+    loginHref ?? `/login?next=${encodeURIComponent(pathname || "/")}`
 
   const fallbackRight = user ? (
-    <Link
-      href="/dashboard/recharge"
-      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e7d8bd] bg-white/78 px-3 text-xs font-medium text-[#2c2119] shadow-[0_12px_32px_-24px_rgba(44,33,25,0.8)]"
-    >
-      <Wallet className="h-3.5 w-3.5 text-[#b85f17]" />
-      <span className="tabular-nums">{balance}</span>
-    </Link>
+    localMode ? (
+      <Link
+        href="/setup"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#cfeaf7] bg-white/78 px-3 text-xs font-medium text-[#0f5f82] shadow-[0_12px_32px_-24px_rgba(14,116,144,0.8)]"
+      >
+        <Settings2 className="h-3.5 w-3.5" />
+        配置
+      </Link>
+    ) : (
+      <Link
+        href="/dashboard/recharge"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e7d8bd] bg-white/78 px-3 text-xs font-medium text-[#2c2119] shadow-[0_12px_32px_-24px_rgba(44,33,25,0.8)]"
+      >
+        <Wallet className="h-3.5 w-3.5 text-[#b85f17]" />
+        <span className="tabular-nums">{balance}</span>
+      </Link>
+    )
   ) : ready ? (
     <Button size="sm" className="h-10 rounded-full px-4" asChild>
-      <Link href={loginHref}>登录</Link>
+      <Link href={resolvedLoginHref}>登录</Link>
     </Button>
   ) : (
     <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card">
       <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
     </span>
   )
+
+  const modeNav = showModeNav ? (
+    <nav
+      aria-label="生成模式"
+      className="grid min-w-0 flex-1 grid-cols-2 rounded-2xl border border-[#cfeaf7] bg-white/78 p-1 shadow-[0_14px_34px_-28px_rgba(14,116,144,0.8)]"
+    >
+      {[
+        { href: "/", label: "生图生成", icon: ImageIcon },
+        { href: "/word-card", label: "单词卡", icon: PanelsTopLeft },
+      ].map((item) => {
+        const Icon = item.icon
+        const active =
+          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "flex h-9 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-xs font-semibold transition",
+              active
+                ? "bg-[#0ea5e9] text-white shadow-[0_12px_26px_-18px_rgba(14,165,233,0.95)]"
+                : "text-[#60717b] hover:bg-white hover:text-[#102a36]",
+            )}
+            aria-current={active ? "page" : undefined}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{item.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  ) : null
 
   return (
     <header
@@ -137,53 +187,57 @@ export function MobileHeader({
         className,
       )}
     >
-      <div className="mx-auto flex min-h-12 w-full max-w-[32rem] items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {backHref ? (
-            <Link
-              href={backHref}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#eadcc7] bg-white/76 text-[#2c2119]"
-              aria-label="返回"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          ) : null}
+      <div className="mx-auto flex w-full max-w-[32rem] flex-col gap-2">
+        <div className="flex min-h-12 items-center justify-between gap-2">
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
+            {backHref ? (
+              <Link
+                href={backHref}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#eadcc7] bg-white/76 text-[#2c2119]"
+                aria-label="返回"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            ) : null}
 
-          {showBrand ? (
-            <Link href={homeHref} className="min-w-0 rounded-[1.35rem]">
-              <BrandLockup
-                variant="mascot"
-                markClassName="h-8 w-8 rounded-[0.7rem]"
-                titleClassName="text-base"
-                captionClassName="hidden"
-                className="gap-2"
-              />
-            </Link>
-          ) : (
-            <div className="min-w-0">
-              <div className="truncate text-base font-semibold tracking-tight">
-                {title}
-              </div>
-              {subtitle ? (
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {subtitle}
+            {showBrand ? (
+              <Link href={homeHref} className="min-w-0 rounded-[1.35rem]">
+                <BrandLockup
+                  variant="mascot"
+                  markClassName="h-8 w-8 rounded-[0.7rem]"
+                  titleClassName="hidden min-[380px]:block min-[380px]:text-base"
+                  captionClassName="hidden"
+                  className="gap-2"
+                />
+              </Link>
+            ) : (
+              <div className="min-w-0">
+                <div className="truncate text-base font-semibold tracking-tight">
+                  {title}
                 </div>
-              ) : null}
-            </div>
-          )}
-        </div>
+                {subtitle ? (
+                  <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {subtitle}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {right ?? fallbackRight}
-          {user && !right ? (
-            <Link href="/dashboard/settings" aria-label="账户设置">
-              <Avatar className="h-10 w-10 border border-[#eadcc7] bg-white">
-                <AvatarFallback className="bg-[#1c1917] text-xs text-white">
-                  {user.name.slice(0, 1).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
-          ) : null}
+          {modeNav}
+
+          <div className="flex shrink-0 items-center gap-2">
+            {right ?? fallbackRight}
+            {user && !right ? (
+              <Link href="/dashboard/settings" aria-label="账户设置">
+                <Avatar className="h-10 w-10 border border-[#eadcc7] bg-white">
+                  <AvatarFallback className="bg-[#1c1917] text-xs text-white">
+                    {user.name.slice(0, 1).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              </Link>
+            ) : null}
+          </div>
         </div>
       </div>
     </header>
@@ -192,6 +246,10 @@ export function MobileHeader({
 
 export function MobileBottomNav({ className }: { className?: string }) {
   const pathname = usePathname()
+  const { localMode } = useAuth()
+  const navItems = localMode
+    ? DASHBOARD_NAV_ITEMS.filter((item) => item.href !== "/dashboard/recharge")
+    : DASHBOARD_NAV_ITEMS
 
   return (
     <nav
@@ -201,8 +259,13 @@ export function MobileBottomNav({ className }: { className?: string }) {
       )}
       aria-label="移动端主导航"
     >
-      <div className="mx-auto grid max-w-[32rem] grid-cols-5 gap-1">
-        {DASHBOARD_NAV_ITEMS.map((item) => {
+      <div
+        className={cn(
+          "mx-auto grid max-w-[32rem] gap-1",
+          localMode ? "grid-cols-4" : "grid-cols-5",
+        )}
+      >
+        {navItems.map((item) => {
           const Icon = item.icon
           const active =
             item.href === "/"

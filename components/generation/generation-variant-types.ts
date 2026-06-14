@@ -1,6 +1,7 @@
 "use client"
 
 import type {
+  GenerationType,
   GenerationInteractiveMapPayload,
   GenerationStatus,
   StoredImageProvider,
@@ -12,6 +13,7 @@ export type GenerationVariantPanelItem = {
   variantGroupNo?: string | null
   variantIndex?: number | null
   variantCount?: number | null
+  generationType?: GenerationType | string
   title?: string
   topic: string
   style?: string

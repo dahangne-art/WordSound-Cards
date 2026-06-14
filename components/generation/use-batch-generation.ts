@@ -10,6 +10,7 @@ import {
 import { queueFailedBatchItemsOptimistically } from "@/lib/generation-batch-state"
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { getCompletedGenerationBatchItems } from "@/lib/generation-batch-progress"
+import { normalizeGenerationType } from "@/types/generator"
 import type {
   CardStyle,
   GenerationBatchCreateItem,
@@ -17,6 +18,7 @@ import type {
   GenerationBatchExportPayload,
   GenerationBatchPayload,
   GenerationBatchRetryMode,
+  GenerationType,
   ImageAspectRatio,
   ImageProvider,
 } from "@/types/generator"
@@ -346,6 +348,7 @@ export function useBatchGeneration({
       style: CardStyle
       provider: ImageProvider
       aspectRatio?: ImageAspectRatio
+      generationType?: GenerationType
       watermarkEnabled?: boolean
       variantCount?: GenerationVariantCount
     }) => {
@@ -414,6 +417,7 @@ export function useBatchGeneration({
 
   const downloadAllCompletedWithQr = useCallback(async () => {
     if (!completedItems.length) return
+    if (normalizeGenerationType(batch?.generationType) === "image") return
 
     setDownloading(true)
     try {
@@ -436,7 +440,7 @@ export function useBatchGeneration({
     } finally {
       setDownloading(false)
     }
-  }, [completedItems, onRefresh, watermarkVersion])
+  }, [batch?.generationType, completedItems, onRefresh, watermarkVersion])
 
   const retryFailedItems = useCallback(async (
     mode: GenerationBatchRetryMode = "retry_failed_variants",

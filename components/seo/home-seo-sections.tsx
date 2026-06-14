@@ -152,7 +152,7 @@ export function HomeSeoSections() {
             适合英语老师、家长和培训机构的 AI 单词卡工具
           </h2>
           <p className="mt-4 text-sm leading-7 text-[#6d7680] sm:text-base">
-            教育工坊不是单纯的背单词软件，而是面向教学素材生产的
+            园丁AI不是单纯的背单词软件，而是面向教学素材生产的
             AI 英语单词卡生成器。输入一个课堂主题，就能把英语词汇、场景插画和可点击发音的音频词卡串成完整素材。
           </p>
         </div>

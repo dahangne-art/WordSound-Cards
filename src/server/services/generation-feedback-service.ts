@@ -4,7 +4,7 @@ import crypto from "node:crypto"
 
 import { and, asc, count, desc, eq, inArray, like, sql, type SQL } from "drizzle-orm"
 
-import { DEFAULT_IMAGE_ASPECT_RATIO } from "@/types/generator"
+import { DEFAULT_IMAGE_ASPECT_RATIO, normalizeGenerationType } from "@/types/generator"
 import { db } from "@/src/server/db"
 import { ensureDatabaseSchema } from "@/src/server/db/bootstrap"
 import {
@@ -18,7 +18,7 @@ import {
   serializeUserFeedbackCase,
   serializeUserGeneration,
 } from "@/src/server/services/generation-response-serializers"
-import { applyWalletChange } from "@/src/server/services/wallet-service"
+import { applyWalletRefundFromOriginalConsume } from "@/src/server/services/wallet-service"
 import {
   createGenerationFeedbackCaseNo,
   createGenerationFeedbackEventNo,
@@ -476,6 +476,7 @@ async function createCompensationGeneration(input: {
     regenerationIndex: input.nextIndex,
     billingMode: "quality_compensation",
     qualityStatus: "normal",
+    generationType: normalizeGenerationType(input.reported.generationType),
     topic: input.reported.topic,
     style: input.reported.style,
     provider: input.reported.provider,
@@ -488,6 +489,7 @@ async function createCompensationGeneration(input: {
     watermarkRenderedAt: null,
     inputPayload: {
       ...(asRecord(input.reported.inputPayload) ?? {}),
+      generationType: normalizeGenerationType(input.reported.generationType),
       topic: input.reported.topic,
       style: input.reported.style,
       provider: input.reported.provider,
@@ -684,10 +686,9 @@ export async function submitGenerationQualityFeedback(input: {
     let didRefund = false
     let nextCase = feedbackCase
     if (feedbackCase.refundedCredits <= 0 && root.costCredits > 0) {
-      await applyWalletChange(tx, {
+      await applyWalletRefundFromOriginalConsume(tx, {
         userId: input.userId,
         changeType: "generation_quality_refund",
-        direction: "in",
         credits: root.costCredits,
         relatedGenerationId: root.id,
         remark: `图片质量反馈退回：${root.topic}`,

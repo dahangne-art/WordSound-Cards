@@ -1,5 +1,10 @@
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 
+import {
+  isLocalAppConfigured,
+  isOpenSourceSingleUserMode,
+} from "@/src/server/config/local-app-settings"
 import { LoginClient } from "./login-client"
 
 export const metadata: Metadata = {
@@ -10,6 +15,12 @@ export const metadata: Metadata = {
   },
 }
 
+export const dynamic = "force-dynamic"
+
 export default function LoginPage() {
+  if (isOpenSourceSingleUserMode()) {
+    redirect(isLocalAppConfigured() ? "/" : "/setup")
+  }
+
   return <LoginClient />
 }

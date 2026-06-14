@@ -70,6 +70,8 @@ function sanitizeAttemptDiagnostics(
     durationMs: asNumber(item.durationMs),
     requestedCount: asNumber(item.requestedCount),
     returnedCount: asNumber(item.returnedCount),
+    requestMode: asString(item.requestMode),
+    referenceImageCount: asNumber(item.referenceImageCount),
     endpoint: asString(item.endpoint),
     requestId: asString(item.requestId),
   }

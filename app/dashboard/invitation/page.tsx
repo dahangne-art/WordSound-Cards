@@ -16,11 +16,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api-client"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { formatCurrency, formatDateTime } from "@/lib/format"
 import type { PaginationMeta } from "@/types/pagination"
 
 const PAGE_SIZE = 20
-const INVITATION_MASCOT_IMAGE = "/ip-concepts/ip-invitation-gift.jpg"
+const INVITATION_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.invitation
 
 type InvitationSummary = {
   inviteCode: string
@@ -128,8 +129,8 @@ export default function InvitationPage() {
           邀请有礼
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          复制邀请链接给朋友或老师。邀请一个人注册送 24 积分；被邀请好友充值后，你可获得其实付金额
-          20% 对应的积分返还。
+          邀请朋友一起使用园丁AI。邀请一个人注册送 24 个 AI 点；被邀请好友充值后，你可获得其实付金额
+          20% 对应的 AI 点返还。
         </p>
       </div>
 
@@ -158,7 +159,7 @@ export default function InvitationPage() {
                   {summary.inviteCode}
                 </div>
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                  词卡小助手会帮你把邀请链接准备好，分享给朋友或老师即可获得奖励。
+                  园丁鸟已经帮你把邀请链接准备好，分享给朋友或老师即可获得奖励。
                 </p>
               </div>
 
@@ -225,7 +226,7 @@ export default function InvitationPage() {
               </div>
               <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
                 {summary.totalRewardedCredits}
-                <span className="ml-1 text-sm text-muted-foreground">credits</span>
+                <span className="ml-1 text-sm text-muted-foreground">AI 点</span>
               </div>
             </section>
             <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -235,7 +236,7 @@ export default function InvitationPage() {
               </div>
               <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
                 {summary.registrationRewardedCredits}
-                <span className="ml-1 text-sm text-muted-foreground">credits</span>
+                <span className="ml-1 text-sm text-muted-foreground">AI 点</span>
               </div>
             </section>
             <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -245,7 +246,7 @@ export default function InvitationPage() {
               </div>
               <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
                 {summary.rechargeRebateCredits}
-                <span className="ml-1 text-sm text-muted-foreground">credits</span>
+                <span className="ml-1 text-sm text-muted-foreground">AI 点</span>
               </div>
             </section>
           </div>
@@ -283,7 +284,7 @@ export default function InvitationPage() {
                         {record.inviteCode}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        +{record.inviterRewardCredits} credits
+                        +{record.inviterRewardCredits} AI 点
                       </TableCell>
                       <TableCell>{formatDateTime(record.createdAt)}</TableCell>
                     </TableRow>
@@ -335,7 +336,7 @@ export default function InvitationPage() {
                         {formatCurrency(record.rebateAmountFen / 100)}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        +{record.rebateCredits} credits
+                        +{record.rebateCredits} AI 点
                       </TableCell>
                       <TableCell>{formatDateTime(record.createdAt)}</TableCell>
                     </TableRow>

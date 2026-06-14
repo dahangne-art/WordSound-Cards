@@ -27,6 +27,10 @@ export function nowIso() {
   return toBeijingSqlDateTime()
 }
 
+export function todayBeijingDate(date = new Date()) {
+  return toBeijingSqlDateTime(date).slice(0, 10)
+}
+
 export function startOfTodaySql(date = new Date()) {
   const beijingDate = new Date(date.getTime() + BEIJING_OFFSET_MS)
   return `${beijingDate.getUTCFullYear()}-${pad2(

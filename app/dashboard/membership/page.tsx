@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { MobileActionBar } from "@/components/mobile/mobile-shell"
 import { apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { formatCurrency, formatDateTime } from "@/lib/format"
 import {
   VIP_MONTHLY_GENERATION_COUNT,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/wechat-jsapi-pay"
 import type { MembershipPlan } from "@/types/user"
 
-const VIP_MASCOT_IMAGE = "/ip-concepts/ip-vip-membership.jpg"
+const VIP_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.vip
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -96,7 +97,7 @@ export default function MembershipPage() {
       }>(`/api/orders/${orderNo}`)
 
       if (data.order.status === "paid") {
-        const successMessage = `${currentPlanName ?? "VIP 月卡"} 已开通，赠送积分已到账`
+        const successMessage = `${currentPlanName ?? "VIP 月卡"} 已开通，赠送 AI 点已到账`
         clearPaymentDialogState()
         setSuccess(successMessage)
         await refresh()
@@ -296,17 +297,17 @@ export default function MembershipPage() {
 
             <div className="mt-5 rounded-2xl border border-[#eadcc7] bg-[#fff7e8]/70 px-4 py-3">
               <div className="text-sm font-semibold text-[#3b2617]">
-                解锁机构水印
+                解锁园丁AI机构水印
               </div>
               <p className="mt-1 text-xs leading-5 text-[#7c5f3c]">
-                预览和下载图可自动叠加 Logo，适合机构统一出图。
+                预览和下载图可自动叠加 Logo，适合机构统一使用园丁AI出图。
               </p>
             </div>
 
             <div className="mt-5 grid gap-3 text-sm">
               <div className="flex items-center gap-2">
                 <Gift className="h-4 w-4 text-foreground/70" />
-                赠送 {giftCredits} credits，约 {VIP_MONTHLY_GENERATION_COUNT} 次生图
+                赠送 {giftCredits} AI 点，约 {VIP_MONTHLY_GENERATION_COUNT} 次生图
               </div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-foreground/70" />
@@ -344,8 +345,8 @@ export default function MembershipPage() {
                 <dd className="text-lg font-medium tabular-nums">{plan.durationDays} 天</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-sm text-muted-foreground">赠送积分</dt>
-                <dd className="text-lg font-medium tabular-nums">{giftCredits} credits</dd>
+                <dt className="text-sm text-muted-foreground">赠送 AI 点</dt>
+                <dd className="text-lg font-medium tabular-nums">{giftCredits} AI 点</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-sm text-muted-foreground">约可生图</dt>
@@ -368,7 +369,7 @@ export default function MembershipPage() {
           meta={
             <span>
               {plan.name} · {formatCurrency(plan.amount)} /{" "}
-              {plan.durationDays} 天 · 赠送 {giftCredits} credits
+              {plan.durationDays} 天 · 赠送 {giftCredits} AI 点
             </span>
           }
         >

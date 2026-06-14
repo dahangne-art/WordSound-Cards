@@ -18,6 +18,7 @@ import {
 } from "@/src/server/utils/pagination"
 import { nowIso } from "@/src/server/utils/time"
 import { applyWalletChange, ensureWallet, getWalletSummary } from "@/src/server/services/wallet-service"
+import { markDailyLoginGiftHandledForToday } from "@/src/server/services/daily-login-gift-service"
 import { normalizeVipState } from "@/src/server/services/membership-service"
 import {
   applyInvitationOnRegister,
@@ -176,8 +177,9 @@ export async function createUser(input: {
       changeType: "register_gift",
       direction: "in",
       credits: REGISTER_GIFT_CREDITS,
-      remark: "注册赠送积分",
+      remark: "注册赠送 AI 点",
     })
+    await markDailyLoginGiftHandledForToday(created.id, tx)
 
     const invitationResult = await applyInvitationOnRegister(tx, {
       inviteCode: input.inviteCode,

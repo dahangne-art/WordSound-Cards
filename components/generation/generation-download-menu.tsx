@@ -38,6 +38,7 @@ export function GenerationDownloadMenu({
   disabled,
   imageDisabled,
   audioImageDisabled,
+  showAudioImage = true,
   loading,
   audioImageLoading,
   align = "end",
@@ -52,6 +53,7 @@ export function GenerationDownloadMenu({
   disabled?: boolean
   imageDisabled?: boolean
   audioImageDisabled?: boolean
+  showAudioImage?: boolean
   loading?: boolean
   audioImageLoading?: boolean
   align?: "start" | "center" | "end"
@@ -61,7 +63,9 @@ export function GenerationDownloadMenu({
   const labels = getDefaultLabels(mode)
   const isBusy = Boolean(loading || audioImageLoading)
   const isDisabled =
-    disabled || (!onDownloadImage && !onDownloadAudioImage) || isBusy
+    disabled ||
+    (!onDownloadImage && !(showAudioImage && onDownloadAudioImage)) ||
+    isBusy
 
   return (
     <DropdownMenu>
@@ -91,19 +95,21 @@ export function GenerationDownloadMenu({
           <Download className="h-4 w-4" />
           {imageLabel ?? labels.image}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!onDownloadAudioImage || Boolean(audioImageDisabled)}
-          onClick={() => {
-            onDownloadAudioImage?.()
-          }}
-        >
-          {audioImageLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <QrCode className="h-4 w-4" />
-          )}
-          {audioImageLabel ?? labels.audioImage}
-        </DropdownMenuItem>
+        {showAudioImage ? (
+          <DropdownMenuItem
+            disabled={!onDownloadAudioImage || Boolean(audioImageDisabled)}
+            onClick={() => {
+              onDownloadAudioImage?.()
+            }}
+          >
+            {audioImageLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <QrCode className="h-4 w-4" />
+            )}
+            {audioImageLabel ?? labels.audioImage}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

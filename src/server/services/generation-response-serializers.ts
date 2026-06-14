@@ -1,13 +1,14 @@
 import "server-only"
 
-import type {
-  GenerationFeedbackCaseStatus,
-  GenerationInteractiveMapPayload,
-  GenerationQualityStatus,
-  GenerationStatus,
-  StoredImageProvider,
-  UserGenerationFeedbackCasePayload,
-  UserGenerationPayload,
+import {
+  normalizeGenerationType,
+  type GenerationFeedbackCaseStatus,
+  type GenerationInteractiveMapPayload,
+  type GenerationQualityStatus,
+  type GenerationStatus,
+  type StoredImageProvider,
+  type UserGenerationFeedbackCasePayload,
+  type UserGenerationPayload,
 } from "@/types/generator"
 import { generationFeedbackCases, generationRecords } from "@/src/server/db/schema"
 import { sanitizePublicGenerationErrorMessage } from "@/src/server/integrations/ai/image-error-format"
@@ -24,6 +25,7 @@ type GenerationPublicRow = Pick<
   | "variantTotalCostCredits"
   | "regenerationIndex"
   | "qualityStatus"
+  | "generationType"
   | "topic"
   | "style"
   | "provider"
@@ -53,6 +55,7 @@ export function serializeUserGeneration(
   return {
     generationNo: record.generationNo,
     title: record.topic,
+    generationType: normalizeGenerationType(record.generationType),
     topic: record.topic,
     style: record.style,
     provider: record.provider as StoredImageProvider | string | null,
@@ -82,6 +85,7 @@ export function serializeUserGenerationDetail(record: GenerationPublicRow) {
   return {
     generationNo: generation.generationNo,
     title: generation.title,
+    generationType: generation.generationType,
     topic: generation.topic,
     style: generation.style,
     provider: generation.provider,

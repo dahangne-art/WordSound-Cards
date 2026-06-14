@@ -6,6 +6,7 @@ import { redeemCode } from "@/src/server/services/redemption-code-service"
 import { getSafeUserProfile } from "@/src/server/services/user-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { blockCommercialFeatureInLocalMode } from "@/src/server/utils/local-mode-response"
 
 const schema = z.object({
   code: z.string().trim().min(1).max(64),
@@ -14,6 +15,9 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const localModeResponse = blockCommercialFeatureInLocalMode()
+    if (localModeResponse) return localModeResponse
+
     const user = await requireUser()
     const body = schema.parse(await request.json())
     const result = await redeemCode({

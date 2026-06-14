@@ -4,7 +4,9 @@ import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 import { AnnouncementGate } from "@/components/announcements/announcement-gate"
 import { AuthProvider } from "@/lib/auth-context"
+import { BRAND_PRODUCT_NAME, GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site-config"
+import { isOpenSourceSingleUserMode } from "@/src/server/config/local-app-settings"
 import {
   Inter as V0_Font_Inter,
   Geist_Mono as V0_Font_Geist_Mono,
@@ -30,8 +32,8 @@ const _sourceSerif = V0_Font_Source_Serif_4({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "AI英语单词卡生成器 | 可播放发音词卡制作 | 教育工坊",
-    template: "%s | 教育工坊",
+    default: `${BRAND_PRODUCT_NAME}工具 | 提示词图库与 GPT 生图 | ${SITE_NAME}`,
+    template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
@@ -43,22 +45,22 @@ export const metadata: Metadata = {
     locale: "zh_CN",
     url: "/",
     siteName: SITE_NAME,
-    title: "AI英语单词卡生成器 | 可播放发音词卡制作",
+    title: `${BRAND_PRODUCT_NAME}工作台 | 提示词图库与 GPT 生图`,
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/ip-concepts/ip-home-hero-assistant.jpg",
+        url: GARDENER_BIRD_ASSETS.og,
         width: 1200,
         height: 630,
-        alt: "教育工坊 AI 英语单词卡生成器",
+        alt: `${SITE_NAME} AI 图片生成工具`,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "AI英语单词卡生成器 | 可播放发音词卡制作",
+    title: `${BRAND_PRODUCT_NAME}工作台 | 提示词图库与 GPT 生图`,
     description: SITE_DESCRIPTION,
-    images: ["/ip-concepts/ip-home-hero-assistant.jpg"],
+    images: [GARDENER_BIRD_ASSETS.og],
   },
   icons: {
     icon: [
@@ -81,6 +83,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const enableAnalytics =
+    process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS === "true" &&
+    !isOpenSourceSingleUserMode()
+
   return (
     <html
       lang="zh-CN"
@@ -91,7 +97,7 @@ export default function RootLayout({
           {children}
           <AnnouncementGate />
         </AuthProvider>
-        {process.env.NODE_ENV === "production" && <Analytics />}
+        {enableAnalytics ? <Analytics /> : null}
       </body>
     </html>
   )

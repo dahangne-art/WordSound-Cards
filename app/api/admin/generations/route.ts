@@ -15,6 +15,8 @@ export async function GET(request: Request) {
         : undefined,
       email: searchParams.get("email") ?? undefined,
       status: searchParams.get("status") ?? undefined,
+      generationType:
+        searchParams.get("generationType") ?? searchParams.get("type") ?? undefined,
       generationNo: searchParams.get("generationNo") ?? undefined,
       groupNo: searchParams.get("groupNo") ?? undefined,
       page,
@@ -32,6 +34,8 @@ export async function GET(request: Request) {
         variantIndex: record.variantIndex,
         variantCount: record.variantCount,
         variantTotalCostCredits: record.variantTotalCostCredits,
+        generationType: record.generationType,
+        promptSnapshot: record.promptSnapshot,
         topic: record.topic,
         style: record.style,
         provider: record.provider,

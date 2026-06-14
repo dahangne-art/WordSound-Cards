@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
 import mysql from "mysql2/promise"
@@ -10,8 +10,6 @@ if (!databaseUrl) {
   process.exit(1)
 }
 
-const sqlPath = resolve(process.cwd(), "drizzle/0001_init.sql")
-const sql = await readFile(sqlPath, "utf8")
 const sqlTimeZone = "+08:00"
 const connection = await mysql.createConnection({
   uri: databaseUrl,
@@ -118,17 +116,27 @@ async function executeAlterAddIndexes(statement) {
 }
 
 try {
-  for (const statement of splitSqlStatements(sql)) {
-    if (/^ALTER TABLE\s+/i.test(statement) && /\bADD COLUMN\b/i.test(statement)) {
-      await executeAlterAddColumns(statement)
-      continue
-    }
-    if (/^ALTER TABLE\s+/i.test(statement) && /\bADD (?:UNIQUE\s+)?(?:KEY|INDEX)\b/i.test(statement)) {
-      await executeAlterAddIndexes(statement)
-      continue
-    }
+  const drizzleDir = resolve(process.cwd(), "drizzle")
+  const sqlFiles = (await readdir(drizzleDir))
+    .filter((file) => file.toLowerCase().endsWith(".sql"))
+    .sort((left, right) => left.localeCompare(right))
 
-    await connection.query(statement)
+  for (const file of sqlFiles) {
+    const sqlPath = resolve(drizzleDir, file)
+    const sql = await readFile(sqlPath, "utf8")
+
+    for (const statement of splitSqlStatements(sql)) {
+      if (/^ALTER TABLE\s+/i.test(statement) && /\bADD COLUMN\b/i.test(statement)) {
+        await executeAlterAddColumns(statement)
+        continue
+      }
+      if (/^ALTER TABLE\s+/i.test(statement) && /\bADD (?:UNIQUE\s+)?(?:KEY|INDEX)\b/i.test(statement)) {
+        await executeAlterAddIndexes(statement)
+        continue
+      }
+
+      await connection.query(statement)
+    }
   }
 
   console.log("数据库初始化完成")

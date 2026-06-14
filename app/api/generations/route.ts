@@ -2,8 +2,10 @@ import { z } from "zod"
 import { after } from "next/server"
 
 import {
+  GENERATION_TYPE_VALUES,
   IMAGE_ASPECT_RATIO_VALUES,
   IMAGE_PROVIDER_VALUES,
+  normalizeGenerationType,
 } from "@/types/generator"
 import { requireUser } from "@/src/server/auth/session"
 import {
@@ -25,13 +27,33 @@ import { parsePaginationParams } from "@/src/server/utils/pagination"
 import type { GenerationVariantCount } from "@/lib/packages"
 
 const createSchema = z.object({
-  topic: z.string().trim().min(1),
-  style: z.enum(["scene", "cross-section", "cartoon"]),
+  generationType: z.enum(GENERATION_TYPE_VALUES).optional().default("vocab_card"),
+  prompt: z.string().trim().optional(),
+  topic: z.string().trim().optional(),
+  style: z.enum(["scene", "cross-section", "cartoon"]).optional().default("scene"),
   requestId: z.string().trim().min(6).max(64),
   provider: z.enum(IMAGE_PROVIDER_VALUES).optional(),
   aspectRatio: z.enum(IMAGE_ASPECT_RATIO_VALUES).optional(),
   variantCount: z.coerce.number().int().min(1).max(4).optional().default(1),
   watermarkEnabled: z.boolean().optional(),
+  galleryItemId: z.string().trim().nullable().optional(),
+  gallerySlug: z.string().trim().nullable().optional(),
+  referenceImageUrls: z.array(z.string().trim().min(1).max(1000)).max(4).optional(),
+}).superRefine((value, ctx) => {
+  if (value.generationType === "image" && !value.prompt?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["prompt"],
+      message: "请输入图片提示词",
+    })
+  }
+  if (value.generationType === "vocab_card" && !value.topic?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["topic"],
+      message: "请输入场景或主题",
+    })
+  }
 })
 
 function isClientAbortError(error: unknown) {
@@ -55,13 +77,18 @@ export async function POST(request: Request) {
       const { records, shouldProcessRecordIds, variantGroupNo } =
         await createGenerationVariants({
           userId: user.id,
-          topic: body.topic,
+          topic: body.topic ?? body.prompt ?? "",
+          prompt: body.prompt,
+          generationType: body.generationType,
           style: body.style,
           requestId: body.requestId,
           provider: body.provider,
           aspectRatio: body.aspectRatio,
           variantCount,
           watermarkEnabled: body.watermarkEnabled,
+          galleryItemId: body.galleryItemId,
+          gallerySlug: body.gallerySlug,
+          referenceImageUrls: body.referenceImageUrls,
         })
 
       if (shouldProcessRecordIds.length > 0) {
@@ -95,12 +122,17 @@ export async function POST(request: Request) {
 
     const { record, shouldProcess } = await createGeneration({
       userId: user.id,
-      topic: body.topic,
+      topic: body.topic ?? body.prompt ?? "",
+      prompt: body.prompt,
+      generationType: body.generationType,
       style: body.style,
       requestId: body.requestId,
       provider: body.provider,
       aspectRatio: body.aspectRatio,
       watermarkEnabled: body.watermarkEnabled,
+      galleryItemId: body.galleryItemId,
+      gallerySlug: body.gallerySlug,
+      referenceImageUrls: body.referenceImageUrls,
     })
 
     if (shouldProcess) {
@@ -134,6 +166,7 @@ export async function POST(request: Request) {
       if (
         error.message.includes("余额不足") ||
         error.message === "请输入场景或主题" ||
+        error.message === "请输入图片提示词" ||
         error.message === "请求参数不合法" ||
         error.message === "生成任务已存在，请刷新后重试" ||
         error.message.includes("水印") ||
@@ -159,9 +192,15 @@ export async function GET(request: Request) {
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
     const { page, pageSize } = parsePaginationParams(searchParams)
+    const generationTypeParam =
+      searchParams.get("generationType") ?? searchParams.get("type")
+    const generationType =
+      generationTypeParam === "image" || generationTypeParam === "vocab_card"
+        ? normalizeGenerationType(generationTypeParam)
+        : undefined
     const [rows, generationGroups] = await Promise.all([
-      listGenerationsByUser(user.id, page, pageSize),
-      listGenerationVariantGroupsByUser(user.id, page, pageSize),
+      listGenerationsByUser(user.id, page, pageSize, generationType),
+      listGenerationVariantGroupsByUser(user.id, page, pageSize, generationType),
     ])
     const interactiveMapRecordIds = collectGenerationInteractiveMapBuildRecordIds(
       rows.items,

@@ -27,7 +27,8 @@ const QR_DOWNLOAD_MASCOT_PATH = join(
   process.cwd(),
   "public",
   "ip-concepts",
-  "ip-home-hero-assistant.jpg",
+  "gardener-bird",
+  "qr-badge.png",
 )
 
 function clamp(value: number, min: number, max: number) {

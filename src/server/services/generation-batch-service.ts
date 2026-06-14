@@ -25,6 +25,7 @@ import {
 } from "@/src/server/db/schema"
 import {
   applyWalletChange,
+  applyWalletRefundFromOriginalConsume,
   getWalletByUserId,
 } from "@/src/server/services/wallet-service"
 import { normalizeVipState } from "@/src/server/services/membership-service"
@@ -47,6 +48,8 @@ import {
 import { nowIso, toBeijingSqlDateTime } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
+  type GenerationType,
+  normalizeGenerationType,
   isImageAspectRatio,
   isImageProvider,
   type CardStyle,
@@ -222,37 +225,56 @@ export function normalizeBatchTopics(input: string[]) {
 export function normalizeBatchItems(input: {
   topics?: string[]
   items?: GenerationBatchCreateItem[]
+  generationType?: GenerationType
   defaultStyle: CardStyle
   defaultProvider: ImageProvider
   defaultAspectRatio: ImageAspectRatio
 }) {
+  const generationType = normalizeGenerationType(input.generationType)
   const sourceItems =
     input.items?.length
       ? input.items.map((item) => ({
           topic: item.topic,
+          prompt: item.prompt,
+          generationType: item.generationType,
           style: item.style ?? input.defaultStyle,
           provider: item.provider ?? input.defaultProvider,
           aspectRatio: item.aspectRatio ?? input.defaultAspectRatio,
         }))
       : (input.topics ?? []).map((topic) => ({
           topic,
+          prompt: undefined,
+          generationType,
           style: input.defaultStyle,
           provider: input.defaultProvider,
           aspectRatio: input.defaultAspectRatio,
         }))
 
   const normalizedItems = sourceItems
-    .map((item) => ({
-      topic: item.topic
+    .map((item) => {
+      const itemType = generationType
+      const rawTopic = item.topic?.trim()
+      const rawPrompt = item.prompt?.trim()
+      const body = itemType === "image" ? (rawPrompt || rawTopic || "") : (rawTopic || "")
+      const normalizedBody = body
         .replace(/^\s*(?:[-*·•]\s*|\d+[.)、]\s*)/, "")
         .replace(/\s+/g, " ")
-        .trim(),
-      style: item.style,
-      provider: isImageProvider(item.provider) ? item.provider : input.defaultProvider,
-      aspectRatio: isImageAspectRatio(item.aspectRatio)
-        ? item.aspectRatio
-        : input.defaultAspectRatio,
-    }))
+        .trim()
+
+      return {
+        topic:
+          itemType === "image"
+            ? Array.from(normalizedBody).slice(0, 120).join("")
+            : normalizedBody,
+        prompt: itemType === "image" ? normalizedBody : rawPrompt,
+        generationType: itemType,
+        style: item.style,
+        provider: isImageProvider(item.provider) ? item.provider : input.defaultProvider,
+        aspectRatio: isImageAspectRatio(item.aspectRatio)
+          ? item.aspectRatio
+          : input.defaultAspectRatio,
+      }
+    })
     .filter((item) => item.topic)
 
   const invalidIndex = normalizedItems.findIndex(
@@ -460,6 +482,7 @@ function serializeBatchTopicGroups(
         ...(options?.includeInternalId ? { id: variantGroupNo } : {}),
         batchIndex,
         title: first.topic,
+        generationType: normalizeGenerationType(first.generationType),
         topic: first.topic,
         style: first.style,
         provider: first.provider as StoredImageProvider,
@@ -528,6 +551,7 @@ function serializeBatch(
     ...(options?.includeInternalId ? { id: String(batch.id) } : {}),
     batchNo: batch.batchNo,
     title: batch.title,
+    generationType: normalizeGenerationType(batch.generationType),
     style: batch.style,
     provider: batch.provider,
     watermarkEnabled: Boolean(batch.watermarkEnabled),
@@ -612,10 +636,12 @@ export async function createGenerationBatch(input: {
   requestId: string
   watermarkEnabled?: boolean
   variantCount?: GenerationVariantCount
+  generationType?: GenerationType
 }) {
   await ensureDatabaseSchema()
 
   const provider = input.provider ?? DEFAULT_PROVIDER
+  const generationType = normalizeGenerationType(input.generationType)
   const normalizedProvider = isImageProvider(provider) ? provider : DEFAULT_PROVIDER
   const aspectRatio = isImageAspectRatio(input.aspectRatio)
     ? input.aspectRatio
@@ -626,6 +652,7 @@ export async function createGenerationBatch(input: {
     defaultStyle: input.style,
     defaultProvider: normalizedProvider,
     defaultAspectRatio: aspectRatio,
+    generationType,
   })
   const variantCount = toGenerationVariantCount(input.variantCount)
   assertBatchVariantLimit(items.length, variantCount)
@@ -688,6 +715,7 @@ export async function createGenerationBatch(input: {
       requestId: input.requestId,
       userId: input.userId,
       title: formatBatchTitle(now),
+      generationType,
       style: input.style,
       provider: normalizedProvider,
       watermarkEnabled: watermarkEnabled ? 1 : 0,
@@ -702,6 +730,7 @@ export async function createGenerationBatch(input: {
       inputPayload: {
         topics: items.map((item) => item.topic),
         items,
+        generationType,
         style: input.style,
         provider: normalizedProvider,
         aspectRatio,
@@ -770,6 +799,7 @@ export async function createGenerationBatch(input: {
           regenerationIndex: 0,
           billingMode: "normal",
           qualityStatus: "normal",
+          generationType,
           topic: batchItem.topic,
           style: batchItem.style,
           provider: batchItem.provider,
@@ -782,6 +812,8 @@ export async function createGenerationBatch(input: {
           watermarkRenderedAt: null,
           inputPayload: {
             topic: batchItem.topic,
+            prompt: batchItem.prompt ?? batchItem.topic,
+            generationType,
             style: batchItem.style,
             provider: batchItem.provider,
             aspectRatio: batchItem.aspectRatio,
@@ -798,6 +830,7 @@ export async function createGenerationBatch(input: {
           errorMessage: null,
           downloadFileName: buildGenerationDownloadFileName({
             topic: batchItem.topic,
+            generationType,
             provider: batchItem.provider,
             createdAt: now,
             batchIndex:
@@ -828,10 +861,14 @@ export async function createGenerationBatch(input: {
           direction: "out",
           credits: costCredits,
           relatedGenerationId: item.id,
-          remark:
-            variantCount > 1
-              ? `批量生成 ${batchNo} 第 ${batchIndex} 个主题候选 ${variantIndex}/${variantCount}：${batchItem.topic}`
-              : `批量生成 ${batchNo} 第 ${batchIndex} 张：${batchItem.topic}`,
+        remark:
+            generationType === "image"
+              ? variantCount > 1
+                ? `批量图片 ${batchNo} 第 ${batchIndex} 个提示词候选 ${variantIndex}/${variantCount}：${batchItem.topic}`
+                : `批量图片 ${batchNo} 第 ${batchIndex} 张：${batchItem.topic}`
+              : variantCount > 1
+                ? `批量生成 ${batchNo} 第 ${batchIndex} 个主题候选 ${variantIndex}/${variantCount}：${batchItem.topic}`
+                : `批量生成 ${batchNo} 第 ${batchIndex} 张：${batchItem.topic}`,
         })
       }
     }
@@ -1115,10 +1152,9 @@ export async function reconcileStaleBatchItems(batchId: number) {
           ),
         )
 
-      await applyWalletChange(tx, {
+      await applyWalletRefundFromOriginalConsume(tx, {
         userId: lockedItem.userId,
         changeType: "generation_refund",
-        direction: "in",
         credits: lockedItem.costCredits,
         relatedGenerationId: lockedItem.id,
         remark: `生成超时退回：${lockedItem.topic}`,
@@ -1239,6 +1275,7 @@ export async function listGenerationBatchesByUser(input: {
   userId: number
   page?: number
   pageSize?: number
+  generationType?: string
 }) {
   await ensureDatabaseSchema()
 
@@ -1247,7 +1284,19 @@ export async function listGenerationBatchesByUser(input: {
     pageSize: input.pageSize,
     maxPageSize: 50,
   })
-  const where = eq(generationBatches.userId, input.userId)
+  const shouldFilterType =
+    input.generationType === "image" || input.generationType === "vocab_card"
+  const where = and(
+    eq(generationBatches.userId, input.userId),
+    ...(shouldFilterType
+      ? [
+          eq(
+            generationBatches.generationType,
+            normalizeGenerationType(input.generationType),
+          ),
+        ]
+      : []),
+  )
 
   const [batches, [totalRow]] = await Promise.all([
     db
@@ -1424,6 +1473,7 @@ export async function listAdminGenerationBatches(filters?: {
   email?: string
   status?: string
   batchNo?: string
+  generationType?: string
   page?: number
   pageSize?: number
 }) {
@@ -1444,6 +1494,11 @@ export async function listAdminGenerationBatches(filters?: {
   }
   if (filters?.batchNo?.trim()) {
     conditions.push(eq(generationBatches.batchNo, filters.batchNo.trim()))
+  }
+  if (filters?.generationType === "image" || filters?.generationType === "vocab_card") {
+    conditions.push(
+      eq(generationBatches.generationType, normalizeGenerationType(filters.generationType)),
+    )
   }
 
   const where = conditions.length ? and(...conditions) : undefined

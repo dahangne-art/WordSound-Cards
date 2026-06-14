@@ -1,0 +1,59 @@
+{
+  "brand": "园丁AI",
+  "product": "园丁生图",
+  "mascot": "园丁鸟艺术助教",
+  "reference": "reference-main.png",
+  "generatedAt": "2026-05-19",
+  "model": "gpt-image-2",
+  "sourceDirection": "Based on the selected colorful Q-version bowerbird mascot direction, v4.",
+  "assets": {
+    "main": {
+      "file": "main.png",
+      "usage": "brand avatar and compact lockup"
+    },
+    "hero": {
+      "file": "hero.png",
+      "usage": "home hero and large mascot placement"
+    },
+    "generating": {
+      "file": "generating.png",
+      "usage": "loading and generating states"
+    },
+    "empty": {
+      "file": "empty.png",
+      "usage": "empty states"
+    },
+    "login": {
+      "file": "login.png",
+      "usage": "login and registration welcome"
+    },
+    "vip": {
+      "file": "vip.png",
+      "usage": "membership benefits page"
+    },
+    "recharge": {
+      "file": "recharge.png",
+      "usage": "credits recharge page"
+    },
+    "invitation": {
+      "file": "invitation.png",
+      "usage": "invitation and sharing page"
+    },
+    "audio": {
+      "file": "audio.png",
+      "usage": "audio card guide"
+    },
+    "qrBadge": {
+      "file": "qr-badge.png",
+      "usage": "QR download overlay badge"
+    },
+    "og": {
+      "file": "og.png",
+      "usage": "OpenGraph sharing image"
+    },
+    "icon": {
+      "file": "icon.png",
+      "usage": "favicon and app icon source"
+    }
+  }
+}

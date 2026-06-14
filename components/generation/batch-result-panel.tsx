@@ -20,6 +20,7 @@ import type {
   GenerationBatchRetryMode,
   GenerationBatchTopicGroupPayload,
 } from "@/types/generator"
+import { normalizeGenerationType } from "@/types/generator"
 import type { QrDownloadUsage } from "@/types/user"
 
 type BatchFilter = "all" | "available" | "unavailable" | "failed"
@@ -113,6 +114,8 @@ export function BatchResultPanel({
   const selectedDownloadCount =
     topicGroups.filter((group) => group.successCount > 0).length || completedItems.length
   const selectedTopicCount = batch.selectedImageCount ?? selectedDownloadCount
+  const isImageBatch = normalizeGenerationType(batch.generationType) === "image"
+  const topicLabel = isImageBatch ? "提示词" : "主题"
 
   async function handleDownloadAllImages() {
     if (hasTopicGroups && onExportAllSuccessZip) {
@@ -156,11 +159,11 @@ export function BatchResultPanel({
               <span>失败 {progress.failedCount}</span>
               {hasTopicGroups ? (
                 <>
-                  <span>主题 {topicCount} 个</span>
-                  <span>每主题 {variantCount}x</span>
+                  <span>{topicLabel} {topicCount} 个</span>
+                  <span>每{topicLabel} {variantCount}x</span>
                   <span>候选图 {progress.totalCount} 张</span>
-                  <span>可用主题 {availableTopicCount}/{topicCount}</span>
-                  <span>已选主题 {selectedTopicCount}</span>
+                  <span>可用{topicLabel} {availableTopicCount}/{topicCount}</span>
+                  <span>已选{topicLabel} {selectedTopicCount}</span>
                 </>
               ) : null}
               <span>机构水印：{batch.watermarkEnabled ? "已添加" : "未添加"}</span>
@@ -176,10 +179,11 @@ export function BatchResultPanel({
               loading={downloading || exporting}
               onDownloadImage={() => void handleDownloadAllImages()}
               onDownloadAudioImage={
-                onDownloadAllWithQr
+                !isImageBatch && onDownloadAllWithQr
                   ? () => void runOptionalAction(onDownloadAllWithQr)
                   : undefined
               }
+              showAudioImage={!isImageBatch}
             />
             {hasTopicGroups ? (
               <>
@@ -195,7 +199,7 @@ export function BatchResultPanel({
                   disabled={retrying || unavailableTopicCount <= 0 || !onRetryFailed}
                 >
                   <RotateCw className={retrying ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-                  {retrying ? "提交重试中" : "重试无可用主题"}
+                  {retrying ? "提交重试中" : `重试无可用${topicLabel}`}
                 </Button>
                 <Button
                   variant="outline"
@@ -327,9 +331,9 @@ export function BatchResultPanel({
             {item === "all"
               ? "全部"
               : item === "available"
-                ? "可用主题"
+                ? `可用${topicLabel}`
                 : item === "unavailable"
-                  ? "无可用主题"
+                  ? `无可用${topicLabel}`
                   : "有失败候选"}
           </Button>
         ))}
@@ -345,6 +349,7 @@ export function BatchResultPanel({
                 watermarkVersion={watermarkVersion}
                 qrDownloadUsage={qrDownloadUsage}
                 inviteCode={inviteCode}
+                resultMode={isImageBatch ? "image" : "vocab_card"}
                 retrying={retrying}
                 onSelect={onSelectTopicVariant}
                 onQrDownloaded={onQrDownloaded}
@@ -354,7 +359,7 @@ export function BatchResultPanel({
           </div>
         ) : (
           <div className="rounded-xl border border-dashed border-border bg-card/50 px-6 py-10 text-center text-sm text-muted-foreground">
-            当前筛选下没有主题
+            当前筛选下没有{topicLabel}
           </div>
         )
       ) : visibleItems.length > 0 ? (

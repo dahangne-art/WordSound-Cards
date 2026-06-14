@@ -22,6 +22,7 @@ import type {
   GenerationBatchTopicGroupPayload,
   GenerationVariantItemPayload,
 } from "@/types/generator"
+import { normalizeGenerationType } from "@/types/generator"
 import type { QrDownloadUsage } from "@/types/user"
 
 function isSuccessful(item: GenerationVariantItemPayload) {
@@ -54,6 +55,7 @@ function getStatusIcon(status: string) {
 
 export function BatchTopicVariantCard({
   group,
+  resultMode,
   watermarkVersion,
   qrDownloadUsage,
   inviteCode,
@@ -63,6 +65,7 @@ export function BatchTopicVariantCard({
   onQualityFeedback,
 }: {
   group: GenerationBatchTopicGroupPayload
+  resultMode?: "image" | "vocab_card"
   watermarkVersion?: number | null
   qrDownloadUsage?: QrDownloadUsage | null
   inviteCode?: string | null
@@ -101,13 +104,18 @@ export function BatchTopicVariantCard({
         watermarkEnabled: selectedItem.watermarkEnabled,
       })
     : null
-  const selectedDownloadQrUrl = selectedItem
+  const title = group.title ?? group.topic
+  const effectiveResultMode =
+    resultMode ??
+    group.generationType ??
+    sortedItems[0]?.generationType
+  const showAudioActions = normalizeGenerationType(effectiveResultMode) === "vocab_card"
+  const selectedDownloadQrUrl = selectedItem && showAudioActions
     ? getGenerationAssetUrl(selectedItem.generationNo, "download-qr", {
         watermarkVersion,
         watermarkEnabled: selectedItem.watermarkEnabled,
       })
     : null
-  const title = group.title ?? group.topic
 
   async function handleSelect(item: GenerationVariantItemPayload) {
     if (!isSuccessful(item)) {
@@ -196,7 +204,7 @@ export function BatchTopicVariantCard({
                 assetUrl={selectedPreviewUrl}
                 fallbackSrc={selectedItem.imageUrl}
                 alt={`${title} 第 ${selectedIndex || 1} 张`}
-                interactiveMap={selectedItem.interactiveMap}
+                interactiveMap={showAudioActions ? selectedItem.interactiveMap : null}
                 className="object-contain"
                 enablePreview
                 sizes="(min-width: 1024px) 28vw, 90vw"
@@ -298,10 +306,12 @@ export function BatchTopicVariantCard({
           <div className="text-xs text-muted-foreground">
             共 {group.totalCostCredits} credits
             {refundedCredits > 0 ? ` · 已退回 ${refundedCredits} credits` : ""}
-            {selectedItem ? ` · ${getQrDownloadUsageLabel(qrDownloadUsage)}` : ""}
+            {selectedItem && showAudioActions
+              ? ` · ${getQrDownloadUsageLabel(qrDownloadUsage)}`
+              : ""}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {selectedItem && hasReadyAudioCard(selectedItem) ? (
+            {selectedItem && showAudioActions && hasReadyAudioCard(selectedItem) ? (
               <Button variant="outline" size="sm" asChild>
                 <a
                   href={getAudioCardPageUrl(selectedItem.generationNo, inviteCode)}
@@ -312,7 +322,7 @@ export function BatchTopicVariantCard({
                   打开音频网站
                 </a>
               </Button>
-            ) : selectedItem ? (
+            ) : selectedItem && showAudioActions ? (
               <Button variant="outline" size="sm" disabled>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 音频网站生成中
@@ -326,10 +336,11 @@ export function BatchTopicVariantCard({
                   selectedDownloadUrl ? handleDownloadImage : undefined
                 }
                 onDownloadAudioImage={
-                  selectedDownloadQrUrl
+                  showAudioActions && selectedDownloadQrUrl
                     ? () => void handleDownloadQr()
                     : undefined
                 }
+                showAudioImage={showAudioActions}
                 audioImageLoading={downloadingQr}
               />
             ) : null}

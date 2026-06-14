@@ -9,10 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { usePathname } from "next/navigation"
 
 import { ApiError, apiFetch } from "@/lib/api-client"
 import type {
   GenerationBillingMode,
+  GenerationType,
   GenerationQualityStatus,
   GenerationVariantGroupPayload,
   StoredImageProvider,
@@ -27,7 +29,9 @@ import type {
 
 type AuthState = {
   user: User | null
+  localMode: boolean
   balance: number
+  wallet: WalletState
   generations: GenerationRecord[]
   generationGroups: GenerationVariantGroup[]
   recharges: RechargeRecord[]
@@ -59,6 +63,20 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 const SESSION_NOT_SAVED_MESSAGE =
   "登录成功但浏览器没有保存登录状态，请确认正在使用 HTTPS 域名访问后重试"
+
+type WalletState = {
+  availableCredits: number
+  dailyGiftCredits: number
+  longTermCredits: number
+  dailyGiftDate: string | null
+}
+
+const EMPTY_WALLET: WalletState = {
+  availableCredits: 0,
+  dailyGiftCredits: 0,
+  longTermCredits: 0,
+  dailyGiftDate: null,
+}
 
 type ApiUserPayload = {
   id: string
@@ -93,8 +111,12 @@ type ApiUserPayload = {
       message?: string
     } | null
   }
+  localMode?: boolean
   wallet: {
     availableCredits: number
+    dailyGiftCredits?: number
+    longTermCredits?: number
+    dailyGiftDate?: string | null
   }
 }
 
@@ -102,6 +124,7 @@ type GenerationRecordApiPayload = {
   id?: string
   generationNo?: string
   title?: string
+  generationType?: GenerationType | string
   topic: string
   style: string
   provider?: StoredImageProvider
@@ -160,6 +183,19 @@ function mapUser(user: ApiUserPayload | null): User | null {
     featureUsage: {
       qrDownload: user.featureUsage?.qrDownload ?? null,
     },
+    localMode: Boolean(user.localMode),
+  }
+}
+
+function mapWallet(wallet?: ApiUserPayload["wallet"] | null): WalletState {
+  const availableCredits = wallet?.availableCredits ?? 0
+  const dailyGiftCredits = Math.max(0, wallet?.dailyGiftCredits ?? 0)
+  return {
+    availableCredits,
+    dailyGiftCredits,
+    longTermCredits:
+      wallet?.longTermCredits ?? Math.max(0, availableCredits - dailyGiftCredits),
+    dailyGiftDate: wallet?.dailyGiftDate ?? null,
   }
 }
 
@@ -209,6 +245,7 @@ function mapGenerationRecord(
     id?: string
     generationNo?: string
     title?: string
+    generationType?: GenerationType | string
     topic: string
     style: string
     provider?: StoredImageProvider
@@ -241,6 +278,7 @@ function mapGenerationRecord(
     generationNo,
     userId,
     title: input.title ?? input.topic,
+    generationType: input.generationType ?? "vocab_card",
     topic: input.topic,
     style: input.style,
     provider: input.provider,
@@ -274,8 +312,11 @@ function mapGenerationRecord(
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
   const [user, setUser] = useState<User | null>(null)
+  const [localMode, setLocalMode] = useState(false)
   const [balance, setBalance] = useState<number>(0)
+  const [wallet, setWallet] = useState<WalletState>(EMPTY_WALLET)
   const [generations, setGenerations] = useState<GenerationRecord[]>([])
   const [generationGroups, setGenerationGroups] = useState<GenerationVariantGroup[]>([])
   const [recharges, setRecharges] = useState<RechargeRecord[]>([])
@@ -285,6 +326,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiFetch<{
         user: ApiUserPayload
+        localMode?: boolean
       }>("/api/me")
 
       const mapped = mapUser(data.user)
@@ -293,12 +335,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setUser(mapped)
-      setBalance(data.user.wallet.availableCredits)
+      setLocalMode(Boolean(data.localMode || data.user.localMode))
+      const mappedWallet = mapWallet(data.user.wallet)
+      setBalance(mappedWallet.availableCredits)
+      setWallet(mappedWallet)
       setReady(true)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setUser(null)
+        setLocalMode(false)
         setBalance(0)
+        setWallet(EMPTY_WALLET)
         setRecharges([])
         setGenerations([])
         setGenerationGroups([])
@@ -311,7 +358,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refreshOrders = useCallback(async () => {
-    if (!user) {
+    if (!user || localMode) {
       setRecharges([])
       return
     }
@@ -333,7 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }>("/api/orders")
 
     setRecharges(data.orders.map((item) => mapRechargeRecord(item, user.id)))
-  }, [user])
+  }, [localMode, user])
 
   const refreshGenerations = useCallback(async () => {
     if (!user) {
@@ -357,6 +404,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiFetch<{
         user: ApiUserPayload
+        localMode?: boolean
       }>("/api/me")
 
       const mapped = mapUser(data.user)
@@ -365,25 +413,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setUser(mapped)
-      setBalance(data.user.wallet.availableCredits)
+      setLocalMode(Boolean(data.localMode || data.user.localMode))
+      const mappedWallet = mapWallet(data.user.wallet)
+      setBalance(mappedWallet.availableCredits)
+      setWallet(mappedWallet)
       setReady(true)
 
+      const resolvedLocalMode = Boolean(data.localMode || data.user.localMode)
       const [ordersResult, generationsResult] = await Promise.allSettled([
-        apiFetch<{
-          orders: Array<{
-            id: string
-            orderNo?: string
-            packageId: string | null
-            packageName: string
-            credits: number
-            amount: number
-            status: string
-            payChannel?: string | null
-            paidAt?: string | null
-            expiredAt?: string | null
-            createdAt: string
-          }>
-        }>("/api/orders"),
+        resolvedLocalMode
+          ? Promise.resolve({ orders: [] })
+          : apiFetch<{
+              orders: Array<{
+                id: string
+                orderNo?: string
+                packageId: string | null
+                packageName: string
+                credits: number
+                amount: number
+                status: string
+                payChannel?: string | null
+                paidAt?: string | null
+                expiredAt?: string | null
+                createdAt: string
+              }>
+            }>("/api/orders"),
         apiFetch<{
           generations: GenerationRecordApiPayload[]
           generationGroups?: GenerationVariantGroupPayload[]
@@ -428,7 +482,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setUser(null)
+        setLocalMode(false)
         setBalance(0)
+        setWallet(EMPTY_WALLET)
         setRecharges([])
         setGenerations([])
         setGenerationGroups([])
@@ -517,13 +573,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }).catch(() => null)
 
     setUser(null)
+    setLocalMode(false)
     setBalance(0)
+    setWallet(EMPTY_WALLET)
     setRecharges([])
     setGenerations([])
     setGenerationGroups([])
   }, [])
 
   useEffect(() => {
+    if (pathname?.startsWith("/setup")) {
+      setReady(true)
+      return
+    }
+
     refresh()
       .catch((error) => {
         console.error("[auth] refresh error:", error)
@@ -531,12 +594,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         setReady(true)
       })
-  }, [refresh])
+  }, [pathname, refresh])
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
+      localMode,
       balance,
+      wallet,
       generations,
       generationGroups,
       recharges,
@@ -551,7 +616,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       user,
+      localMode,
       balance,
+      wallet,
       generations,
       generationGroups,
       recharges,

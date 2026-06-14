@@ -178,7 +178,7 @@ export async function fulfillPaidOrder(
         direction: "in",
         credits: giftCredits,
         relatedOrderId: input.order.id,
-        remark: `订单 ${input.order.orderNo} VIP 赠送积分`,
+        remark: `订单 ${input.order.orderNo} VIP 赠送 AI 点`,
       })
     }
     return

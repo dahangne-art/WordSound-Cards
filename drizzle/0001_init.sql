@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS `wallets` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL,
   `available_credits` INT NOT NULL DEFAULT 0,
+  `daily_gift_credits` INT NOT NULL DEFAULT 0,
+  `daily_gift_date` VARCHAR(10) NULL,
   `total_recharged_credits` INT NOT NULL DEFAULT 0,
   `total_consumed_credits` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -100,6 +102,10 @@ CREATE TABLE IF NOT EXISTS `wallets` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_wallets_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `wallets`
+  ADD COLUMN IF NOT EXISTS `daily_gift_credits` INT NOT NULL DEFAULT 0 AFTER `available_credits`,
+  ADD COLUMN IF NOT EXISTS `daily_gift_date` VARCHAR(10) NULL AFTER `daily_gift_credits`;
 
 CREATE TABLE IF NOT EXISTS `user_sessions` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -334,6 +340,7 @@ CREATE TABLE IF NOT EXISTS `generation_batches` (
   `request_id` VARCHAR(64) NOT NULL,
   `user_id` BIGINT UNSIGNED NOT NULL,
   `title` VARCHAR(120) NOT NULL,
+  `generation_type` VARCHAR(30) NOT NULL DEFAULT 'vocab_card',
   `style` VARCHAR(50) NOT NULL,
   `provider` VARCHAR(30) NOT NULL DEFAULT 'gemini',
   `watermark_enabled` TINYINT(1) NOT NULL DEFAULT 0,
@@ -354,11 +361,16 @@ CREATE TABLE IF NOT EXISTS `generation_batches` (
   UNIQUE KEY `uk_generation_batches_batch_no` (`batch_no`),
   UNIQUE KEY `uk_generation_batches_user_request` (`user_id`, `request_id`),
   KEY `idx_generation_batches_user_created` (`user_id`, `created_at`),
-  KEY `idx_generation_batches_status_updated` (`status`, `updated_at`)
+  KEY `idx_generation_batches_status_updated` (`status`, `updated_at`),
+  KEY `idx_generation_batches_type_created` (`generation_type`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE `generation_batches`
+  ADD COLUMN IF NOT EXISTS `generation_type` VARCHAR(30) NOT NULL DEFAULT 'vocab_card' AFTER `title`,
   ADD COLUMN IF NOT EXISTS `watermark_enabled` TINYINT(1) NOT NULL DEFAULT 0 AFTER `provider`;
+
+ALTER TABLE `generation_batches`
+  ADD KEY IF NOT EXISTS `idx_generation_batches_type_created` (`generation_type`, `created_at`);
 
 CREATE TABLE IF NOT EXISTS `generation_records` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -377,6 +389,7 @@ CREATE TABLE IF NOT EXISTS `generation_records` (
   `regeneration_index` INT UNSIGNED NOT NULL DEFAULT 0,
   `billing_mode` VARCHAR(30) NOT NULL DEFAULT 'normal',
   `quality_status` VARCHAR(30) NOT NULL DEFAULT 'normal',
+  `generation_type` VARCHAR(30) NOT NULL DEFAULT 'vocab_card',
   `topic` TEXT NOT NULL,
   `style` VARCHAR(50) NOT NULL,
   `provider` VARCHAR(30) NOT NULL DEFAULT 'gemini',
@@ -407,7 +420,8 @@ CREATE TABLE IF NOT EXISTS `generation_records` (
   KEY `idx_generation_records_source_generation` (`source_generation_id`),
   KEY `idx_generation_records_root_generation` (`root_generation_id`),
   KEY `idx_generation_records_feedback_case` (`feedback_case_id`),
-  KEY `idx_generation_records_status_created_at` (`status`, `created_at`)
+  KEY `idx_generation_records_status_created_at` (`status`, `created_at`),
+  KEY `idx_generation_records_type_created` (`generation_type`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE `generation_records`
@@ -423,6 +437,7 @@ ALTER TABLE `generation_records`
   ADD COLUMN IF NOT EXISTS `regeneration_index` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `feedback_case_id`,
   ADD COLUMN IF NOT EXISTS `billing_mode` VARCHAR(30) NOT NULL DEFAULT 'normal' AFTER `regeneration_index`,
   ADD COLUMN IF NOT EXISTS `quality_status` VARCHAR(30) NOT NULL DEFAULT 'normal' AFTER `billing_mode`,
+  ADD COLUMN IF NOT EXISTS `generation_type` VARCHAR(30) NOT NULL DEFAULT 'vocab_card' AFTER `quality_status`,
   ADD COLUMN IF NOT EXISTS `watermark_enabled` TINYINT(1) NOT NULL DEFAULT 0 AFTER `image_url`,
   ADD COLUMN IF NOT EXISTS `watermarked_image_url` VARCHAR(500) NULL AFTER `watermark_enabled`,
   ADD COLUMN IF NOT EXISTS `watermark_render_version` INT NULL AFTER `watermarked_image_url`,
@@ -438,7 +453,75 @@ ALTER TABLE `generation_records`
   ADD KEY IF NOT EXISTS `idx_generation_records_variant_group` (`user_id`, `variant_group_no`, `variant_index`),
   ADD KEY IF NOT EXISTS `idx_generation_records_source_generation` (`source_generation_id`),
   ADD KEY IF NOT EXISTS `idx_generation_records_root_generation` (`root_generation_id`),
-  ADD KEY IF NOT EXISTS `idx_generation_records_feedback_case` (`feedback_case_id`);
+  ADD KEY IF NOT EXISTS `idx_generation_records_feedback_case` (`feedback_case_id`),
+  ADD KEY IF NOT EXISTS `idx_generation_records_type_created` (`generation_type`, `created_at`);
+
+CREATE TABLE IF NOT EXISTS `prompt_gallery_items` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slug` VARCHAR(160) NOT NULL,
+  `source` VARCHAR(80) NOT NULL,
+  `source_external_id` VARCHAR(80) NULL,
+  `model` VARCHAR(80) NOT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `description` TEXT NULL,
+  `prompt` LONGTEXT NOT NULL,
+  `translated_prompt` LONGTEXT NULL,
+  `language` VARCHAR(20) NOT NULL DEFAULT 'zh',
+  `author_name` VARCHAR(120) NULL,
+  `author_link` VARCHAR(500) NULL,
+  `source_link` VARCHAR(500) NULL,
+  `license` VARCHAR(80) NULL,
+  `need_reference_images` TINYINT(1) NOT NULL DEFAULT 0,
+  `featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'draft',
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `metadata_json` JSON NULL,
+  `published_at` DATETIME(3) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_prompt_gallery_items_slug` (`slug`),
+  UNIQUE KEY `uk_prompt_gallery_source_external` (`source`, `source_external_id`),
+  KEY `idx_prompt_gallery_status_featured_sort` (`status`, `featured`, `sort_order`),
+  KEY `idx_prompt_gallery_model_status` (`model`, `status`),
+  KEY `idx_prompt_gallery_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `prompt_gallery_images` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `item_id` BIGINT UNSIGNED NOT NULL,
+  `image_url` VARCHAR(800) NOT NULL,
+  `local_image_url` VARCHAR(800) NULL,
+  `width` INT UNSIGNED NULL,
+  `height` INT UNSIGNED NULL,
+  `alt` VARCHAR(300) NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_prompt_gallery_images_item_sort` (`item_id`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `prompt_gallery_categories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slug` VARCHAR(120) NOT NULL,
+  `title` VARCHAR(120) NOT NULL,
+  `group_key` VARCHAR(40) NOT NULL,
+  `parent_id` BIGINT UNSIGNED NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'active',
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_prompt_gallery_categories_slug` (`slug`),
+  KEY `idx_prompt_gallery_categories_group_sort` (`group_key`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `prompt_gallery_item_categories` (
+  `item_id` BIGINT UNSIGNED NOT NULL,
+  `category_id` BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (`item_id`, `category_id`),
+  KEY `idx_prompt_gallery_item_categories_category` (`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `layer_demo_sessions` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -618,6 +701,9 @@ CREATE TABLE IF NOT EXISTS `credit_ledger` (
   `change_type` VARCHAR(30) NOT NULL,
   `direction` VARCHAR(10) NOT NULL,
   `credits` INT UNSIGNED NOT NULL,
+  `daily_gift_credits` INT UNSIGNED NOT NULL DEFAULT 0,
+  `permanent_credits` INT UNSIGNED NOT NULL DEFAULT 0,
+  `daily_gift_date` VARCHAR(10) NULL,
   `balance_before` INT NOT NULL,
   `balance_after` INT NOT NULL,
   `related_order_id` BIGINT UNSIGNED NULL,
@@ -632,6 +718,11 @@ CREATE TABLE IF NOT EXISTS `credit_ledger` (
   KEY `idx_credit_ledger_related_generation_id` (`related_generation_id`),
   KEY `idx_credit_ledger_operator_user_id` (`operator_user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `credit_ledger`
+  ADD COLUMN IF NOT EXISTS `daily_gift_credits` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `credits`,
+  ADD COLUMN IF NOT EXISTS `permanent_credits` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `daily_gift_credits`,
+  ADD COLUMN IF NOT EXISTS `daily_gift_date` VARCHAR(10) NULL AFTER `permanent_credits`;
 
 CREATE TABLE IF NOT EXISTS `membership_grants` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

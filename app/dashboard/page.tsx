@@ -12,6 +12,7 @@ import {
   Settings2,
   Wallet,
   XCircle,
+  type LucideIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -25,8 +26,15 @@ import {
   getImageProviderLabel,
 } from "@/lib/packages"
 
+type QuickLink = {
+  href: string
+  label: string
+  icon: LucideIcon
+  tone?: "dark"
+}
+
 export default function DashboardPage() {
-  const { user, balance, generations, recharges } = useAuth()
+  const { user, balance, generations, recharges, localMode } = useAuth()
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -40,6 +48,19 @@ export default function DashboardPage() {
 
   const recentGenerations = generations.slice(0, 5)
   const recentRecharges = recharges.slice(0, 5)
+  const quickLinks: QuickLink[] = localMode
+    ? [
+        { href: "/", label: "开始生成", icon: Home, tone: "dark" },
+        { href: "/dashboard/history", label: "生成历史", icon: History },
+        { href: "/setup", label: "模型配置", icon: Settings2 },
+        { href: "/dashboard/settings?tab=watermark", label: "本地水印", icon: Settings2 },
+      ]
+    : [
+        { href: "/", label: "开始生成", icon: Home, tone: "dark" },
+        { href: "/dashboard/history", label: "生成历史", icon: History },
+        { href: "/dashboard/recharge", label: "充值 AI 点", icon: Wallet },
+        { href: "/dashboard/settings?tab=watermark", label: "机构水印", icon: Settings2 },
+      ]
 
   return (
     <div className="space-y-8">
@@ -48,17 +69,14 @@ export default function DashboardPage() {
           你好，{user?.name}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          在这里查看余额、最近活动和账户记录
+          {localMode
+            ? "本地单用户模式已启用，配置模型后即可自用生成。"
+            : "在这里查看余额、最近活动和账户记录"}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:hidden">
-        {[
-          { href: "/", label: "开始生成", icon: Home, tone: "dark" },
-          { href: "/dashboard/history", label: "生成历史", icon: History },
-          { href: "/dashboard/recharge", label: "充值积分", icon: Wallet },
-          { href: "/dashboard/settings?tab=watermark", label: "机构水印", icon: Settings2 },
-        ].map((item) => {
+        {quickLinks.map((item) => {
           const Icon = item.icon
           return (
             <Link
@@ -82,24 +100,26 @@ export default function DashboardPage() {
         <div className="rounded-[1.35rem] border border-border bg-foreground p-5 text-background shadow-[0_18px_48px_-36px_rgba(28,25,23,0.85)] md:col-span-1 md:rounded-2xl md:p-6 md:shadow-none">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-background/70">
             <Wallet className="h-3.5 w-3.5" />
-            当前余额
+            {localMode ? "本地额度" : "当前余额"}
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
             <span className="font-serif text-4xl font-semibold tabular-nums md:text-5xl">
-              {balance}
+              {localMode ? "∞" : balance}
             </span>
-            <span className="text-sm text-background/70">credits</span>
+            <span className="text-sm text-background/70">AI 点</span>
           </div>
           <p className="mt-2 text-xs text-background/60">
-            当前余额约可生成 {formatGenerationRange(balance)} 张插画
+            {localMode
+              ? "本地开源模式不会扣费，也不需要充值。"
+              : `当前余额约可生成 ${formatGenerationRange(balance)} 张插画`}
           </p>
           <Button
             asChild
             size="sm"
             className="mt-5 w-full bg-background text-foreground hover:bg-background/90"
           >
-            <Link href="/dashboard/recharge">
-              立即充值
+            <Link href={localMode ? "/setup" : "/dashboard/recharge"}>
+              {localMode ? "查看模型配置" : "立即充值"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -107,12 +127,14 @@ export default function DashboardPage() {
 
         <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:rounded-2xl md:p-6">
           <div className="text-xs uppercase tracking-wider text-muted-foreground">
-            当前会员
+            {localMode ? "运行模式" : "当前会员"}
           </div>
           <div className="mt-3 flex items-center gap-2 font-serif text-2xl font-semibold md:text-3xl">
             <Crown className="h-6 w-6 text-foreground/70" />
             <span>
-              {user?.vipTier === "super"
+              {localMode
+                ? "本地自用"
+                : user?.vipTier === "super"
                 ? "超级会员"
                 : user?.vipTier === "vip"
                   ? "VIP"
@@ -120,13 +142,17 @@ export default function DashboardPage() {
             </span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {user?.vipExpireAt
+            {localMode
+              ? "系统自动创建本地管理员，不开放注册、登录或多租户。"
+              : user?.vipExpireAt
               ? `有效期至 ${formatDateTime(user.vipExpireAt)}`
-              : "开通 VIP 可启用机构水印，并赠送生图积分"}
+              : "开通 VIP 可启用机构水印，并赠送生图 AI 点"}
           </p>
-          <Button className="mt-5" size="sm" variant="outline" asChild>
-            <Link href="/dashboard/membership">查看会员方案</Link>
-          </Button>
+          {localMode ? null : (
+            <Button className="mt-5" size="sm" variant="outline" asChild>
+              <Link href="/dashboard/membership">查看会员方案</Link>
+            </Button>
+          )}
         </div>
 
         <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:rounded-2xl md:p-6">
@@ -141,17 +167,34 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:col-span-2 md:rounded-2xl md:p-6">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">
-            最近充值
+        {localMode ? (
+          <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:col-span-2 md:rounded-2xl md:p-6">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
+              模型配置
+            </div>
+            <div className="mt-3 font-serif text-3xl font-semibold">
+              已启用本地配置
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              URL 和 API Key 保存在本机 data/app-settings.json，可随时回到首次配置页调整。
+            </p>
+            <Button className="mt-5" size="sm" variant="outline" asChild>
+              <Link href="/setup">打开配置</Link>
+            </Button>
           </div>
-          <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
-            {formatCurrency(recentSpent)}
+        ) : (
+          <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-sm md:col-span-2 md:rounded-2xl md:p-6">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
+              最近充值
+            </div>
+            <div className="mt-3 font-serif text-4xl font-semibold tabular-nums">
+              {formatCurrency(recentSpent)}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              最近 {recharges.length} 笔订单
+            </p>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            最近 {recharges.length} 笔订单
-          </p>
-        </div>
+        )}
       </div>
 
       {/* Recent generations */}
@@ -169,7 +212,7 @@ export default function DashboardPage() {
         {recentGenerations.length === 0 ? (
           <MascotEmptyState
             title="还没有生成记录"
-            description="先让词卡小助手帮你准备第一张教学卡片"
+            description="先让园丁鸟帮你准备第一张图片素材。"
             action={
               <Button size="sm" variant="outline" asChild>
                 <Link href="/">去生成第一张</Link>
@@ -235,50 +278,51 @@ export default function DashboardPage() {
         )}
       </section>
 
-      {/* Recent recharges */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-medium">最近充值</h2>
-          <Link
-            href="/dashboard/recharges"
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            查看全部 →
-          </Link>
-        </div>
+      {localMode ? null : (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-medium">最近充值</h2>
+            <Link
+              href="/dashboard/recharges"
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              查看全部 →
+            </Link>
+          </div>
 
-        {recentRecharges.length === 0 ? (
-          <EmptyBlock
-            icon={<Wallet className="h-5 w-5" />}
-            title="暂无充值记录"
-            action={
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/dashboard/recharge">去充值</Link>
-              </Button>
-            }
-          />
-        ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {recentRecharges.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center gap-3 px-4 py-3 text-sm"
-              >
-                <Wallet className="h-4 w-4 shrink-0 text-foreground/70" />
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{r.packageName}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {formatRelative(r.createdAt)} · +{r.credits} credits
+          {recentRecharges.length === 0 ? (
+            <EmptyBlock
+              icon={<Wallet className="h-5 w-5" />}
+              title="暂无充值记录"
+              action={
+                <Button size="sm" variant="outline" asChild>
+                  <Link href="/dashboard/recharge">去充值</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+              {recentRecharges.map((r) => (
+                <li
+                  key={r.id}
+                  className="flex items-center gap-3 px-4 py-3 text-sm"
+                >
+                  <Wallet className="h-4 w-4 shrink-0 text-foreground/70" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{r.packageName}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatRelative(r.createdAt)} · +{r.credits} AI 点
+                    </div>
                   </div>
-                </div>
-                <div className="shrink-0 text-sm font-medium tabular-nums">
-                  {formatCurrency(r.amount)}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  <div className="shrink-0 text-sm font-medium tabular-nums">
+                    {formatCurrency(r.amount)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   )
 }

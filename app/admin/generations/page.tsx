@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api-client"
 import { formatDateTime, formatGenerationCharge } from "@/lib/format"
 import { getImageProviderLabel } from "@/lib/packages"
+import { normalizeGenerationType } from "@/types/generator"
 import type {
   GenerateImageAttempt,
   GenerationBatchItemPayload,
@@ -39,6 +40,8 @@ type AdminGeneration = {
   variantIndex?: number | null
   variantCount?: number
   variantTotalCostCredits?: number | null
+  generationType?: string | null
+  promptSnapshot?: string | null
   topic: string
   style: string
   provider?: string
@@ -68,6 +71,11 @@ type AdminBatch = Omit<GenerationBatchPayload, "id" | "items"> & {
 }
 
 type AdminView = "records" | "batches"
+type AdminGenerationTypeFilter = "all" | "image" | "vocab_card"
+
+function getGenerationTypeLabel(type?: string | null) {
+  return normalizeGenerationType(type) === "image" ? "通用图片" : "单词卡"
+}
 
 function getBatchStatusLabel(status: string) {
   if (status === "success") return "已完成"
@@ -79,6 +87,9 @@ function getBatchStatusLabel(status: string) {
 }
 
 function getUpstreamLabel(upstream?: string | null) {
+  if (upstream === "local_openai") return "本地配置模型"
+  if (upstream === "pytn_primary") return "Pytn 主线路"
+  if (upstream === "pytn_fallback") return "Pytn 备用线路"
   if (upstream === "flxapi") return "FLX API"
   if (upstream === "openai_1024") return "1024Token"
   if (upstream === "ithnik_openai_legacy") return "ITHNIK GPT 旧 token"
@@ -134,9 +145,14 @@ function AttemptList({ attempts }: { attempts?: GenerateImageAttempt[] }) {
 
 function InteractiveMapSummary({
   interactiveMap,
+  generationType,
 }: {
   interactiveMap?: GenerationInteractiveMapPayload | null
+  generationType?: string | null
 }) {
+  if (normalizeGenerationType(generationType) === "image") {
+    return <span className="text-xs text-muted-foreground">不适用</span>
+  }
   if (!interactiveMap) {
     return <span className="text-xs text-muted-foreground">无</span>
   }
@@ -171,6 +187,8 @@ export default function AdminGenerationsPage() {
   const [view, setView] = useState<AdminView>("records")
   const [email, setEmail] = useState("")
   const [status, setStatus] = useState("")
+  const [generationTypeFilter, setGenerationTypeFilter] =
+    useState<AdminGenerationTypeFilter>("all")
   const [generationNo, setGenerationNo] = useState("")
   const [groupNo, setGroupNo] = useState("")
   const [batchNo, setBatchNo] = useState("")
@@ -198,6 +216,9 @@ export default function AdminGenerationsPage() {
       params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
+      if (generationTypeFilter !== "all") {
+        params.set("generationType", generationTypeFilter)
+      }
       if (generationNo.trim()) params.set("generationNo", generationNo.trim())
       if (groupNo.trim()) params.set("groupNo", groupNo.trim())
       const data = await apiFetch<{
@@ -234,6 +255,9 @@ export default function AdminGenerationsPage() {
       params.set("pageSize", String(PAGE_SIZE))
       if (email.trim()) params.set("email", email.trim())
       if (status.trim()) params.set("status", status.trim())
+      if (generationTypeFilter !== "all") {
+        params.set("generationType", generationTypeFilter)
+      }
       if (batchNo.trim()) params.set("batchNo", batchNo.trim())
       const data = await apiFetch<{
         batches: AdminBatch[]
@@ -329,7 +353,7 @@ export default function AdminGenerationsPage() {
         </Tabs>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-5">
         <Input
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -340,6 +364,17 @@ export default function AdminGenerationsPage() {
           onChange={(e) => setStatus(e.target.value)}
           placeholder="状态，如 success"
         />
+        <select
+          value={generationTypeFilter}
+          onChange={(event) =>
+            setGenerationTypeFilter(event.target.value as AdminGenerationTypeFilter)
+          }
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+        >
+          <option value="all">全部类型</option>
+          <option value="image">通用图片</option>
+          <option value="vocab_card">单词卡</option>
+        </select>
         {view === "records" ? (
           <>
             <Input
@@ -404,7 +439,7 @@ export default function AdminGenerationsPage() {
                 <TableHead>用户</TableHead>
                 <TableHead>主题</TableHead>
                 <TableHead>候选组</TableHead>
-                <TableHead>风格</TableHead>
+                <TableHead>类型 / 风格</TableHead>
                 <TableHead>线路</TableHead>
                 <TableHead>热区诊断</TableHead>
                 <TableHead>状态</TableHead>
@@ -435,6 +470,11 @@ export default function AdminGenerationsPage() {
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       {record.errorMessage || "-"}
                     </div>
+                    {record.promptSnapshot && record.promptSnapshot !== record.topic ? (
+                      <div className="mt-1 line-clamp-2 max-w-sm text-xs leading-5 text-muted-foreground">
+                        Prompt：{record.promptSnapshot}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     <div className="text-xs">
@@ -442,7 +482,7 @@ export default function AdminGenerationsPage() {
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       {record.variantCount && record.variantCount > 1
-                        ? `主题 ${record.batchIndex ?? "-"} · 候选 ${
+                        ? `${normalizeGenerationType(record.generationType) === "image" ? "提示词" : "主题"} ${record.batchIndex ?? "-"} · 候选 ${
                             record.variantIndex ?? "-"
                           } / ${record.variantCount} · 组总 ${
                             record.variantTotalCostCredits ?? "-"
@@ -453,7 +493,12 @@ export default function AdminGenerationsPage() {
                       单张 {formatGenerationCharge(record.cost, record.status)}
                     </div>
                   </TableCell>
-                  <TableCell>{record.style}</TableCell>
+                  <TableCell>
+                    <div>{getGenerationTypeLabel(record.generationType)}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {record.style}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="text-xs">
                       {getAttemptSummary(record)}
@@ -461,7 +506,10 @@ export default function AdminGenerationsPage() {
                     <AttemptList attempts={record.attempts} />
                   </TableCell>
                   <TableCell>
-                    <InteractiveMapSummary interactiveMap={record.interactiveMap} />
+                    <InteractiveMapSummary
+                      interactiveMap={record.interactiveMap}
+                      generationType={record.generationType}
+                    />
                   </TableCell>
                   <TableCell>{record.status}</TableCell>
                   <TableCell className="tabular-nums">
@@ -524,13 +572,26 @@ export default function AdminGenerationsPage() {
                     <TableCell>{batch.email || batch.userId}</TableCell>
                     <TableCell>{getBatchStatusLabel(batch.status)}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <div>{topicCount} 主题</div>
+                      <div>
+                        {topicCount}{" "}
+                        {normalizeGenerationType(batch.generationType) === "image"
+                          ? "提示词"
+                          : "主题"}
+                      </div>
                       <div className="text-xs text-muted-foreground">
-                        每主题 {variantCount}x · 共 {totalVariantCount} 张
+                        每{normalizeGenerationType(batch.generationType) === "image"
+                          ? "提示词"
+                          : "主题"}{" "}
+                        {variantCount}x · 共 {totalVariantCount} 张
                       </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <div>{availableTopicCount}/{topicCount} 主题</div>
+                      <div>
+                        {availableTopicCount}/{topicCount}{" "}
+                        {normalizeGenerationType(batch.generationType) === "image"
+                          ? "提示词"
+                          : "主题"}
+                      </div>
                       <div className="text-xs text-muted-foreground">
                         成功 {batch.successCount} 张
                       </div>
@@ -610,12 +671,21 @@ export default function AdminGenerationsPage() {
                 <div>
                   <div className="text-xs text-muted-foreground">规模</div>
                   <div className="font-medium">
-                    {selectedBatch.topicCount ?? selectedBatch.topicGroups?.length ?? selectedBatch.totalCount} 主题 · 每主题{" "}
+                    {selectedBatch.topicCount ?? selectedBatch.topicGroups?.length ?? selectedBatch.totalCount}{" "}
+                    {normalizeGenerationType(selectedBatch.generationType) === "image"
+                      ? "提示词"
+                      : "主题"} · 每{normalizeGenerationType(selectedBatch.generationType) === "image"
+                      ? "提示词"
+                      : "主题"}{" "}
                     {selectedBatch.variantCount ?? selectedBatch.topicGroups?.[0]?.variantCount ?? 1}x
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">可用主题</div>
+                  <div className="text-xs text-muted-foreground">
+                    可用{normalizeGenerationType(selectedBatch.generationType) === "image"
+                      ? "提示词"
+                      : "主题"}
+                  </div>
                   <div className="font-medium">
                     {selectedBatch.availableTopicCount ??
                       selectedBatch.topicGroups?.filter((group) => group.successCount > 0).length ??
@@ -630,9 +700,17 @@ export default function AdminGenerationsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>主题 / 候选</TableHead>
+                      <TableHead>
+                        {normalizeGenerationType(selectedBatch.generationType) === "image"
+                          ? "提示词 / 候选"
+                          : "主题 / 候选"}
+                      </TableHead>
                       <TableHead>预览</TableHead>
-                      <TableHead>主题</TableHead>
+                      <TableHead>
+                        {normalizeGenerationType(selectedBatch.generationType) === "image"
+                          ? "提示词"
+                          : "主题"}
+                      </TableHead>
                       <TableHead>风格</TableHead>
                       <TableHead>线路</TableHead>
                       <TableHead>热区诊断</TableHead>
@@ -681,7 +759,10 @@ export default function AdminGenerationsPage() {
                           <AttemptList attempts={item.attempts} />
                         </TableCell>
                         <TableCell>
-                          <InteractiveMapSummary interactiveMap={item.interactiveMap} />
+                          <InteractiveMapSummary
+                            interactiveMap={item.interactiveMap}
+                            generationType={item.generationType}
+                          />
                         </TableCell>
                         <TableCell>{item.status}</TableCell>
                         <TableCell className="max-w-xs break-words text-xs text-muted-foreground">

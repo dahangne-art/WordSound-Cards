@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs"
 
 import { z } from "zod"
 
+import { readLocalRuntimeEnv } from "@/src/server/config/local-app-settings"
+
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_BASE_URL: z.string().default("http://localhost:3000"),
@@ -73,6 +75,42 @@ const parsed = envSchema.parse(process.env)
 
 export const env = {
   ...parsed,
+  get APP_BASE_URL() {
+    return readLocalRuntimeEnv("APP_BASE_URL") ?? parsed.APP_BASE_URL
+  },
+  get STORAGE_PROVIDER() {
+    return (
+      (readLocalRuntimeEnv("STORAGE_PROVIDER") as
+        | "local"
+        | "qiniu"
+        | "s3"
+        | null) ?? parsed.STORAGE_PROVIDER
+    )
+  },
+  get STORAGE_BUCKET() {
+    return readLocalRuntimeEnv("STORAGE_BUCKET") ?? parsed.STORAGE_BUCKET
+  },
+  get STORAGE_REGION() {
+    return readLocalRuntimeEnv("STORAGE_REGION") ?? parsed.STORAGE_REGION
+  },
+  get STORAGE_ACCESS_KEY_ID() {
+    return (
+      readLocalRuntimeEnv("STORAGE_ACCESS_KEY_ID") ??
+      parsed.STORAGE_ACCESS_KEY_ID
+    )
+  },
+  get STORAGE_SECRET_ACCESS_KEY() {
+    return (
+      readLocalRuntimeEnv("STORAGE_SECRET_ACCESS_KEY") ??
+      parsed.STORAGE_SECRET_ACCESS_KEY
+    )
+  },
+  get STORAGE_PUBLIC_BASE_URL() {
+    return (
+      readLocalRuntimeEnv("STORAGE_PUBLIC_BASE_URL") ??
+      parsed.STORAGE_PUBLIC_BASE_URL
+    )
+  },
   wxPrivateKeyPem: readPemValue(parsed.WX_PRIVATE_KEY, parsed.WX_PRIVATE_KEY_PATH),
   wxPlatformCertPem: readPemValue(
     parsed.WX_PLATFORM_CERT,

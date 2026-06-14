@@ -2,19 +2,117 @@
 
 一个基于 `Next.js + Drizzle ORM + MySQL` 的教学单词卡片应用。
 
+## 开源本地版快速启动
+
+当前 release 不是 exe/dmg，是本地网页应用包。使用方式：
+
+```text
+下载 zip -> 解压 -> 启动 -> 浏览器打开
+```
+
+下载文件：
+
+```text
+dancikapian-open-source-latest.zip
+```
+
+使用前先安装并打开 Docker Desktop：
+
+```text
+https://www.docker.com/products/docker-desktop/
+```
+
+Windows：
+
+```text
+1. 解压 zip
+2. 双击 start-windows.bat
+3. 浏览器打开 http://localhost:3000
+```
+
+macOS：
+
+```bash
+cd 解压后的目录
+chmod +x start-mac.command
+./start-mac.command
+```
+
+然后浏览器打开：
+
+```text
+http://localhost:3000
+```
+
+第一次进入会自动跳转到 `/setup`。只填写：
+
+- 模型接口 URL，例如 `https://your-gateway.example.com/v1`
+- API Key
+- 图片模型，例如 `gpt-image-2`
+
+然后点击“保存并开始使用”。
+
+本地版默认不需要注册、不需要登录、不启用充值会员、不强制配置云存储。
+
+如果本机 3000 端口被占用：
+
+Windows PowerShell：
+
+```powershell
+$env:APP_PORT="3002"; .\start-windows.bat
+```
+
+macOS：
+
+```bash
+APP_PORT=3002 ./start-mac.command
+```
+
+源码生成 release 包：
+
+```bash
+pnpm package:open-source
+```
+
+生成位置：
+
+```text
+_release/dancikapian-open-source-latest.zip
+```
+
+### 本地单用户模式变量
+
+```env
+OPEN_SOURCE_SINGLE_USER=true
+LOCAL_APP_DATA_DIR=data
+LOCAL_APP_SETTINGS_PATH=data/app-settings.json
+```
+
+`OPEN_SOURCE_SINGLE_USER=true` 时：
+
+- 系统会在首次配置完成后自动创建一个本地管理员用户
+- `/login` 会跳回首页或 `/setup`
+- 注册、登录、充值、会员、邀请等入口不会出现在主流程里
+- 钱包扣费会变成本地无限额度 no-op
+
 ## 当前数据库
 
 - 数据库类型：`MySQL`
 - ORM：`Drizzle ORM + mysql2`
 - 连接入口：环境变量 `DATABASE_URL`
 - 初始化命令：`pnpm db:init`
+- 初始化脚本会按文件名顺序执行 `drizzle/*.sql`
 
 ## 本地启动
+
+普通开发模式仍保留账号、会员、充值等商业功能：
 
 1. 安装依赖：`pnpm install`
 2. 准备环境变量：复制 `.env.example` 为 `.env.local` 并填写配置
 3. 初始化数据库：`pnpm db:init`
 4. 启动开发环境：`pnpm dev`
+
+如果只想本机自用，请在 `.env.local` 设置 `OPEN_SOURCE_SINGLE_USER=true`，再打开首页完成首次配置。
 
 ## 支付接入
 
@@ -111,6 +209,8 @@
 
 建议使用公有空间或已绑定可直接访问的 CDN/自定义域名。当前前端直接渲染图片 URL；如果你要用私有空间，需要再补下载签名逻辑。
 
+开源本地模式默认使用本地文件存储，不配置七牛云也能跑通基础生成。后续如果要换成七牛云，可以继续通过 `.env.local` 或 Docker 环境变量设置上面的 `STORAGE_*`。
+
 ## RapidOCR 单词定位
 
 音频词卡的可点击单词热区默认使用 RapidOCR。图片生成成功后会先显示图片成功，后台继续生成 `interactiveMap`；前端只有在 `interactiveMap.words` 准备好后才允许打开音频网站。
@@ -149,12 +249,8 @@ CARD_BUBBLE_TIMEOUT_MS=30000
 
 ## 本地体验建议
 
-- 首次使用先到 `/login` 注册账号
-- 注册成功后会自动赠送 `50 credits`
-- 本地可开启 AI 兜底：
-  - `ALLOW_DEV_AI_MOCK=true`
-  - `NEXT_PUBLIC_ENABLE_DEV_AI_MOCK=true`
-  - 当 `NEWAPI_API_KEY` 为空时，生成流程会返回本地模拟海报
+- 开源单用户模式首次使用先打开首页或 `/setup` 配置模型接口
+- 普通开发模式首次使用仍可到 `/login` 注册账号
 - 图片模型现支持：
   - `jimeng-4.5-4k`
   - `gpt-image-2`
@@ -165,6 +261,10 @@ CARD_BUBBLE_TIMEOUT_MS=30000
   - 确认供应商支持后可设置 `OPENAI_IMAGE_MULTI_N_MODE=probe`、`OPENAI_IMAGE_MULTI_N_UPSTREAMS=openai_1024`。
 
 ## 管理员入口
+
+开源单用户模式会自动创建本地管理员，不需要执行管理员初始化。
+
+普通商业/多用户模式：
 
 1. 先注册一个普通账号
 2. 设置环境变量：`ADMIN_EMAIL=你的邮箱`

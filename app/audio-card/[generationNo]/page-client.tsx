@@ -40,13 +40,14 @@ import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api-client"
 import { useOptionalAuth } from "@/lib/auth-context"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { getPublicAudioCardAssetUrl } from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
 import type { PublicAudioCardPayload } from "@/types/generator"
 
 const POLL_INTERVAL_MS = 5000
-const AUDIO_CARD_WAITING_MASCOT_IMAGE = "/ip-concepts/ip-generating-loading.jpg"
-const AUDIO_CARD_COACH_MASCOT_IMAGE = "/ip-concepts/ip-home-hero-assistant.jpg"
+const AUDIO_CARD_WAITING_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.generating
+const AUDIO_CARD_COACH_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.audio
 const AUDIO_CARD_COACH_STORAGE_KEY =
   "dancikapian:audio-card-coach-v2-dismissed"
 const LOGIN_PROMPT_MIN_DELAY_MS = 5 * 60 * 1000
@@ -147,7 +148,7 @@ function AudioCardInitialLoadingScreen() {
       <div className="w-full max-w-xl text-center">
         <AudioCardMascotBadge
           className="mx-auto max-w-sm"
-          title="词卡小助手正在打开页面"
+          title="园丁鸟正在打开页面"
           description="正在读取词卡状态和邀请信息，请稍等。"
         />
         <div className="mt-5 flex justify-center">
@@ -404,7 +405,7 @@ function AudioCardPendingScreen({
         <aside className="min-w-0">
           <AudioCardMascotBadge
             className="mb-3"
-            title="词卡小助手正在整理"
+            title="园丁鸟正在整理"
             description={
               status === "queued"
                 ? "已经收到扫码访问，正在等绘制任务开始。"

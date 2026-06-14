@@ -3,10 +3,14 @@ import { getUserInvitationSummary } from "@/src/server/services/invitation-servi
 import { getPublicAppOrigin } from "@/src/server/utils/app-origin"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { blockCommercialFeatureInLocalMode } from "@/src/server/utils/local-mode-response"
 import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 export async function GET(request: Request) {
   try {
+    const localModeResponse = blockCommercialFeatureInLocalMode()
+    if (localModeResponse) return localModeResponse
+
     const user = await requireUser()
     const origin = getPublicAppOrigin(request)
     const { searchParams } = new URL(request.url)

@@ -19,6 +19,8 @@ export type SuperadminMetrics = {
   zeroCostGenerations: number
   giftCreditsIssued: number
   giftGenerationCapacity: number
+  dailyLoginGiftIssuedCredits: number
+  dailyLoginGiftExpiredCredits: number
   todayActiveUsers: number
   activeVipUsers: number
   expiredVipUsers: number
@@ -45,6 +47,9 @@ export type SuperadminUserUsage = {
   recentActivityAt: string
   wallet: {
     availableCredits: number
+    dailyGiftCredits: number
+    longTermCredits: number
+    dailyGiftDate: string | null
     totalRechargedCredits: number
     totalConsumedCredits: number
   }

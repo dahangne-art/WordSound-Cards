@@ -13,7 +13,9 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ApiError, apiFetch } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import {
+  DAILY_LOGIN_GIFT_CREDITS,
   GENERATION_COST_CREDITS,
   LAYER_DEMO_IMAGE_COST_CREDITS,
   LAYER_DEMO_VIDEO_COST_CREDITS,
@@ -28,7 +30,7 @@ type LoginCaptcha = {
 type AuthMode = "login" | "register" | "reset"
 type VerificationCodePurpose = "register" | "reset_password"
 
-const LOGIN_MASCOT_IMAGE = "/ip-concepts/ip-login-welcome-peek.jpg"
+const LOGIN_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.login
 
 function readLoginCaptcha(data: unknown): LoginCaptcha | null {
   if (!data || typeof data !== "object") return null
@@ -56,7 +58,7 @@ function readLoginCaptcha(data: unknown): LoginCaptcha | null {
 }
 
 function normalizeNextPath(value: string | null) {
-  const fallback = "/dashboard"
+  const fallback = "/"
   const candidate = value?.trim()
 
   if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) {
@@ -114,10 +116,19 @@ function LoginForm() {
 
   const next = normalizeNextPath(searchParams.get("next"))
   const isLayerDemoLogin = next === "/layer-demo" || next.startsWith("/layer-demo?")
+  const isWordCardLogin = next === "/word-card" || next.startsWith("/word-card?")
+  const layerDemoStarterImageCount = Math.floor(
+    REGISTER_GIFT_CREDITS / LAYER_DEMO_IMAGE_COST_CREDITS,
+  )
+  const starterGenerationCount = Math.floor(
+    REGISTER_GIFT_CREDITS / GENERATION_COST_CREDITS,
+  )
   const modeTitle =
     mode === "login"
       ? isLayerDemoLogin
         ? "登录后生成互动英语图解书"
+        : isWordCardLogin
+          ? "登录后生成英语词卡"
         : "登录账户"
       : mode === "register"
         ? "创建账户"
@@ -125,30 +136,30 @@ function LoginForm() {
   const modeDescription =
     mode === "login"
       ? isLayerDemoLogin
-        ? `登录后生成自己的互动图解书，图片 ${LAYER_DEMO_IMAGE_COST_CREDITS} credits / 张，视频 ${LAYER_DEMO_VIDEO_COST_CREDITS} credits / 条。`
-        : "欢迎回来，继续生成你的教学词卡"
+        ? `登录后生成自己的互动图解书，图片 ${LAYER_DEMO_IMAGE_COST_CREDITS} AI 点 / 张，视频 ${LAYER_DEMO_VIDEO_COST_CREDITS} AI 点 / 条。`
+        : isWordCardLogin
+          ? "欢迎回来，继续生成可播放英语词卡。"
+          : "欢迎回来，继续用园丁生图生成图片素材。"
       : mode === "register"
         ? isLayerDemoLogin
-          ? `注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先生成 ${Math.floor(
-              REGISTER_GIFT_CREDITS / LAYER_DEMO_IMAGE_COST_CREDITS,
-            )} 张图片。`
-          : `注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先体验 ${Math.floor(
-              REGISTER_GIFT_CREDITS / GENERATION_COST_CREDITS,
-            )} 次生成`
-        : "输入绑定手机号，完成验证后设置新密码"
+          ? `注册即赠送 ${REGISTER_GIFT_CREDITS} AI 点，可先生成 ${layerDemoStarterImageCount} 张图片。每日登录再送 ${DAILY_LOGIN_GIFT_CREDITS} 个每日 AI 点，当天有效、不累计。`
+          : `注册即赠送 ${REGISTER_GIFT_CREDITS} AI 点，可先体验 ${starterGenerationCount} 次生成。每日登录再送 ${DAILY_LOGIN_GIFT_CREDITS} 个每日 AI 点，当天有效、不累计。`
+        : "验证手机号后回到你的园丁生图创作工作台。"
   const mascotText =
     mode === "login"
       ? isLayerDemoLogin
         ? "欢迎回来，继续生成你的互动图解书"
-        : "欢迎回来，继续生成你的教学词卡"
+        : isWordCardLogin
+          ? "欢迎回来，继续生成英语词卡"
+          : "欢迎回来，继续用园丁生图生成图片"
       : mode === "register"
         ? isLayerDemoLogin
-          ? "注册后先生成 1 张图解书图片"
-          : "注册后先体验几次生成"
-        : "用手机号验证后设置新密码"
+          ? `注册后先生成 ${layerDemoStarterImageCount} 张图解书图片`
+          : "注册后先体验几次园丁生图"
+        : "验证手机号后回到创作工作台"
   const footerText = isLayerDemoLogin
-    ? `首次使用请先注册，注册即赠送 ${REGISTER_GIFT_CREDITS} credits，可先生成 1 张图片`
-    : `首次使用请先注册，注册即赠送 ${REGISTER_GIFT_CREDITS} credits`
+    ? `首次使用请先注册，注册即赠送 ${REGISTER_GIFT_CREDITS} AI 点，可先生成 ${layerDemoStarterImageCount} 张图片`
+    : `首次使用请先注册，注册即赠送 ${REGISTER_GIFT_CREDITS} AI 点`
 
   useEffect(() => {
     if (ready && user) {
@@ -377,59 +388,44 @@ function LoginForm() {
   const activeSendingCode = sendingCodePurpose === verificationPurpose
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-6 py-12">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-6 py-10 md:py-12">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(245,158,11,0.14),transparent_32%),radial-gradient(circle_at_bottom_left,rgba(15,118,110,0.12),transparent_28%)]" />
       <Link
         href="/"
-        className="relative mb-4 rounded-[1.75rem] border border-border/80 bg-card/90 px-4 py-3 shadow-[0_18px_45px_-30px_rgba(44,33,25,0.9)] transition-transform duration-200 hover:-translate-y-0.5 md:mb-8"
+        className="relative mb-6 inline-flex h-12 items-center rounded-full border border-[#cdeaf6] bg-white/88 px-3 text-foreground shadow-[0_14px_36px_-28px_rgba(14,116,144,0.82)] backdrop-blur transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#8bd8ff] hover:bg-white md:mb-8"
       >
         <BrandLockup
-          caption="Word Card Studio"
-          markClassName="h-12 w-12"
-          titleClassName="text-2xl"
-          captionClassName="text-[10px] sm:text-[11px]"
+          variant="mascot"
+          markClassName="h-8 w-8 rounded-[0.7rem]"
+          titleClassName="text-[1.08rem]"
         />
       </Link>
 
-      <div className="pointer-events-none relative mb-5 h-[108px] w-[108px] overflow-hidden rounded-[2rem] border border-[#eadcc7] bg-[#fffdf7] p-1.5 shadow-[0_22px_52px_-36px_rgba(44,33,25,0.82)] md:hidden">
-        <Image
-          src={LOGIN_MASCOT_IMAGE}
-          alt=""
-          fill
-          sizes="108px"
-          className="object-cover"
-          priority
-        />
-      </div>
-
-      <div className="relative w-full max-w-sm">
-        <div
-          className="pointer-events-none absolute -right-24 top-6 z-0 hidden w-36 rounded-[2rem] border border-[#eadcc7] bg-[#fffdf7] p-2 shadow-[0_28px_70px_-44px_rgba(44,33,25,0.9)] md:block lg:-right-32 lg:w-44"
-          aria-hidden="true"
-        >
-          <div className="relative aspect-square overflow-hidden rounded-[1.5rem]">
+      <div className="relative grid w-full max-w-[42rem] items-start gap-5 md:grid-cols-[minmax(0,24rem)_11rem] md:gap-6">
+        <div className="pointer-events-none order-first mx-auto w-[112px] rounded-[1.65rem] border border-[#cdeaf6] bg-white/88 p-1.5 shadow-[0_18px_48px_-34px_rgba(14,116,144,0.8)] md:order-last md:mx-0 md:mt-8 md:w-full md:rounded-[1.75rem] md:p-2">
+          <div className="relative aspect-square overflow-hidden rounded-[1.25rem] md:rounded-[1.35rem]">
             <Image
               src={LOGIN_MASCOT_IMAGE}
               alt=""
               fill
-              sizes="176px"
+              sizes="(min-width: 768px) 176px, 112px"
               className="object-cover"
               priority
             />
           </div>
-          <div className="mt-2 rounded-2xl bg-[#fff7e8] px-3 py-2 text-xs font-medium text-[#7c5f3c]">
+          <div className="mt-2 hidden rounded-2xl bg-[#e8f8ff] px-3 py-2 text-xs font-medium leading-5 text-[#0f5f82] md:block">
             {mascotText}
           </div>
         </div>
 
-      <div className="relative z-10 overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 shadow-[0_24px_70px_-36px_rgba(44,33,25,0.9)]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(249,115,22,0.12),transparent)]" />
-        <h1 className="font-serif text-2xl font-semibold tracking-tight">
-          {modeTitle}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {modeDescription}
-        </p>
+        <div className="relative z-10 order-last overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 shadow-[0_24px_70px_-36px_rgba(44,33,25,0.9)] md:order-first">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(249,115,22,0.12),transparent)]" />
+          <h1 className="font-serif text-2xl font-semibold tracking-tight">
+            {modeTitle}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {modeDescription}
+          </p>
 
         <Tabs
           value={tabsMode}

@@ -240,6 +240,31 @@
     animation: audio-card-coach-pop 180ms ease-out both;
   }
 
+  .image-studio-scrollbar {
+    scrollbar-color: #8bd8ff #eef8fc;
+    scrollbar-width: thin;
+  }
+
+  .image-studio-scrollbar::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+  }
+
+  .image-studio-scrollbar::-webkit-scrollbar-track {
+    border-radius: 999px;
+    background: #eef8fc;
+  }
+
+  .image-studio-scrollbar::-webkit-scrollbar-thumb {
+    border: 2px solid #eef8fc;
+    border-radius: 999px;
+    background: #73cffa;
+  }
+
+  .image-studio-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #38bdf8;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .audio-card-scan,
     .audio-card-breathe,

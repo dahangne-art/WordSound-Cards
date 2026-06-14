@@ -8,6 +8,7 @@ import {
   getIthnikTextModel,
   getIthnikTextTimeoutMs,
 } from "@/lib/ithnik"
+import { isOpenSourceSingleUserMode } from "@/src/server/config/local-app-settings"
 
 const schema = z.object({
   scene: z.object({
@@ -138,6 +139,13 @@ export async function expandSceneTopic(topic: string) {
   const trimmed = topic.trim()
   if (!trimmed) {
     throw new Error("请输入场景或主题")
+  }
+
+  if (isOpenSourceSingleUserMode()) {
+    const localExpandedScene = buildLocalExpandedScene(trimmed)
+    if (localExpandedScene) {
+      return localExpandedScene
+    }
   }
 
   let data: unknown

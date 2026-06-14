@@ -10,7 +10,7 @@ import {
 import type { PublicAudioCardPayload } from "@/types/generator"
 
 export const metadata: Metadata = {
-  title: "音频词卡 | 词卡工坊",
+  title: "音频词卡 | 园丁AI",
   robots: {
     index: false,
     follow: false,

@@ -1,12 +1,16 @@
 import Image from "next/image"
 
+import {
+  BRAND_DESCRIPTION,
+  BRAND_NAME,
+  BRAND_TITLE,
+  GARDENER_BIRD_ASSETS,
+} from "@/lib/brand-assets"
 import { cn } from "@/lib/utils"
 
-export const BRAND_NAME = "教育工坊"
-export const BRAND_TITLE = `${BRAND_NAME} · 教学素材工作台`
-export const BRAND_DESCRIPTION =
-  "面向老师和家长的中文教育 Web 应用：先整理教学场景与词汇，生成可审阅的英文教学 Prompt，再生成适合课堂与家庭使用的英语单词卡片。"
-export const BRAND_MASCOT_IMAGE = "/ip-concepts/ip-home-hero-assistant.jpg"
+export { BRAND_DESCRIPTION, BRAND_NAME, BRAND_TITLE }
+
+export const BRAND_MASCOT_IMAGE = GARDENER_BIRD_ASSETS.main
 
 type BrandMarkProps = {
   className?: string

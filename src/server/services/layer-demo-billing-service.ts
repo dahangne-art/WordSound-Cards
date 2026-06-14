@@ -9,7 +9,11 @@ import {
   readLayerDemoJob,
   updateLayerDemoJob,
 } from "@/src/server/services/layer-demo-job-store"
-import { applyWalletChange, getWalletByUserId } from "@/src/server/services/wallet-service"
+import {
+  applyWalletChange,
+  applyWalletRefundFromOriginalConsume,
+  getWalletByUserId,
+} from "@/src/server/services/wallet-service"
 import { nowIso } from "@/src/server/utils/time"
 import type { LayerDemoJob, LayerDemoJobType } from "@/types/layer-demo"
 
@@ -278,11 +282,11 @@ export async function refundLayerDemoJob(input: {
 
   const refundedAt = nowIso()
   const ledger = await db.transaction(async (tx: Executor) =>
-    applyWalletChange(tx, {
+    applyWalletRefundFromOriginalConsume(tx, {
       userId: job.billing!.userId,
       changeType: "layer_demo_refund",
-      direction: "in",
       credits: job.billing!.costCredits,
+      originalLedgerNo: job.billing!.ledgerNo,
       remark: trimRemark(input.remark),
     }),
   )
@@ -291,7 +295,7 @@ export async function refundLayerDemoJob(input: {
     ...job.billing,
     status: "refunded" as const,
     refundedAt,
-    refundLedgerNo: ledger.ledgerNo,
+    refundLedgerNo: ledger?.ledgerNo,
   }
 
   await updateLayerDemoJob({

@@ -15,6 +15,8 @@ export async function GET(request: Request) {
       email: searchParams.get("email") ?? undefined,
       status: searchParams.get("status") ?? undefined,
       batchNo: searchParams.get("batchNo") ?? undefined,
+      generationType:
+        searchParams.get("generationType") ?? searchParams.get("type") ?? undefined,
       page,
       pageSize,
     })

@@ -20,6 +20,7 @@ import {
 import { getPublicAppOrigin } from "@/src/server/utils/app-origin"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { fail } from "@/src/server/utils/http"
+import { normalizeGenerationType } from "@/types/generator"
 
 export async function GET(
   request: Request,
@@ -50,6 +51,7 @@ export async function GET(
         fileName ||
         buildGenerationDownloadFileName({
           topic: record.topic,
+          generationType: record.generationType,
           provider: record.provider,
           createdAt: record.createdAt,
           batchIndex: record.batchIndex,
@@ -65,6 +67,9 @@ export async function GET(
     }
 
     if (mode === "download-qr") {
+      if (normalizeGenerationType(record.generationType) === "image") {
+        return fail("通用图片不支持音频卡二维码下载", 400)
+      }
       await assertQrDownloadAllowed(user)
       const origin = getPublicAppOrigin(request)
       const inviteCode = await ensureUserInviteCode(record.userId)

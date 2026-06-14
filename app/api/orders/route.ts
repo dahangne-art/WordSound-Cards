@@ -8,6 +8,7 @@ import {
 } from "@/src/server/services/order-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { blockCommercialFeatureInLocalMode } from "@/src/server/utils/local-mode-response"
 import { parsePaginationParams } from "@/src/server/utils/pagination"
 
 const createOrderSchema = z.object({
@@ -16,6 +17,9 @@ const createOrderSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const localModeResponse = blockCommercialFeatureInLocalMode()
+    if (localModeResponse) return localModeResponse
+
     const user = await requireUser()
     const body = createOrderSchema.parse(await request.json())
     const order = await createCustomRechargeOrder({
@@ -41,6 +45,9 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
+    const localModeResponse = blockCommercialFeatureInLocalMode()
+    if (localModeResponse) return localModeResponse
+
     const user = await requireUser()
     const { searchParams } = new URL(request.url)
     const { page, pageSize } = parsePaginationParams(searchParams)

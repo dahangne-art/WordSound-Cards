@@ -236,7 +236,14 @@ export function SuperadminDashboard() {
         {
           label: "赠送额度折算",
           value: formatNumber(metrics.giftGenerationCapacity),
-          description: `已发放 ${formatNumber(metrics.giftCreditsIssued)} credits`,
+          description: `已发放 ${formatNumber(metrics.giftCreditsIssued)} AI 点`,
+          icon: Gift,
+          tone: "warn" as const,
+        },
+        {
+          label: "每日赠送",
+          value: formatNumber(metrics.dailyLoginGiftIssuedCredits),
+          description: `已过期 ${formatNumber(metrics.dailyLoginGiftExpiredCredits)} AI 点`,
           icon: Gift,
           tone: "warn" as const,
         },

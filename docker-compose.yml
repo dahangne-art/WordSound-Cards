@@ -1,0 +1,43 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dancikapian-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: word_cards
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dancikapian-app
+    restart: unless-stopped
+    depends_on:
+      - mysql
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      OPEN_SOURCE_SINGLE_USER: "true"
+      LOCAL_APP_DATA_DIR: /app/data
+      LOCAL_APP_SETTINGS_PATH: /app/data/app-settings.json
+      DATABASE_URL: mysql://root:password@mysql:3306/word_cards
+      APP_BASE_URL: http://localhost:${APP_PORT:-3000}
+      SESSION_SECRET: change-me-to-a-long-random-string
+      SESSION_COOKIE_NAME: word_cards_session
+      NEXT_PUBLIC_SITE_URL: http://localhost:${APP_PORT:-3000}
+    volumes:
+      - app_data:/app/data
+      - uploads_data:/app/public/uploads
+    command: sh -lc "node scripts/wait-for-mysql.mjs && pnpm db:init && pnpm run start"
+
+volumes:
+  mysql_data:
+  app_data:
+  uploads_data:

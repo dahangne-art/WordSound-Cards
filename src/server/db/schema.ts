@@ -6,6 +6,7 @@ import {
   json,
   longtext,
   mysqlTable,
+  primaryKey,
   text,
   uniqueIndex,
   varchar,
@@ -117,6 +118,8 @@ export const wallets = mysqlTable(
     id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
     userId: bigint("user_id", { mode: "number", unsigned: true }).notNull(),
     availableCredits: int("available_credits").notNull().default(0),
+    dailyGiftCredits: int("daily_gift_credits").notNull().default(0),
+    dailyGiftDate: varchar("daily_gift_date", { length: 10 }),
     totalRechargedCredits: int("total_recharged_credits").notNull().default(0),
     totalConsumedCredits: int("total_consumed_credits").notNull().default(0),
     createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
@@ -513,6 +516,9 @@ export const generationBatches = mysqlTable(
     requestId: varchar("request_id", { length: 64 }).notNull(),
     userId: bigint("user_id", { mode: "number", unsigned: true }).notNull(),
     title: varchar("title", { length: 120 }).notNull(),
+    generationType: varchar("generation_type", { length: 30 })
+      .notNull()
+      .default("vocab_card"),
     style: varchar("style", { length: 50 }).notNull(),
     provider: varchar("provider", { length: 30 }).notNull().default("gemini"),
     watermarkEnabled: int("watermark_enabled").notNull().default(0),
@@ -543,6 +549,10 @@ export const generationBatches = mysqlTable(
     statusUpdatedIdx: index("idx_generation_batches_status_updated").on(
       table.status,
       table.updatedAt,
+    ),
+    typeCreatedIdx: index("idx_generation_batches_type_created").on(
+      table.generationType,
+      table.createdAt,
     ),
   }),
 )
@@ -583,6 +593,9 @@ export const generationRecords = mysqlTable(
     qualityStatus: varchar("quality_status", { length: 30 })
       .notNull()
       .default("normal"),
+    generationType: varchar("generation_type", { length: 30 })
+      .notNull()
+      .default("vocab_card"),
     topic: text("topic").notNull(),
     style: varchar("style", { length: 50 }).notNull(),
     provider: varchar("provider", { length: 30 }).notNull().default("gemini"),
@@ -641,6 +654,115 @@ export const generationRecords = mysqlTable(
     statusCreatedIdx: index("idx_generation_records_status_created_at").on(
       table.status,
       table.createdAt,
+    ),
+    typeCreatedIdx: index("idx_generation_records_type_created").on(
+      table.generationType,
+      table.createdAt,
+    ),
+  }),
+)
+
+export const promptGalleryItems = mysqlTable(
+  "prompt_gallery_items",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    slug: varchar("slug", { length: 160 }).notNull(),
+    source: varchar("source", { length: 80 }).notNull(),
+    sourceExternalId: varchar("source_external_id", { length: 80 }),
+    model: varchar("model", { length: 80 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description"),
+    prompt: longtext("prompt").notNull(),
+    translatedPrompt: longtext("translated_prompt"),
+    language: varchar("language", { length: 20 }).notNull().default("zh"),
+    authorName: varchar("author_name", { length: 120 }),
+    authorLink: varchar("author_link", { length: 500 }),
+    sourceLink: varchar("source_link", { length: 500 }),
+    license: varchar("license", { length: 80 }),
+    needReferenceImages: int("need_reference_images").notNull().default(0),
+    featured: int("featured").notNull().default(0),
+    status: varchar("status", { length: 30 }).notNull().default("draft"),
+    sortOrder: int("sort_order").notNull().default(0),
+    metadataJson: json("metadata_json").$type<Record<string, unknown> | null>(),
+    publishedAt: datetime("published_at", { mode: "string", fsp: 3 }),
+    createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
+    updatedAt: datetime("updated_at", { mode: "string", fsp: 3 }).notNull(),
+  },
+  (table) => ({
+    slugUnique: uniqueIndex("uk_prompt_gallery_items_slug").on(table.slug),
+    sourceExternalUnique: uniqueIndex("uk_prompt_gallery_source_external").on(
+      table.source,
+      table.sourceExternalId,
+    ),
+    statusFeaturedSortIdx: index("idx_prompt_gallery_status_featured_sort").on(
+      table.status,
+      table.featured,
+      table.sortOrder,
+    ),
+    modelStatusIdx: index("idx_prompt_gallery_model_status").on(
+      table.model,
+      table.status,
+    ),
+    createdIdx: index("idx_prompt_gallery_created").on(table.createdAt),
+  }),
+)
+
+export const promptGalleryImages = mysqlTable(
+  "prompt_gallery_images",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    itemId: bigint("item_id", { mode: "number", unsigned: true }).notNull(),
+    imageUrl: varchar("image_url", { length: 800 }).notNull(),
+    localImageUrl: varchar("local_image_url", { length: 800 }),
+    width: int("width", { unsigned: true }),
+    height: int("height", { unsigned: true }),
+    alt: varchar("alt", { length: 300 }),
+    sortOrder: int("sort_order").notNull().default(0),
+    createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
+  },
+  (table) => ({
+    itemSortIdx: index("idx_prompt_gallery_images_item_sort").on(
+      table.itemId,
+      table.sortOrder,
+    ),
+  }),
+)
+
+export const promptGalleryCategories = mysqlTable(
+  "prompt_gallery_categories",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    slug: varchar("slug", { length: 120 }).notNull(),
+    title: varchar("title", { length: 120 }).notNull(),
+    groupKey: varchar("group_key", { length: 40 }).notNull(),
+    parentId: bigint("parent_id", { mode: "number", unsigned: true }),
+    sortOrder: int("sort_order").notNull().default(0),
+    status: varchar("status", { length: 30 }).notNull().default("active"),
+    createdAt: datetime("created_at", { mode: "string", fsp: 3 }).notNull(),
+    updatedAt: datetime("updated_at", { mode: "string", fsp: 3 }).notNull(),
+  },
+  (table) => ({
+    slugUnique: uniqueIndex("uk_prompt_gallery_categories_slug").on(table.slug),
+    groupSortIdx: index("idx_prompt_gallery_categories_group_sort").on(
+      table.groupKey,
+      table.sortOrder,
+    ),
+  }),
+)
+
+export const promptGalleryItemCategories = mysqlTable(
+  "prompt_gallery_item_categories",
+  {
+    itemId: bigint("item_id", { mode: "number", unsigned: true }).notNull(),
+    categoryId: bigint("category_id", { mode: "number", unsigned: true }).notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      columns: [table.itemId, table.categoryId],
+      name: "pk_prompt_gallery_item_categories",
+    }),
+    categoryIdx: index("idx_prompt_gallery_item_categories_category").on(
+      table.categoryId,
     ),
   }),
 )
@@ -955,6 +1077,13 @@ export const creditLedger = mysqlTable(
     changeType: varchar("change_type", { length: 30 }).notNull(),
     direction: varchar("direction", { length: 10 }).notNull(),
     credits: int("credits", { unsigned: true }).notNull(),
+    dailyGiftCredits: int("daily_gift_credits", { unsigned: true })
+      .notNull()
+      .default(0),
+    permanentCredits: int("permanent_credits", { unsigned: true })
+      .notNull()
+      .default(0),
+    dailyGiftDate: varchar("daily_gift_date", { length: 10 }),
     balanceBefore: int("balance_before").notNull(),
     balanceAfter: int("balance_after").notNull(),
     relatedOrderId: bigint("related_order_id", { mode: "number", unsigned: true }),

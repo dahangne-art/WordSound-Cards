@@ -1,4 +1,5 @@
 import type { ImageAspectRatio, ImageProvider } from "@/types/generator"
+import { readRuntimeEnv } from "@/src/server/config/local-app-settings"
 
 type IthnikRole = "system" | "user" | "assistant"
 type IthnikGatewayScope = "text" | "image"
@@ -30,6 +31,7 @@ type IthnikChatResult = {
 type IthnikImageOptions = {
   provider: ImageProvider
   prompt: string
+  referenceImageUrls?: string[]
   aspectRatio?: ImageAspectRatio
   size?: string
   model?: string
@@ -60,7 +62,7 @@ const DEFAULT_IMAGE_MODELS: Record<ImageProvider, string> = {
   openai: "gpt-image-2",
 }
 
-const DEFAULT_TEXT_MODEL = "deepseek-v3.2"
+const DEFAULT_TEXT_MODEL = "deepseek-v4-flash"
 
 export class IthnikError extends Error {
   status: number
@@ -87,14 +89,7 @@ export class IthnikError extends Error {
 }
 
 function readGatewayEnv(...names: string[]) {
-  for (const name of names) {
-    const value = process.env[name]?.trim()
-    if (value) {
-      return value
-    }
-  }
-
-  return null
+  return readRuntimeEnv(...names)
 }
 
 export function getIthnikBaseUrl(
@@ -351,6 +346,22 @@ async function createIthnikOpenAiImageCompletion(
   options: IthnikImageOptions,
 ): Promise<IthnikChatResult> {
   const model = options.model ?? getIthnikImageModel(options.provider)
+  const referenceImageUrls = (options.referenceImageUrls ?? [])
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+  const content: IthnikMessage["content"] = referenceImageUrls.length
+    ? [
+        {
+          type: "text",
+          text: options.prompt,
+        },
+        ...referenceImageUrls.map((url) => ({
+          type: "image_url",
+          image_url: { url },
+        })),
+      ]
+    : options.prompt
   const { data, requestId } = await createIthnikChatCompletion({
     model,
     gateway: "image",
@@ -363,7 +374,7 @@ async function createIthnikOpenAiImageCompletion(
     messages: [
       {
         role: "user",
-        content: options.prompt,
+        content,
       },
     ],
   })
@@ -387,6 +398,22 @@ async function createIthnikGeminiImageCompletionOnce(
 ): Promise<IthnikChatResult> {
   const apiKey = getGatewayApiKey("image", "gemini", options.apiKeyEnvNames)
   const model = options.model ?? getIthnikImageModel("gemini")
+  const referenceImageUrls = (options.referenceImageUrls ?? [])
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+  const openAiContent: IthnikMessage["content"] = referenceImageUrls.length
+    ? [
+        {
+          type: "text",
+          text: options.prompt,
+        },
+        ...referenceImageUrls.map((url) => ({
+          type: "image_url",
+          image_url: { url },
+        })),
+      ]
+    : options.prompt
   const response = await fetch(
     buildGeminiGenerateContentUrl(model, options.baseUrl),
     {
@@ -403,13 +430,19 @@ async function createIthnikGeminiImageCompletionOnce(
               {
                 text: options.prompt,
               },
+              ...referenceImageUrls.map((url) => ({
+                fileData: {
+                  mimeType: "image/png",
+                  fileUri: url,
+                },
+              })),
             ],
           },
         ],
         messages: [
           {
             role: "user",
-            content: options.prompt,
+            content: openAiContent,
           },
         ],
         stream: false,

@@ -19,12 +19,14 @@ import {
   type PaddleOcrItem,
 } from "@/src/server/integrations/ocr/paddleocr-card"
 import { nowIso } from "@/src/server/utils/time"
+import { normalizeGenerationType } from "@/types/generator"
 import type {
   ExpandedScene,
   GenerationInteractiveExtraWordPayload,
   GenerationInteractiveMapPayload,
   GenerationInteractiveMissingWordPayload,
   GenerationInteractiveWordPayload,
+  GenerationType,
   NormalizedBox,
   PixelBox,
   WordItem,
@@ -51,6 +53,7 @@ type InteractiveMapBuildCandidate = {
   id: number
   status: string
   imageUrl: string | null
+  generationType?: GenerationType | string | null
   interactiveMap: GenerationInteractiveMapPayload | null
   updatedAt: string
 }
@@ -124,6 +127,7 @@ function isGenerationInteractiveMapRetryCoolingDown(updatedAt: string) {
 export function shouldQueueGenerationInteractiveMapBuild(
   row: Omit<InteractiveMapBuildCandidate, "id">,
 ) {
+  if (normalizeGenerationType(row.generationType) !== "vocab_card") return false
   if (row.status !== "success" || !row.imageUrl) return false
   if (hasCompleteGenerationInteractiveMap(row.interactiveMap)) return false
 
@@ -839,6 +843,7 @@ export async function buildMissingGenerationInteractiveMapsForBatch(
       id: generationRecords.id,
       status: generationRecords.status,
       imageUrl: generationRecords.imageUrl,
+      generationType: generationRecords.generationType,
       interactiveMap: generationRecords.interactiveMap,
       updatedAt: generationRecords.updatedAt,
     })
@@ -861,6 +866,9 @@ export async function buildMissingGenerationInteractiveMapsForBatch(
 }
 
 function getSkipReason(record: GenerationRecordRow) {
+  if (normalizeGenerationType(record.generationType) !== "vocab_card") {
+    return "generation is not a vocab card"
+  }
   if (record.status !== "success" && record.status !== "processing") {
     return "generation is not ready"
   }
@@ -872,6 +880,10 @@ function getSkipReason(record: GenerationRecordRow) {
 }
 
 function buildInteractiveMapInput(record: GenerationRecordRow) {
+  if (normalizeGenerationType(record.generationType) !== "vocab_card") {
+    return null
+  }
+
   const expectedWords = readExpectedWords(record.expandResult)
   if (
     (record.status !== "success" && record.status !== "processing") ||

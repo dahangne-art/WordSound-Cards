@@ -28,6 +28,7 @@ export function VariantCountSelect({
   disabled,
   triggerPrefix,
   triggerClassName,
+  compactOnMobile = false,
   tooltipMode = "single",
   onChange,
 }: {
@@ -36,6 +37,7 @@ export function VariantCountSelect({
   disabled?: boolean
   triggerPrefix?: string
   triggerClassName?: string
+  compactOnMobile?: boolean
   tooltipMode?: "single" | "batch"
   onChange: (value: GenerationVariantCount) => void
 }) {
@@ -55,6 +57,7 @@ export function VariantCountSelect({
             size="sm"
             className={cn(
               "h-9 min-w-[6.75rem] rounded-full border-border bg-secondary/40 px-3 text-xs shadow-none sm:text-sm",
+              compactOnMobile && "min-w-0 px-2.5 sm:min-w-[6.75rem] sm:px-3",
               triggerClassName,
             )}
             aria-label="选择出图数量"
@@ -62,7 +65,12 @@ export function VariantCountSelect({
             <span data-slot="select-value" className="flex items-center gap-2">
               {triggerPrefix ? (
                 <>
-                  <span className="text-xs text-muted-foreground">
+                  <span
+                    className={cn(
+                      "text-xs text-muted-foreground",
+                      compactOnMobile && "hidden sm:inline",
+                    )}
+                  >
                     {triggerPrefix}
                   </span>
                   <span className="font-medium">{selectedOption.label}</span>
@@ -70,7 +78,14 @@ export function VariantCountSelect({
               ) : (
                 <>
                   <span className="font-medium">{selectedOption.label}</span>
-                  <span className="text-xs text-muted-foreground">出图</span>
+                  <span
+                    className={cn(
+                      "text-xs text-muted-foreground",
+                      compactOnMobile && "hidden sm:inline",
+                    )}
+                  >
+                    出图
+                  </span>
                 </>
               )}
             </span>

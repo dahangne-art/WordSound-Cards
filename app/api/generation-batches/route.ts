@@ -2,8 +2,10 @@ import { after } from "next/server"
 import { z } from "zod"
 
 import {
+  GENERATION_TYPE_VALUES,
   IMAGE_ASPECT_RATIO_VALUES,
   IMAGE_PROVIDER_VALUES,
+  normalizeGenerationType,
 } from "@/types/generator"
 import { requireUser } from "@/src/server/auth/session"
 import {
@@ -19,7 +21,9 @@ import type { GenerationVariantCount } from "@/lib/packages"
 const styleSchema = z.enum(["scene", "cross-section", "cartoon"])
 
 const createBatchItemSchema = z.object({
-  topic: z.string().trim().min(1),
+  topic: z.string().trim().optional(),
+  prompt: z.string().trim().optional(),
+  generationType: z.enum(GENERATION_TYPE_VALUES).optional(),
   style: styleSchema.optional(),
   provider: z.enum(IMAGE_PROVIDER_VALUES).optional(),
   aspectRatio: z.enum(IMAGE_ASPECT_RATIO_VALUES).optional(),
@@ -27,6 +31,7 @@ const createBatchItemSchema = z.object({
 
 const createBatchSchema = z
   .object({
+    generationType: z.enum(GENERATION_TYPE_VALUES).optional().default("vocab_card"),
     topics: z.array(z.string()).min(2).max(20).optional(),
     items: z.array(createBatchItemSchema).min(2).max(20).optional(),
     style: styleSchema,
@@ -36,8 +41,37 @@ const createBatchSchema = z
     requestId: z.string().trim().min(6).max(48),
     watermarkEnabled: z.boolean().optional().default(false),
   })
-  .refine((value) => Boolean(value.items?.length || value.topics?.length), {
-    message: "至少需要 2 个主题",
+  .superRefine((value, ctx) => {
+    if (!value.items?.length && !value.topics?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "至少需要 2 个主题",
+      })
+      return
+    }
+
+    if (value.items?.length) {
+      value.items.forEach((item, index) => {
+        const itemType = value.generationType
+        const hasPrompt = Boolean(item.prompt?.trim())
+        const hasTopic = Boolean(item.topic?.trim())
+
+        if (itemType === "image" && !hasPrompt && !hasTopic) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["items", index, "prompt"],
+            message: "请输入图片提示词",
+          })
+        }
+        if (itemType === "vocab_card" && !hasTopic) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["items", index, "topic"],
+            message: "请输入主题",
+          })
+        }
+      })
+    }
   })
 
 function isClientAbortError(error: unknown) {
@@ -65,6 +99,7 @@ export async function POST(request: Request) {
       variantCount: body.variantCount as GenerationVariantCount,
       requestId: body.requestId,
       watermarkEnabled: body.watermarkEnabled,
+      generationType: body.generationType,
     })
 
     if (shouldProcess) {
@@ -125,10 +160,17 @@ export async function GET(request: Request) {
     const { page, pageSize } = parsePaginationParams(searchParams, {
       maxPageSize: 50,
     })
+    const generationTypeParam =
+      searchParams.get("generationType") ?? searchParams.get("type")
+    const generationType =
+      generationTypeParam === "image" || generationTypeParam === "vocab_card"
+        ? normalizeGenerationType(generationTypeParam)
+        : undefined
     const result = await listGenerationBatchesByUser({
       userId: user.id,
       page,
       pageSize,
+      generationType,
     })
 
     return ok(

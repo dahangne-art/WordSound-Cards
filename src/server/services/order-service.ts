@@ -23,15 +23,15 @@ import { getMembershipPlanById } from "@/src/server/services/membership-plan-ser
 
 function assertValidRechargeCredits(credits: number) {
   if (!Number.isInteger(credits) || credits <= 0) {
-    throw new Error("充值积分必须是正整数")
+    throw new Error("充值 AI 点必须是正整数")
   }
 
   if (credits < CUSTOM_RECHARGE_MIN_CREDITS) {
-    throw new Error(`单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} credits`)
+    throw new Error(`单次充值至少 ${CUSTOM_RECHARGE_MIN_CREDITS} 个 AI 点`)
   }
 
   if (credits > CUSTOM_RECHARGE_MAX_CREDITS) {
-    throw new Error(`单次充值最多 ${CUSTOM_RECHARGE_MAX_CREDITS} credits`)
+    throw new Error(`单次充值最多 ${CUSTOM_RECHARGE_MAX_CREDITS} 个 AI 点`)
   }
 }
 
@@ -50,7 +50,7 @@ export async function createCustomRechargeOrder(input: {
     orderNo,
     userId: input.userId,
     packageId: null,
-    packageNameSnapshot: `自定义充值 ${input.credits} credits`,
+    packageNameSnapshot: `自定义充值 ${input.credits} 个 AI 点`,
     orderType: "credit_recharge",
     status: "pending",
     amountFen: input.credits * CREDIT_UNIT_PRICE_FEN,

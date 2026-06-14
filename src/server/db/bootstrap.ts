@@ -1,5 +1,6 @@
 import "server-only"
 
+import { readdir } from "node:fs/promises"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
@@ -140,18 +141,25 @@ async function executeSchemaStatement(statement: string) {
 }
 
 async function applySchemaFileDdl() {
-  const sqlPath = resolve(process.cwd(), "drizzle/0001_init.sql")
-  const sql = await readFile(sqlPath, "utf8")
+  const drizzleDir = resolve(process.cwd(), "drizzle")
+  const sqlFiles = (await readdir(drizzleDir))
+    .filter((file) => file.toLowerCase().endsWith(".sql"))
+    .sort((left, right) => left.localeCompare(right))
 
-  for (const statement of splitSqlStatements(sql)) {
-    if (
-      !/^CREATE TABLE IF NOT EXISTS\s+/i.test(statement) &&
-      !/^ALTER TABLE\s+/i.test(statement)
-    ) {
-      continue
+  for (const file of sqlFiles) {
+    const sqlPath = resolve(drizzleDir, file)
+    const sql = await readFile(sqlPath, "utf8")
+
+    for (const statement of splitSqlStatements(sql)) {
+      if (
+        !/^CREATE TABLE IF NOT EXISTS\s+/i.test(statement) &&
+        !/^ALTER TABLE\s+/i.test(statement)
+      ) {
+        continue
+      }
+
+      await executeSchemaStatement(statement)
     }
-
-    await executeSchemaStatement(statement)
   }
 }
 

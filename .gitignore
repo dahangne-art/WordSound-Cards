@@ -46,9 +46,17 @@ public/uploads/layer-demo-transitions/
 
 # Local deployment/test artifacts
 _baota_release/
+_vendor_cache/
+_release/
+data/
 *-response.json
 *-payload.json
 airport-vocab-gpt-image-2-1536x864.png
 enterprise-float-*.png
 variant-dropdown-*.png
+dancikapian-*.png
+mobile-homepage.png
+reference-image-composer.png
+open-source-local-deploy-*.png
+docs/assets/open-source-local-deploy/
 .gstack/

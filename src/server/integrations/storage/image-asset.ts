@@ -3,6 +3,8 @@ import "server-only"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 
+import { getLocalUploadsDir } from "@/src/server/config/local-paths"
+
 export type ImageAsset = {
   buffer: Buffer
   mediaType: string
@@ -39,8 +41,11 @@ async function resolveLocalPublicImageAsset(input: string): Promise<ImageAsset |
     return null
   }
 
-  const relativePath = normalizedPath.replace(/^\/+/, "")
-  const absPath = path.join(process.cwd(), "public", ...relativePath.split("/"))
+  const relativeSegments = normalizedPath.replace(/^\/+/, "").split("/")
+  const absPath =
+    relativeSegments[0] === "uploads"
+      ? path.join(getLocalUploadsDir(), ...relativeSegments.slice(1))
+      : path.join(process.cwd(), "public", ...relativeSegments)
 
   const buffer = await readFile(absPath)
   return {

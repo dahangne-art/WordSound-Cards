@@ -22,7 +22,6 @@ import {
   getBatchTopicValidation,
   parseBatchTopics,
 } from "@/components/generation/batch-topic-editor"
-import { BatchWatermarkRow } from "@/components/generation/batch-watermark-row"
 import { BatchResultPanel } from "@/components/generation/batch-result-panel"
 import {
   GenerationQualityFeedbackDialog,
@@ -77,6 +76,7 @@ import {
   getAudioCardPageUrl,
   getGenerationAssetUrl,
 } from "@/lib/generation-assets"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
@@ -103,10 +103,10 @@ import {
   type GenerationBatchCreateItem,
   type GenerationStatus,
   type GenerationInteractiveMapPayload,
+  type GenerationType,
   type ImageAspectRatio,
   type ImageProvider,
 } from "@/types/generator"
-import type { User } from "@/types/user"
 
 type Stage = "idle" | "expanding" | "drawing" | "done" | "error"
 type WorkbenchMode = "single" | "batch"
@@ -124,6 +124,7 @@ type GenerationResultItem = GenerationVariantPanelItem
 
 type BatchGenerationRequest = {
   items: GenerationBatchCreateItem[]
+  generationType: GenerationType
   style: CardStyle
   provider: ImageProvider
   aspectRatio: ImageAspectRatio
@@ -181,12 +182,26 @@ const DEMO_IMAGES = [
     hint: "steamer / plate / chopsticks",
   },
 ]
+const LOCAL_TRY_NOW_TOPIC =
+  [
+    "森林课堂场景词卡",
+    "1. forest [ˈfɔːrɪst] 森林",
+    "2. tree [triː] 树",
+    "3. river [ˈrɪvər] 河流",
+    "4. bird [bɜːrd] 鸟",
+    "5. flower [ˈflaʊər] 花",
+    "6. butterfly [ˈbʌtərflaɪ] 蝴蝶",
+    "7. mushroom [ˈmʌʃruːm] 蘑菇",
+    "8. leaf [liːf] 树叶",
+    "9. sunshine [ˈsʌnʃaɪn] 阳光",
+    "10. path [pæθ] 小路",
+  ].join("\n")
 const AUDIO_CARD_ANNOUNCEMENT_STORAGE_KEY =
   "word-card-audio-card-announcement-dismissed"
 const IP_ASSETS = {
-  homeHero: "/ip-concepts/ip-home-hero-assistant.jpg",
-  generating: "/ip-concepts/ip-generating-loading.jpg",
-  audioAnnouncement: "/ip-concepts/ip-audio-card-announcement.png",
+  homeHero: GARDENER_BIRD_ASSETS.hero,
+  generating: GARDENER_BIRD_ASSETS.generating,
+  audioAnnouncement: GARDENER_BIRD_ASSETS.audio,
 }
 
 function sleep(ms: number) {
@@ -238,6 +253,7 @@ function mapGenerationResult(input: {
   variantCount?: number | null
   variantTotalCostCredits?: number | null
   title?: string
+  generationType?: string
   topic: string
   style?: string
   provider?: ImageProvider
@@ -258,6 +274,7 @@ function mapGenerationResult(input: {
     variantGroupNo: input.variantGroupNo ?? null,
     variantIndex: input.variantIndex ?? null,
     variantCount: input.variantCount ?? null,
+    generationType: input.generationType ?? "vocab_card",
     title: input.title ?? input.topic,
     topic: input.topic,
     style: input.style,
@@ -282,40 +299,27 @@ function getQualityRegenerationMessage(
   return `${prefix}，正在免费重新生成，第 ${index}/5 次。`
 }
 
-function hasActiveVip(user: User) {
-  if (user.vipTier !== "vip" && user.vipTier !== "super") return false
-  if (!user.vipExpireAt) return false
-  return new Date(user.vipExpireAt).getTime() > Date.now()
-}
-
-function canUseGenerationWatermark(user: User | null) {
-  return Boolean(user && hasActiveVip(user) && user.watermark.logoUrl)
-}
-
-function getDefaultWatermarkEnabled(user: User | null) {
-  return Boolean(
-    user &&
-      user.watermark.enabled &&
-      user.watermark.logoUrl &&
-      hasActiveVip(user),
-  )
-}
-
-function formatWatermarkChoice(enabled: boolean) {
-  return `机构水印：${enabled ? "已添加" : "不添加"}。`
-}
-
-export function Workbench() {
+export function Workbench({
+  initialLocalMode = false,
+}: {
+  initialLocalMode?: boolean
+}) {
   const router = useRouter()
-  const { user, balance, ready, refresh, refreshAccount, refreshGenerations } =
-    useAuth()
+  const {
+    user,
+    localMode: authLocalMode,
+    balance,
+    ready,
+    refresh,
+    refreshAccount,
+    refreshGenerations,
+  } = useAuth()
+  const localMode = initialLocalMode || authLocalMode
 
   const [input, setInput] = useState("")
   const [mode, setMode] = useState<WorkbenchMode>("single")
   const [batchInput, setBatchInput] = useState("")
   const [batchTopicDrafts, setBatchTopicDrafts] = useState<BatchTopicDraft[]>([])
-  const [singleWatermarkEnabled, setSingleWatermarkEnabled] = useState(false)
-  const [batchWatermarkEnabled, setBatchWatermarkEnabled] = useState(false)
   const [style, setStyle] = useState<CardStyle>(DEFAULT_STYLE)
   const [provider, setProvider] = useState<ImageProvider>(DEFAULT_IMAGE_PROVIDER)
   const [variantCount, setVariantCount] =
@@ -359,7 +363,7 @@ export function Workbench() {
 
   const handleBatchSessionExpired = useCallback(() => {
     setError("登录状态已失效，请重新登录")
-    router.push("/login?next=/")
+    router.push("/login?next=/word-card")
   }, [router])
 
   const refreshBatchContext = useCallback(async () => {
@@ -442,7 +446,6 @@ export function Workbench() {
     !batchValidation &&
     !batchInsufficient &&
     !batchBusy
-  const canUseWatermark = canUseGenerationWatermark(user)
   const selectedAspectRatioOption = getAspectRatioOption(aspectRatio)
 
   useEffect(() => {
@@ -450,6 +453,7 @@ export function Workbench() {
   }, [mode])
 
   useEffect(() => {
+    if (!ready) return
     try {
       if (window.localStorage.getItem(AUDIO_CARD_ANNOUNCEMENT_STORAGE_KEY)) {
         return
@@ -459,7 +463,7 @@ export function Workbench() {
     }
 
     setAudioCardAnnouncementOpen(true)
-  }, [])
+  }, [ready])
 
   useEffect(() => {
     currentBatchNoRef.current = batch?.batchNo ?? null
@@ -507,7 +511,7 @@ export function Workbench() {
   }, [batch, showModelBusyFailure])
 
   useEffect(() => {
-    if (hasVariantActivity || busy) return
+    if (localMode || hasVariantActivity || busy) return
     const timer = window.setInterval(() => {
       setDemoIndex((index) => (index + 1) % DEMO_IMAGES.length)
     }, 5000)
@@ -515,7 +519,7 @@ export function Workbench() {
     return () => {
       window.clearInterval(timer)
     }
-  }, [busy, hasVariantActivity])
+  }, [busy, hasVariantActivity, localMode])
 
   useEffect(() => {
     if (!resultItems.length) return
@@ -549,12 +553,7 @@ export function Workbench() {
   useEffect(() => {
     if (!user) return
     const draft = loadDraft()
-    if (!draft) {
-      const defaultWatermarkEnabled = getDefaultWatermarkEnabled(user)
-      setSingleWatermarkEnabled(defaultWatermarkEnabled)
-      setBatchWatermarkEnabled(defaultWatermarkEnabled)
-      return
-    }
+    if (!draft) return
 
     workbenchModeRef.current = draft.mode
     setMode(draft.mode)
@@ -582,23 +581,7 @@ export function Workbench() {
         ? draft.aspectRatio
         : DEFAULT_IMAGE_ASPECT_RATIO,
     )
-    setSingleWatermarkEnabled(
-      Boolean(draft.singleWatermarkEnabled ?? getDefaultWatermarkEnabled(user)) &&
-        canUseGenerationWatermark(user),
-    )
-    setBatchWatermarkEnabled(
-      Boolean(draft.batchWatermarkEnabled) && canUseGenerationWatermark(user),
-    )
   }, [loadDraft, user?.id])
-
-  useEffect(() => {
-    if (!canUseWatermark && singleWatermarkEnabled) {
-      setSingleWatermarkEnabled(false)
-    }
-    if (!canUseWatermark && batchWatermarkEnabled) {
-      setBatchWatermarkEnabled(false)
-    }
-  }, [batchWatermarkEnabled, canUseWatermark, singleWatermarkEnabled])
 
   useEffect(() => {
     setBatchTopicDrafts((current) =>
@@ -640,8 +623,8 @@ export function Workbench() {
         aspectRatio,
         variantCount,
         batchVariantCount,
-        singleWatermarkEnabled,
-        batchWatermarkEnabled,
+        singleWatermarkEnabled: false,
+        batchWatermarkEnabled: false,
       })
     }, 500)
 
@@ -651,8 +634,6 @@ export function Workbench() {
   }, [
     batchInput,
     batchTopicDrafts,
-    batchWatermarkEnabled,
-    singleWatermarkEnabled,
     aspectRatio,
     input,
     mode,
@@ -719,16 +700,14 @@ export function Workbench() {
     overrideProvider?: ImageProvider,
     overrideAspectRatio?: ImageAspectRatio,
     overrideVariantCount?: GenerationVariantCount,
-    overrideWatermarkEnabled?: boolean,
+    _overrideWatermarkEnabled?: boolean,
   ) {
     const topic = (overrideInput ?? input).trim()
     const currentStyle = overrideStyle ?? style
     const currentProvider = overrideProvider ?? provider
     const currentAspectRatio = overrideAspectRatio ?? aspectRatio
     const currentVariantCount = overrideVariantCount ?? variantCount
-    const currentWatermarkEnabled = Boolean(
-      (overrideWatermarkEnabled ?? singleWatermarkEnabled) && canUseWatermark,
-    )
+    const currentWatermarkEnabled = false
     const currentCost = getGenerationVariantTotalCost(
       currentProvider,
       currentVariantCount,
@@ -737,7 +716,7 @@ export function Workbench() {
     if (!topic || busy) return
 
     if (!user) {
-      router.push("/login?next=/")
+      router.push("/login?next=/word-card")
       return
     }
 
@@ -763,7 +742,7 @@ export function Workbench() {
     if (batchBusy) return
 
     if (!user) {
-      router.push("/login?next=/")
+      router.push("/login?next=/word-card")
       return
     }
 
@@ -787,13 +766,15 @@ export function Workbench() {
     setPendingBatchRequest({
       items: validBatchTopics.map((item) => ({
         topic: item.topic,
+        generationType: "vocab_card",
         style: item.style,
         provider: item.provider,
       })),
+      generationType: "vocab_card",
       style,
       provider,
       aspectRatio,
-      watermarkEnabled: batchWatermarkEnabled && canUseWatermark,
+      watermarkEnabled: false,
       variantCount: batchVariantCount,
     })
     setGenerationNoticeOpen(true)
@@ -859,9 +840,7 @@ export function Workbench() {
     const currentProvider = request?.provider ?? provider
     const currentAspectRatio = request?.aspectRatio ?? aspectRatio
     const currentVariantCount = request?.variantCount ?? variantCount
-    const currentWatermarkEnabled = Boolean(
-      (request?.watermarkEnabled ?? singleWatermarkEnabled) && canUseWatermark,
-    )
+    const currentWatermarkEnabled = false
     const currentCost = getGenerationVariantTotalCost(
       currentProvider,
       currentVariantCount,
@@ -870,7 +849,7 @@ export function Workbench() {
     if (!topic || busy) return
 
     if (!user) {
-      router.push("/login?next=/")
+      router.push("/login?next=/word-card")
       return
     }
 
@@ -896,6 +875,7 @@ export function Workbench() {
         generationNo: `pending-${runId}-${index + 1}`,
         variantIndex: index + 1,
         variantCount: currentVariantCount,
+        generationType: "vocab_card",
         title: topic,
         topic,
         style: currentStyle,
@@ -926,6 +906,7 @@ export function Workbench() {
           variantIndex?: number | null
           variantCount?: number | null
           title?: string
+          generationType?: string
           topic: string
           style: string
           provider?: ImageProvider
@@ -945,6 +926,7 @@ export function Workbench() {
           variantIndex?: number | null
           variantCount?: number | null
           title?: string
+          generationType?: string
           topic: string
           style: string
           provider?: ImageProvider
@@ -960,6 +942,7 @@ export function Workbench() {
       }>("/api/generations", {
         method: "POST",
         body: JSON.stringify({
+          generationType: "vocab_card",
           topic,
           style: currentStyle,
           provider: currentProvider,
@@ -1044,7 +1027,7 @@ export function Workbench() {
       await Promise.allSettled([refresh(), refreshGenerations()])
 
       if (sessionExpired) {
-        router.push("/login?next=/")
+        router.push("/login?next=/word-card")
       }
     }
   }
@@ -1601,8 +1584,28 @@ export function Workbench() {
     setAudioCardAnnouncementOpen(false)
   }
 
+  function startLocalAudioCardDemo() {
+    setMode("single")
+    setInput(LOCAL_TRY_NOW_TOPIC)
+    if (!ready || !user) return
+
+    void run({
+      topic: LOCAL_TRY_NOW_TOPIC,
+      style,
+      provider,
+      aspectRatio,
+      variantCount,
+      watermarkEnabled: false,
+    })
+  }
+
   function handleTryAudioCardNow() {
     dismissAudioCardAnnouncement()
+    if (localMode) {
+      startLocalAudioCardDemo()
+      return
+    }
+
     router.push(getAudioCardPageUrl(DEMO_IMAGES[0]!.generationNo, user?.inviteCode))
   }
 
@@ -1644,23 +1647,23 @@ export function Workbench() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingBatchRequest
-                ? `确认生成 ${pendingBatchRequest.items.length} 张图片`
+                ? `确认生成 ${pendingBatchRequest.items.length} 个主题词卡`
                 : pendingGenerationRequest &&
                     pendingGenerationRequest.variantCount > 1
                   ? `确认生成 ${pendingGenerationRequest.variantCount} 张候选图`
-                : "生成图片需要一些时间"}
+                : "生成词卡需要一些时间"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingBatchRequest
                 ? pendingBatchRequest.variantCount > 1
-                  ? `本次会针对 ${pendingBatchRequest.items.length} 个主题生成候选图，每个主题并行生成 ${pendingBatchRequest.variantCount} 张，共 ${pendingBatchRequest.items.length * pendingBatchRequest.variantCount} 张图片，消耗 ${getGenerationBatchVariantTotalCost(pendingBatchRequest.items.map((item) => item.provider ?? pendingBatchRequest.provider), pendingBatchRequest.variantCount)} credits（每主题 ${getGenerationVariantOption(pendingBatchRequest.variantCount).discountLabel}）。第一张候选图成功后即可在对应主题中预览，失败候选图会按分摊 credits 自动退回。${formatWatermarkChoice(pendingBatchRequest.watermarkEnabled)}`
-                  : `本次将消耗 ${pendingBatchRequest.items.reduce((sum, item) => sum + getGenerationCost(item.provider ?? pendingBatchRequest.provider), 0)} credits。图片会依次生成，页面会自动更新进度。部分图片失败时会自动退回对应 credits。${formatWatermarkChoice(pendingBatchRequest.watermarkEnabled)}`
+                   ? `本次会针对 ${pendingBatchRequest.items.length} 个主题生成候选词卡，每个主题并行生成 ${pendingBatchRequest.variantCount} 张，共 ${pendingBatchRequest.items.length * pendingBatchRequest.variantCount} 张词卡，消耗 ${getGenerationBatchVariantTotalCost(pendingBatchRequest.items.map((item) => item.provider ?? pendingBatchRequest.provider), pendingBatchRequest.variantCount)} credits（每主题 ${getGenerationVariantOption(pendingBatchRequest.variantCount).discountLabel}）。第一张候选词卡成功后即可在对应主题中预览，失败候选图会按分摊 credits 自动退回。`
+                  : `本次将消耗 ${pendingBatchRequest.items.reduce((sum, item) => sum + getGenerationCost(item.provider ?? pendingBatchRequest.provider), 0)} credits。词卡会依次生成，页面会自动更新进度。部分词卡失败时会自动退回对应 credits。`
                 : pendingGenerationRequest &&
                     pendingGenerationRequest.variantCount > 1
-                  ? `本次会针对当前任务（同一个场景）并行生成 ${pendingGenerationRequest.variantCount} 张候选图，消耗 ${getGenerationVariantTotalCost(pendingGenerationRequest.provider, pendingGenerationRequest.variantCount)} credits（${getGenerationVariantOption(pendingGenerationRequest.variantCount).discountLabel}）。第一张成功后会立即显示，其他图片会继续生成。部分图片失败时会自动退回对应 credits。${formatWatermarkChoice(pendingGenerationRequest.watermarkEnabled)}`
+                  ? `本次会针对当前任务（同一个场景）并行生成 ${pendingGenerationRequest.variantCount} 张候选词卡，消耗 ${getGenerationVariantTotalCost(pendingGenerationRequest.provider, pendingGenerationRequest.variantCount)} credits（${getGenerationVariantOption(pendingGenerationRequest.variantCount).discountLabel}）。第一张成功后会立即显示，其他词卡会继续生成。部分词卡失败时会自动退回对应 credits。`
                 : pendingGenerationRequest
-                  ? `使用智能生成线路生成图片时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。${formatWatermarkChoice(pendingGenerationRequest.watermarkEnabled)}`
-                  : "使用智能生成线路生成图片时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。"}
+                  ? "使用智能生成线路生成词卡时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。"
+                  : "使用智能生成线路生成词卡时，通常会有 40-120 秒的加载时间。时间超出预期属于正常现象，请老师们耐心等待。确认后页面会持续等待，直到生成成功或后端返回失败。"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1756,6 +1759,7 @@ export function Workbench() {
               type="button"
               className="rounded-full bg-[#0ea5e9] px-5 font-semibold text-white shadow-[0_16px_32px_-22px_rgba(14,165,233,0.95)] hover:bg-[#0284c7]"
               onClick={handleTryAudioCardNow}
+              disabled={localMode && (!ready || !user || busy)}
             >
               Try now
             </Button>
@@ -1765,7 +1769,7 @@ export function Workbench() {
 
       <div className="relative">
         <div
-          className="pointer-events-none absolute inset-x-[-16%] top-[-7rem] -z-10 h-[34rem] overflow-hidden"
+          className="pointer-events-none absolute inset-x-0 top-[-7rem] -z-10 h-[34rem] overflow-hidden"
           aria-hidden="true"
         >
           <div className="absolute inset-x-0 top-0 h-[24rem] bg-[radial-gradient(ellipse_at_top,#e8f7ff_0%,rgba(232,247,255,0.7)_34%,rgba(250,248,244,0)_72%)]" />
@@ -1836,10 +1840,10 @@ export function Workbench() {
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-[#0f172a]">
-                词卡小助手
+                园丁鸟助教
               </span>
               <span className="mt-0.5 block text-xs leading-5 text-[#6d7680]">
-                主题进来，词卡出去
+                主题进来，词卡长出来
               </span>
             </span>
           </div>
@@ -1867,10 +1871,10 @@ export function Workbench() {
                 </div>
                 <div className="absolute -left-28 top-4 rounded-2xl border border-[#cdeaf6] bg-white/88 px-3 py-2 text-left shadow-[0_16px_38px_-30px_rgba(14,116,144,0.75)] backdrop-blur">
                   <div className="text-[11px] font-semibold text-[#0ea5e9]">
-                    词卡小助手
+                    园丁鸟助教
                   </div>
                   <div className="mt-0.5 whitespace-nowrap text-[10px] leading-4 text-[#6d7680]">
-                    主题进来，词卡出去
+                    主题进来，词卡长出来
                   </div>
                 </div>
               </div>
@@ -1945,24 +1949,6 @@ export function Workbench() {
 
                 <CollapsibleContent>
                   <div className="mt-2 rounded-2xl border border-[#d8ebf4] bg-white/78 p-3">
-                    <BatchWatermarkRow
-                      user={user}
-                      ready={ready}
-                      scope={mode}
-                      checked={
-                        mode === "batch"
-                          ? batchWatermarkEnabled
-                          : singleWatermarkEnabled
-                      }
-                      disabled={mode === "batch" ? batchBusy : busy}
-                      compact
-                      onCheckedChange={
-                        mode === "batch"
-                          ? setBatchWatermarkEnabled
-                          : setSingleWatermarkEnabled
-                      }
-                    />
-
                     <div className="grid gap-2">
                       <Select
                         value={style}
@@ -2055,25 +2041,6 @@ export function Workbench() {
                 </CollapsibleContent>
               </Collapsible>
 
-              <div className="hidden md:block">
-                <BatchWatermarkRow
-                  user={user}
-                  ready={ready}
-                  scope={mode}
-                  checked={
-                    mode === "batch"
-                      ? batchWatermarkEnabled
-                      : singleWatermarkEnabled
-                  }
-                  disabled={mode === "batch" ? batchBusy : busy}
-                  onCheckedChange={
-                    mode === "batch"
-                      ? setBatchWatermarkEnabled
-                      : setSingleWatermarkEnabled
-                  }
-                />
-              </div>
-
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                 <div className="hidden flex-wrap items-center gap-2 md:flex">
                   <Select
@@ -2083,10 +2050,18 @@ export function Workbench() {
                   >
                     <SelectTrigger
                       size="sm"
-                      className="h-9 rounded-full border-[#d8ebf4] bg-white/70 px-3 text-xs shadow-none sm:text-sm"
+                      className="h-9 min-w-[7rem] rounded-full border-[#d8ebf4] bg-white/70 px-3 text-xs shadow-none sm:text-sm"
                       aria-label="选择风格"
                     >
-                      <SelectValue placeholder="选择风格" />
+                      <span
+                        data-slot="select-value"
+                        className="flex min-w-0 items-center gap-2"
+                      >
+                        <span className="truncate">
+                          {STYLE_OPTIONS.find((item) => item.id === style)
+                            ?.label ?? style}
+                        </span>
+                      </span>
                     </SelectTrigger>
                     <SelectContent className="rounded-2xl border-border p-1 shadow-lg">
                       {STYLE_OPTIONS.map((item) => (
@@ -2215,7 +2190,7 @@ export function Workbench() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold text-[#3b2617]">
-                词卡小助手正在整理画面
+                园丁鸟正在整理画面
               </div>
               <div className="mt-0.5 text-xs leading-5 text-[#7c5f3c]">
                 通常需要 40-120 秒，页面会自动更新结果。
@@ -2227,48 +2202,70 @@ export function Workbench() {
 
         <p className="mt-3 text-xs leading-5 text-muted-foreground/70 sm:mt-4">
           {mode === "batch"
-            ? "一行一个主题，适合一次准备一组教学插画。"
+            ? "一行一个主题，适合一次准备一组教学词卡。"
             : "试试输入：机场候机厅 / 厨房用具 / 水族馆 / 高铁列车"}
         </p>
 
-        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm leading-6 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2">
-            <Gift className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              邀请计划：邀请一个人送 24 积分；好友充值后，还有积分返还。
-            </span>
+        {localMode ? null : (
+          <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm leading-6 text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2">
+              <Gift className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                邀请计划：邀请一个人送 24 个 AI 点；好友充值后，还有 AI 点返还。
+              </span>
+            </div>
+            <Link
+              href={user ? "/dashboard/invitation" : "/login?mode=register"}
+              className="shrink-0 text-xs font-medium underline underline-offset-4 hover:text-amber-800"
+            >
+              {user ? "查看邀请链接" : "注册后获取邀请链接"}
+            </Link>
           </div>
-          <Link
-            href={user ? "/dashboard/invitation" : "/login?mode=register"}
-            className="shrink-0 text-xs font-medium underline underline-offset-4 hover:text-amber-800"
-          >
-            {user ? "查看邀请链接" : "注册后获取邀请链接"}
-          </Link>
-        </div>
+        )}
 
         {mode === "batch" ? (
-          <BatchSummaryBar
-            count={validBatchTopics.length}
-            cost={batchCost}
-            balance={balance}
-            ready={ready}
-            signedIn={!!user}
-            invalidMessage={batchValidation}
-            detailMessage={
-              validBatchTopics.length > 0
-                ? `每主题 ${batchVariantCount} 张 · 共 ${batchTotalVariantCount} 张图${
-                    batchVariantCount > 1
-                      ? ` · ${batchVariantOption.discountLabel}`
-                      : ""
-                  }`
-                : null
-            }
-          />
+          localMode ? (
+            <p className="mt-2 text-xs text-muted-foreground/70">
+              本地单用户模式 · 使用已配置模型 ·{" "}
+              {validBatchTopics.length > 0
+                ? `每主题 ${batchVariantCount} 张 · 共 ${batchTotalVariantCount} 张图`
+                : "一行一个主题"}
+            </p>
+          ) : (
+            <BatchSummaryBar
+              count={validBatchTopics.length}
+              cost={batchCost}
+              balance={balance}
+              ready={ready}
+              signedIn={!!user}
+              invalidMessage={batchValidation}
+              detailMessage={
+                validBatchTopics.length > 0
+                  ? `每主题 ${batchVariantCount} 张 · 共 ${batchTotalVariantCount} 张图${
+                      batchVariantCount > 1
+                        ? ` · ${batchVariantOption.discountLabel}`
+                        : ""
+                    }`
+                  : null
+              }
+            />
+          )
         ) : ready && user ? (
           <p className="mt-2 text-xs text-muted-foreground/70">
-            当前余额 <span className="tabular-nums">{balance}</span> credits ·
-            智能线路 · {variantCount} 张共 {generationCost} credits
-            {variantCount > 1 ? ` · ${selectedVariantOption.discountLabel}` : ""}
+            {localMode ? (
+              <>
+                本地单用户模式 · 使用已配置模型 · {variantCount} 张
+              </>
+            ) : (
+              <>
+                当前余额 <span className="tabular-nums">{balance}</span>{" "}
+                credits · 智能线路 · {variantCount} 张共 {generationCost}{" "}
+                credits
+                {variantCount > 1
+                  ? ` · ${selectedVariantOption.discountLabel}`
+                  : ""}
+              </>
+            )}
           </p>
         ) : null}
 
@@ -2327,15 +2324,21 @@ export function Workbench() {
             <div className="mb-4 flex items-center justify-between">
               <div className="min-w-0">
                 <h2 className="text-sm font-medium text-muted-foreground">
-                  {hasVariantActivity ? "你的候选图" : "可互动示例"}
+                  {hasVariantActivity
+                    ? "你的候选图"
+                    : localMode
+                      ? "本地体验示例"
+                      : "可互动示例"}
                 </h2>
                 {!hasVariantActivity ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    点击尝试：点单词播放音频功能
+                    {localMode
+                      ? "点击生成后，即可打开音频词卡体验。"
+                      : "点击尝试：点单词播放音频功能"}
                   </p>
                 ) : null}
               </div>
-              {!hasVariantActivity && !busy ? (
+              {!localMode && !hasVariantActivity && !busy ? (
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     {DEMO_IMAGES.map((_, index) => (
@@ -2389,6 +2392,7 @@ export function Workbench() {
             {hasVariantActivity ? (
               <GenerationVariantPanel
                 items={resultItems}
+                generationType="vocab_card"
                 selectedGenerationNo={resultGenerationNo}
                 watermarkVersion={user?.watermark.version}
                 styleLabel={
@@ -2417,6 +2421,73 @@ export function Workbench() {
                   setQualityFeedbackOpen(true)
                 }}
               />
+            ) : localMode ? (
+              <div className="overflow-hidden rounded-[1.35rem] border border-[#cdeaf6] bg-white shadow-[0_20px_58px_-42px_rgba(14,116,144,0.85)] md:rounded-3xl md:shadow-sm">
+                <button
+                  type="button"
+                  className="group/demo relative block aspect-[16/9] w-full overflow-hidden bg-[#edf9ff] text-left outline-none focus-visible:ring-2 focus-visible:ring-[#0ea5e9] focus-visible:ring-offset-2"
+                  aria-label="生成本地音频词卡体验示例"
+                  onClick={startLocalAudioCardDemo}
+                  disabled={busy || !ready || !user}
+                >
+                  <Image
+                    src={IP_ASSETS.audioAnnouncement}
+                    alt=""
+                    fill
+                    className="object-cover transition duration-500 group-hover/demo:scale-[1.025]"
+                    priority
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#082f49]/72 via-[#082f49]/12 to-transparent opacity-85 transition group-hover/demo:opacity-95" />
+                  <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/55 bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#075985] shadow-[0_12px_30px_-20px_rgba(8,47,73,0.65)] backdrop-blur">
+                    <Volume2 className="h-3.5 w-3.5" />
+                    本地模型生成
+                  </div>
+                  <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/94 px-3 py-2 text-sm font-semibold text-[#0f172a] shadow-[0_14px_34px_-22px_rgba(8,47,73,0.75)] backdrop-blur sm:max-w-[78%]">
+                      <MousePointerClick className="h-4 w-4 shrink-0 text-[#0ea5e9]" />
+                      <span className="truncate">生成一张可播放音频词卡</span>
+                    </div>
+                    <span className="hidden items-center gap-1.5 rounded-full bg-[#0f172a]/88 px-3 py-2 text-xs font-medium text-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.9)] sm:inline-flex">
+                      Try now
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </button>
+
+                <div className="flex flex-col gap-3 border-t border-[#d8ebf4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">
+                      森林课堂 · Local demo
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      forest / tree / river · 使用首次配置的 URL 和 API Key
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      className="w-full rounded-full bg-[#0ea5e9] text-white hover:bg-[#0284c7] sm:w-auto"
+                      onClick={startLocalAudioCardDemo}
+                      disabled={busy || !ready || !user}
+                    >
+                      生成本地示例
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full rounded-full sm:w-auto"
+                      onClick={() => setInput(LOCAL_TRY_NOW_TOPIC)}
+                      disabled={busy}
+                    >
+                      填入示例主题
+                    </Button>
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className="overflow-hidden rounded-[1.35rem] border border-border bg-card shadow-[0_20px_58px_-42px_rgba(44,33,25,0.85)] md:rounded-3xl md:shadow-sm">
                 <Link

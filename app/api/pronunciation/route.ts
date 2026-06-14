@@ -3,6 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import tls from "node:tls"
 
+import { getLocalUploadsDir } from "@/src/server/config/local-paths"
+
 export const dynamic = "force-dynamic"
 
 const MISS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -27,9 +29,7 @@ function normalizeWord(value: string | null) {
 function cacheFilePath(word: string, typeLabel: string) {
   const hash = createHash("sha1").update(`${typeLabel}:${word}`).digest("hex")
   return path.join(
-    process.cwd(),
-    "public",
-    "uploads",
+    getLocalUploadsDir(),
     "pronunciation-cache",
     typeLabel,
     `${hash}.mp3`,
@@ -39,9 +39,7 @@ function cacheFilePath(word: string, typeLabel: string) {
 function missCacheFilePath(word: string, typeLabel: string) {
   const hash = createHash("sha1").update(`${typeLabel}:${word}`).digest("hex")
   return path.join(
-    process.cwd(),
-    "public",
-    "uploads",
+    getLocalUploadsDir(),
     "pronunciation-cache",
     typeLabel,
     `${MISS_CACHE_VERSION}-${hash}.miss.json`,

@@ -15,7 +15,7 @@ import {
 import { getGenerationAssetUrl } from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
 import { getImageProviderLabel } from "@/lib/packages"
-import type { GenerationBatchItemPayload } from "@/types/generator"
+import { normalizeGenerationType, type GenerationBatchItemPayload } from "@/types/generator"
 import type { QrDownloadUsage } from "@/types/user"
 
 function getStatusMeta(status: string) {
@@ -66,6 +66,7 @@ export function BatchGenerationCard({
 }) {
   const [message, setMessage] = useState<string | null>(null)
   const [downloadingQr, setDownloadingQr] = useState(false)
+  const isVocabCard = normalizeGenerationType(item.generationType) === "vocab_card"
   const status = getStatusMeta(item.status)
   const StatusIcon = status.icon
   const proxiedPreviewUrl =
@@ -89,7 +90,7 @@ export function BatchGenerationCard({
         })
       : null
   const downloadQrUrl =
-    item.status === "success" && item.generationNo
+    isVocabCard && item.status === "success" && item.generationNo
       ? getGenerationAssetUrl(item.generationNo, "download-qr", {
           watermarkVersion,
           watermarkEnabled: item.watermarkEnabled,
@@ -228,7 +229,7 @@ export function BatchGenerationCard({
           </p>
         ) : null}
 
-        {downloadQrUrl ? (
+        {downloadQrUrl && isVocabCard ? (
           <p className="text-xs text-muted-foreground">
             {getQrDownloadUsageLabel(qrDownloadUsage)}
           </p>
@@ -247,8 +248,9 @@ export function BatchGenerationCard({
               className="flex-1"
               onDownloadImage={downloadUrl ? handleDownloadImage : undefined}
               onDownloadAudioImage={
-                downloadQrUrl ? () => void handleDownloadQr() : undefined
+                downloadQrUrl && isVocabCard ? () => void handleDownloadQr() : undefined
               }
+              showAudioImage={isVocabCard}
               audioImageLoading={downloadingQr}
             />
           ) : null}

@@ -64,7 +64,7 @@ type OrderDetail = {
 
 function formatOrderType(type?: string) {
   if (type === "vip_upgrade") return "VIP 开通/续费"
-  if (type === "credit_recharge") return "积分充值"
+  if (type === "credit_recharge") return "AI 点充值"
   return type || "-"
 }
 
@@ -115,7 +115,7 @@ export default function AdminOrderDetailPage() {
         <div className="mt-2">内容：{data.order.packageName}</div>
         <div className="mt-2">订单类型：{formatOrderType(data.order.orderType)}</div>
         <div className="mt-2">金额：{formatCurrency(data.order.amount)}</div>
-        <div className="mt-2">到账积分：{data.order.credits}</div>
+        <div className="mt-2">到账 AI 点：{data.order.credits}</div>
         <div className="mt-2">状态：{data.order.status}</div>
         <div className="mt-2">支付渠道：{data.order.payChannel || "-"}</div>
         <div className="mt-2">创建时间：{formatDateTime(data.order.createdAt)}</div>

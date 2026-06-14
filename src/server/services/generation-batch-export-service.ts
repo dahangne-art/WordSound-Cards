@@ -7,6 +7,7 @@ import { and, asc, desc, eq, lte } from "drizzle-orm"
 
 import { db } from "@/src/server/db"
 import { ensureDatabaseSchema } from "@/src/server/db/bootstrap"
+import { getLocalUploadsDir } from "@/src/server/config/local-paths"
 import {
   generationBatchExports,
   generationBatches,
@@ -569,11 +570,10 @@ function resolveLocalPublicFilePath(fileUrl: string | null) {
     return null
   }
 
-  return path.join(
-    process.cwd(),
-    "public",
-    ...pathname.split("/").filter(Boolean),
-  )
+  const segments = pathname.split("/").filter(Boolean)
+  if (segments[0] !== "uploads") return null
+
+  return path.join(getLocalUploadsDir(), ...segments.slice(1))
 }
 
 export async function cleanupExpiredGenerationBatchExports(

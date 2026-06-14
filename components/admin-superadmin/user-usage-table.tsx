@@ -80,7 +80,16 @@ export function UserUsageTable({ users }: { users: SuperadminUserUsage[] }) {
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                {user.wallet.availableCredits}
+                <div>{user.wallet.availableCredits}</div>
+                <div className="text-xs text-muted-foreground">
+                  每日 {user.wallet.dailyGiftCredits} / 长期{" "}
+                  {user.wallet.longTermCredits}
+                </div>
+                {user.wallet.dailyGiftDate ? (
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {user.wallet.dailyGiftDate}
+                  </div>
+                ) : null}
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {user.wallet.totalRechargedCredits}

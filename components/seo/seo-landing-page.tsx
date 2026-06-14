@@ -129,7 +129,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageData }) {
                       {page.heroImage.caption}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      示例图片来自当前教育工坊素材库
+                      示例图片来自当前园丁AI素材库
                     </div>
                   </div>
                   <span className="hidden rounded-full bg-[#e8f7ff] px-3 py-1.5 text-xs font-semibold text-[#1681ad] sm:inline-flex">
@@ -291,7 +291,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageData }) {
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-                  继续了解教育工坊
+                  继续了解园丁AI
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   根据你的使用场景，继续查看相关功能页面，或直接回到首页生成第一张英语词卡。

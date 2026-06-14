@@ -2,6 +2,7 @@ import { requireUser } from "@/src/server/auth/session"
 import { env } from "@/src/server/env"
 import { errorToResponse } from "@/src/server/utils/error-response"
 import { ok } from "@/src/server/utils/http"
+import { blockCommercialFeatureInLocalMode } from "@/src/server/utils/local-mode-response"
 
 function getOrigin(value?: string | null) {
   if (!value) return null
@@ -41,6 +42,9 @@ function resolveRedirectUrl(request: Request, rawRedirect: string | null) {
 
 export async function GET(request: Request) {
   try {
+    const localModeResponse = blockCommercialFeatureInLocalMode()
+    if (localModeResponse) return localModeResponse
+
     await requireUser()
 
     if (!env.WX_APP_ID) {

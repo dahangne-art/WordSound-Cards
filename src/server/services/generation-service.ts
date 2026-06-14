@@ -16,6 +16,8 @@ import { generationRecords, users } from "@/src/server/db/schema"
 import { expandSceneTopic } from "@/src/server/integrations/ai/expand-scene"
 import {
   ImageGenerationError,
+  generateGeneralImages,
+  generateGeneralImage,
   generateVocabularyCardImages,
   generateVocabularyCardImage,
   isVocabularyCardMultiImageForceMode,
@@ -26,8 +28,13 @@ import {
   sanitizePublicGenerationErrorMessage,
 } from "@/src/server/integrations/ai/image-error-format"
 import { persistGeneratedImage } from "@/src/server/integrations/storage"
+import { resolveImageAsset } from "@/src/server/integrations/storage/image-asset"
 import { normalizeVipState } from "@/src/server/services/membership-service"
-import { applyWalletChange, getWalletByUserId } from "@/src/server/services/wallet-service"
+import {
+  applyWalletChange,
+  applyWalletRefundFromOriginalConsume,
+  getWalletByUserId,
+} from "@/src/server/services/wallet-service"
 import { serializeUserGeneration } from "@/src/server/services/generation-response-serializers"
 import { syncFeedbackCaseAfterGenerationProcessed } from "@/src/server/services/generation-feedback-service"
 import { buildAndSaveGenerationInteractiveMapWithRetry } from "@/src/server/services/generation-interactive-map-service"
@@ -43,7 +50,10 @@ import { compactBeijingDate, nowIso } from "@/src/server/utils/time"
 import {
   DEFAULT_IMAGE_ASPECT_RATIO,
   type GenerateImageAttempt,
+  type GenerateImageResponse,
   type GenerateImagesResponse,
+  type GenerationType,
+  normalizeGenerationType,
   isImageAspectRatio,
   isImageProvider,
   type CardStyle,
@@ -73,6 +83,7 @@ type GenerationRecordPublicRow = Pick<
   | "regenerationIndex"
   | "billingMode"
   | "qualityStatus"
+  | "generationType"
   | "topic"
   | "style"
   | "provider"
@@ -144,6 +155,7 @@ function resolveGenerationWatermark(input: {
 
 export function buildGenerationDownloadFileName(input: {
   topic: string
+  generationType?: GenerationType | string | null
   provider?: StoredImageProvider | string | null
   createdAt?: string | null
   batchIndex?: number | null
@@ -156,7 +168,8 @@ export function buildGenerationDownloadFileName(input: {
   const provider = getDownloadProviderLabel(input.provider)
   const date = formatDownloadDate(input.createdAt)
 
-  return `${prefix}${topic}-${provider}-${date}.png`
+  const typePrefix = input.generationType === "image" ? "image" : "vocab-card"
+  return `${prefix}${typePrefix}-${topic}-${provider}-${date}.png`
 }
 
 function isBase64DataUrl(value: unknown) {
@@ -218,6 +231,8 @@ function sanitizeAttempt(value: unknown): GenerateImageAttempt | null {
     durationMs: asNumber(record.durationMs),
     requestedCount: asNumber(record.requestedCount),
     returnedCount: asNumber(record.returnedCount),
+    requestMode: asString(record.requestMode) ?? null,
+    referenceImageCount: asNumber(record.referenceImageCount),
   }
 }
 
@@ -269,6 +284,7 @@ export function serializeGenerationRecord(record: GenerationRecordPublicRow) {
     regenerationIndex: record.regenerationIndex,
     billingMode: record.billingMode,
     qualityStatus: record.qualityStatus,
+    generationType: getRecordGenerationType(record),
     topic: record.topic,
     style: record.style,
     provider: record.provider,
@@ -290,6 +306,21 @@ function getVariantGroupNo(record: GenerationRecordPublicRow) {
     asString(record.inputPayload?.variantGroupNo) ||
     record.generationNo
   )
+}
+
+function getRecordGenerationType(
+  record: Pick<GenerationRecordRow, "generationType" | "inputPayload">,
+): GenerationType {
+  return normalizeGenerationType(
+    record.generationType || record.inputPayload?.generationType,
+  )
+}
+
+function getRecordPrompt(record: GenerationRecordRow) {
+  const prompt = record.inputPayload?.prompt
+  return typeof prompt === "string" && prompt.trim()
+    ? prompt.trim()
+    : record.topic.trim()
 }
 
 function getVariantIndex(record: GenerationRecordPublicRow) {
@@ -371,6 +402,7 @@ function serializeGenerationVariantGroup(items: GenerationRecordPublicRow[]) {
   return {
     variantGroupNo: getVariantGroupNo(first),
     title: first.topic,
+    generationType: getRecordGenerationType(first),
     topic: first.topic,
     style: first.style,
     provider: first.provider as StoredImageProvider,
@@ -426,6 +458,25 @@ function getStoredAspectRatio(
   return isImageAspectRatio(value) ? value : DEFAULT_IMAGE_ASPECT_RATIO
 }
 
+function getStoredReferenceImageUrls(
+  inputPayload?: Record<string, unknown> | null,
+) {
+  const value = inputPayload?.referenceImageUrls
+  if (!Array.isArray(value)) return []
+
+  const urls: string[] = []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (typeof item !== "string") continue
+    const url = item.trim()
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    urls.push(url)
+    if (urls.length >= 4) break
+  }
+  return urls
+}
+
 function getRefundRemark(record: GenerationRecordRow) {
   const variantIndex =
     record.variantIndex ?? asNumber(record.inputPayload?.variantIndex)
@@ -472,6 +523,15 @@ async function tryBuildGenerationInteractiveMap(
   }
 }
 
+async function persistAndVerifyGeneratedImage(
+  imageUrl: string,
+  fileName: string,
+) {
+  const storedImageUrl = await persistGeneratedImage(imageUrl, fileName)
+  await resolveImageAsset(storedImageUrl)
+  return storedImageUrl
+}
+
 function sortGenerationRecordsByVariantIndex<T extends GenerationRecordRow>(
   records: T[],
 ) {
@@ -480,6 +540,13 @@ function sortGenerationRecordsByVariantIndex<T extends GenerationRecordRow>(
       (left.variantIndex ?? asNumber(left.inputPayload?.variantIndex) ?? 1) -
       (right.variantIndex ?? asNumber(right.inputPayload?.variantIndex) ?? 1),
   )
+}
+
+function shouldRequireSingleMultiImageRequest(records: GenerationRecordRow[]) {
+  const first = records[0]
+  if (!first || records.length <= 1) return false
+
+  return getRecordGenerationType(first) === "image"
 }
 
 function getRecordAspectRatio(record: GenerationRecordRow) {
@@ -492,12 +559,18 @@ function canUseSingleMultiImageRequest(records: GenerationRecordRow[]) {
 
   const provider = isImageProvider(first.provider) ? first.provider : DEFAULT_PROVIDER
   const aspectRatio = getRecordAspectRatio(first)
+  const generationType = getRecordGenerationType(first)
 
   return records.every(
     (record) =>
       record.userId === first.userId &&
       record.topic === first.topic &&
       record.style === first.style &&
+      getRecordGenerationType(record) === generationType &&
+      (generationType !== "image" || getRecordPrompt(record) === getRecordPrompt(first)) &&
+      (generationType !== "image" ||
+        getStoredReferenceImageUrls(record.inputPayload).join("\n") ===
+          getStoredReferenceImageUrls(first.inputPayload).join("\n")) &&
       (isImageProvider(record.provider) ? record.provider : DEFAULT_PROVIDER) ===
         provider &&
       getRecordAspectRatio(record) === aspectRatio,
@@ -598,10 +671,9 @@ async function markGenerationRecordFailed(
       .where(eq(generationRecords.id, record.id))
 
     if (record.costCredits > 0) {
-      await applyWalletChange(tx, {
+      await applyWalletRefundFromOriginalConsume(tx, {
         userId: record.userId,
         changeType: "generation_refund",
-        direction: "in",
         credits: record.costCredits,
         relatedGenerationId: record.id,
         remark: getRefundRemark(record),
@@ -711,23 +783,38 @@ function buildSharedMultiImageGenerateResult(
 export async function createGeneration(input: {
   userId: number
   topic: string
+  prompt?: string
+  generationType?: GenerationType
+  galleryItemId?: string | null
+  gallerySlug?: string | null
   style: CardStyle
   requestId: string
   provider?: ImageProvider
   aspectRatio?: ImageAspectRatio
   watermarkEnabled?: boolean
+  referenceImageUrls?: string[]
 }) {
   await ensureDatabaseSchema()
 
   const provider = input.provider ?? DEFAULT_PROVIDER
+  const generationType = normalizeGenerationType(input.generationType)
   const aspectRatio = isImageAspectRatio(input.aspectRatio)
     ? input.aspectRatio
     : DEFAULT_IMAGE_ASPECT_RATIO
   const costCredits = getGenerationCost(provider)
-  const topic = input.topic.trim()
+  const rawPrompt = input.prompt?.trim()
+  const referenceImageUrls = getStoredReferenceImageUrls({
+    referenceImageUrls: input.referenceImageUrls,
+  })
+  const topic = generationType === "image"
+    ? (input.topic.trim() || rawPrompt?.slice(0, 120) || "")
+    : input.topic.trim()
 
   if (!topic) {
-    throw new Error("请输入场景或主题")
+    throw new Error(generationType === "image" ? "请输入图片提示词" : "请输入场景或主题")
+  }
+  if (generationType === "image" && !rawPrompt) {
+    throw new Error("请输入图片提示词")
   }
 
   const [existing] = await db
@@ -792,6 +879,7 @@ export async function createGeneration(input: {
       regenerationIndex: 0,
       billingMode: "normal",
       qualityStatus: "normal",
+      generationType,
       topic,
       style: input.style,
       provider,
@@ -804,10 +892,15 @@ export async function createGeneration(input: {
       watermarkRenderedAt: null,
       inputPayload: {
         topic,
+        prompt: rawPrompt ?? topic,
+        generationType,
         style: input.style,
         provider,
         aspectRatio,
         watermarkEnabled,
+        galleryItemId: input.galleryItemId ?? null,
+        gallerySlug: input.gallerySlug ?? null,
+        referenceImageUrls,
         variantGroupNo,
         variantIndex: 1,
         variantCount: 1,
@@ -818,6 +911,7 @@ export async function createGeneration(input: {
       errorMessage: null,
       downloadFileName: buildGenerationDownloadFileName({
         topic,
+        generationType,
         provider,
         createdAt: now,
       }),
@@ -844,7 +938,10 @@ export async function createGeneration(input: {
       direction: "out",
       credits: costCredits,
       relatedGenerationId: inserted.id,
-      remark: `生成单词卡片：${topic}`,
+      remark:
+        generationType === "image"
+          ? `生成图片：${topic}`
+          : `生成单词卡片：${topic}`,
     })
 
     return inserted
@@ -859,23 +956,38 @@ export async function createGeneration(input: {
 export async function createGenerationVariants(input: {
   userId: number
   topic: string
+  prompt?: string
+  generationType?: GenerationType
+  galleryItemId?: string | null
+  gallerySlug?: string | null
   style: CardStyle
   requestId: string
   provider?: ImageProvider
   aspectRatio?: ImageAspectRatio
   variantCount: GenerationVariantCount
   watermarkEnabled?: boolean
+  referenceImageUrls?: string[]
 }) {
   await ensureDatabaseSchema()
 
   const provider = input.provider ?? DEFAULT_PROVIDER
+  const generationType = normalizeGenerationType(input.generationType)
   const aspectRatio = isImageAspectRatio(input.aspectRatio)
     ? input.aspectRatio
     : DEFAULT_IMAGE_ASPECT_RATIO
-  const topic = input.topic.trim()
+  const rawPrompt = input.prompt?.trim()
+  const referenceImageUrls = getStoredReferenceImageUrls({
+    referenceImageUrls: input.referenceImageUrls,
+  })
+  const topic = generationType === "image"
+    ? (input.topic.trim() || rawPrompt?.slice(0, 120) || "")
+    : input.topic.trim()
 
   if (!topic) {
-    throw new Error("请输入场景或主题")
+    throw new Error(generationType === "image" ? "请输入图片提示词" : "请输入场景或主题")
+  }
+  if (generationType === "image" && !rawPrompt) {
+    throw new Error("请输入图片提示词")
   }
 
   if (!isGenerationVariantCount(input.variantCount)) {
@@ -963,6 +1075,7 @@ export async function createGenerationVariants(input: {
         regenerationIndex: 0,
         billingMode: "normal",
         qualityStatus: "normal",
+        generationType,
         topic,
         style: input.style,
         provider,
@@ -975,10 +1088,15 @@ export async function createGenerationVariants(input: {
         watermarkRenderedAt: null,
         inputPayload: {
           topic,
+          prompt: rawPrompt ?? topic,
+          generationType,
           style: input.style,
           provider,
           aspectRatio,
           watermarkEnabled,
+          galleryItemId: input.galleryItemId ?? null,
+          gallerySlug: input.gallerySlug ?? null,
+          referenceImageUrls,
           variantCount: input.variantCount,
           variantIndex,
           variantGroupNo,
@@ -990,6 +1108,7 @@ export async function createGenerationVariants(input: {
         errorMessage: null,
         downloadFileName: buildGenerationDownloadFileName({
           topic,
+          generationType,
           provider,
           createdAt: now,
           batchIndex: variantIndex,
@@ -1107,39 +1226,61 @@ export async function processGeneration(recordId: number) {
   }
 
   try {
-    const expandStartedAt = Date.now()
-    const expanded = await expandSceneTopic(processingRecord.topic)
-    timings.expandMs = Date.now() - expandStartedAt
+    const generationType = getRecordGenerationType(processingRecord)
+    let generatedImage: GenerateImageResponse
+    let expanded: Awaited<ReturnType<typeof expandSceneTopic>> | null = null
 
-    const generateStartedAt = Date.now()
-    const generated = await generateVocabularyCardImage({
-      scene: expanded,
-      style: processingRecord.style as CardStyle,
-      provider,
-      aspectRatio,
-    })
-    timings.generateMs = Date.now() - generateStartedAt
+    if (generationType === "image") {
+      const generateStartedAt = Date.now()
+      generatedImage = await generateGeneralImage({
+        prompt: getRecordPrompt(processingRecord),
+        stylePreset: processingRecord.style,
+        provider,
+        aspectRatio,
+        referenceImageUrls: getStoredReferenceImageUrls(
+          processingRecord.inputPayload,
+        ),
+      })
+      timings.generateMs = Date.now() - generateStartedAt
+    } else {
+      const expandStartedAt = Date.now()
+      expanded = await expandSceneTopic(processingRecord.topic)
+      timings.expandMs = Date.now() - expandStartedAt
+
+      const generateStartedAt = Date.now()
+      generatedImage = await generateVocabularyCardImage({
+        scene: expanded,
+        style: processingRecord.style as CardStyle,
+        provider,
+        aspectRatio,
+      })
+      timings.generateMs = Date.now() - generateStartedAt
+    }
 
     const persistStartedAt = Date.now()
-    const imageUrl = await persistGeneratedImage(
-      generated.imageUrl,
+    const imageUrl = await persistAndVerifyGeneratedImage(
+      generatedImage.imageUrl,
       processingRecord.generationNo,
     )
     timings.persistMs = Date.now() - persistStartedAt
     timings.totalMs = Date.now() - totalStartedAt
     const generateResult = {
-      ...(sanitizeGenerationDetailPayload(generated) ?? {}),
+      ...(sanitizeGenerationDetailPayload(generatedImage) ?? {}),
       timings,
     }
 
     await db
       .update(generationRecords)
       .set({
-        provider: generated.provider,
+        provider: generatedImage.provider,
         status: "success",
         imageUrl,
-        expandResult: expanded as unknown as Record<string, unknown>,
+        expandResult:
+          generationType === "image"
+            ? null
+            : (expanded as unknown as Record<string, unknown>),
         generateResult,
+        ...(generationType === "image" ? { interactiveMap: null } : {}),
         errorMessage: null,
         completedAt: nowIso(),
         updatedAt: nowIso(),
@@ -1147,10 +1288,12 @@ export async function processGeneration(recordId: number) {
       .where(eq(generationRecords.id, processingRecord.id))
 
     await syncFeedbackCaseAfterGenerationProcessed(processingRecord.id)
-    await tryBuildGenerationInteractiveMap(
-      processingRecord.id,
-      processingRecord.generationNo,
-    )
+    if (generationType === "vocab_card") {
+      await tryBuildGenerationInteractiveMap(
+        processingRecord.id,
+        processingRecord.generationNo,
+      )
+    }
 
     const [finalRecord] = await db
       .select()
@@ -1188,10 +1331,9 @@ export async function processGeneration(recordId: number) {
         .where(eq(generationRecords.id, processingRecord.id))
 
       if (processingRecord.costCredits > 0) {
-        await applyWalletChange(tx, {
+        await applyWalletRefundFromOriginalConsume(tx, {
           userId: processingRecord.userId,
           changeType: "generation_refund",
-          direction: "in",
           credits: processingRecord.costCredits,
           relatedGenerationId: processingRecord.id,
           remark: getRefundRemark(processingRecord),
@@ -1232,6 +1374,9 @@ export async function processGenerationVariantGroup(input: {
     return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
   }
 
+  const requireSingleMultiImageRequest =
+    shouldRequireSingleMultiImageRequest(pendingRecords)
+
   const claimedRecords = await claimGenerationVariantGroup(input.variantGroupNo)
   if (!claimedRecords.length) {
     return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
@@ -1241,14 +1386,30 @@ export async function processGenerationVariantGroup(input: {
     claimedRecords.length <= 1 ||
     !canUseSingleMultiImageRequest(claimedRecords)
   ) {
-    await resetGenerationRecordsForFallback(claimedRecords)
-    await processGenerationRecordsIndividually(claimedRecords, {
-      fallbackReason: "multi_image_request_failed",
-    })
+    if (requireSingleMultiImageRequest) {
+      const error = new Error("多图请求参数不一致，无法使用同一次参考图请求生成")
+      await Promise.all(
+        claimedRecords.map((record) =>
+          markGenerationRecordFailed(record, error, {
+            multiImageRequest: true,
+            requestedCount: claimedRecords.length,
+            returnedCount: 0,
+            fallbackUsed: false,
+            fallbackReason: "multi_image_request_ineligible",
+          }),
+        ),
+      )
+    } else {
+      await resetGenerationRecordsForFallback(claimedRecords)
+      await processGenerationRecordsIndividually(claimedRecords, {
+        fallbackReason: "multi_image_request_failed",
+      })
+    }
     return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
   }
 
   const firstRecord = claimedRecords[0]!
+  const generationType = getRecordGenerationType(firstRecord)
   const provider = isImageProvider(firstRecord.provider)
     ? firstRecord.provider
     : DEFAULT_PROVIDER
@@ -1270,23 +1431,36 @@ export async function processGenerationVariantGroup(input: {
   let expanded: Awaited<ReturnType<typeof expandSceneTopic>> | null = null
 
   try {
-    const expandStartedAt = Date.now()
-    expanded = await expandSceneTopic(firstRecord.topic)
-    timings.expandMs = Date.now() - expandStartedAt
+    if (generationType === "image") {
+      const generateStartedAt = Date.now()
+      generated = await generateGeneralImages({
+        prompt: getRecordPrompt(firstRecord),
+        stylePreset: firstRecord.style,
+        provider,
+        aspectRatio,
+        count: claimedRecords.length,
+        referenceImageUrls: getStoredReferenceImageUrls(firstRecord.inputPayload),
+      })
+      timings.generateMs = Date.now() - generateStartedAt
+    } else {
+      const expandStartedAt = Date.now()
+      expanded = await expandSceneTopic(firstRecord.topic)
+      timings.expandMs = Date.now() - expandStartedAt
 
-    const generateStartedAt = Date.now()
-    generated = await generateVocabularyCardImages({
-      scene: expanded,
-      style: firstRecord.style as CardStyle,
-      provider,
-      aspectRatio,
-      count: claimedRecords.length,
-    })
-    timings.generateMs = Date.now() - generateStartedAt
+      const generateStartedAt = Date.now()
+      generated = await generateVocabularyCardImages({
+        scene: expanded,
+        style: firstRecord.style as CardStyle,
+        provider,
+        aspectRatio,
+        count: claimedRecords.length,
+      })
+      timings.generateMs = Date.now() - generateStartedAt
+    }
   } catch (error) {
     timings.totalMs = Date.now() - totalStartedAt
 
-    if (isVocabularyCardMultiImageForceMode()) {
+    if (requireSingleMultiImageRequest || isVocabularyCardMultiImageForceMode()) {
       console.warn("[generation] multi-image request failed in force mode:", {
         variantGroupNo: input.variantGroupNo,
         multiImageRequest: true,
@@ -1357,7 +1531,7 @@ export async function processGenerationVariantGroup(input: {
 
     try {
       const persistStartedAt = Date.now()
-      const imageUrl = await persistGeneratedImage(
+      const imageUrl = await persistAndVerifyGeneratedImage(
         image.imageUrl,
         record.generationNo,
       )
@@ -1371,12 +1545,16 @@ export async function processGenerationVariantGroup(input: {
           provider: generated.provider,
           status: "success",
           imageUrl,
-          expandResult: expanded as unknown as Record<string, unknown>,
+          expandResult:
+            generationType === "image"
+              ? null
+              : (expanded as unknown as Record<string, unknown>),
           generateResult: buildSharedMultiImageGenerateResult(generated, {
             upstreamImageIndex: image.upstreamImageIndex,
             fallbackUsed: false,
             timings: { ...timings },
           }),
+          ...(generationType === "image" ? { interactiveMap: null } : {}),
           errorMessage: null,
           completedAt: nowIso(),
           updatedAt: nowIso(),
@@ -1384,7 +1562,9 @@ export async function processGenerationVariantGroup(input: {
         .where(eq(generationRecords.id, record.id))
 
       await syncFeedbackCaseAfterGenerationProcessed(record.id)
-      await tryBuildGenerationInteractiveMap(record.id, record.generationNo)
+      if (generationType === "vocab_card") {
+        await tryBuildGenerationInteractiveMap(record.id, record.generationNo)
+      }
     } catch (error) {
       timings.totalMs = Date.now() - totalStartedAt
       await markGenerationRecordFailed(
@@ -1404,7 +1584,7 @@ export async function processGenerationVariantGroup(input: {
   if (missingRecords.length > 0) {
     const reason = `requested ${claimedRecords.length}, returned ${returnedCount}`
 
-    if (isVocabularyCardMultiImageForceMode()) {
+    if (requireSingleMultiImageRequest || isVocabularyCardMultiImageForceMode()) {
       const error = new Error(`上游返回图片数量不足：${reason}`)
       timings.totalMs = Date.now() - totalStartedAt
       console.warn("[generation] multi-image returned fewer images in force mode:", {
@@ -1454,13 +1634,23 @@ export async function processGenerationVariantGroup(input: {
   return getGenerationRecordsByVariantGroupNo(input.variantGroupNo)
 }
 
-export async function listGenerationsByUser(userId: number, page = 1, pageSize = 20) {
+export async function listGenerationsByUser(
+  userId: number,
+  page = 1,
+  pageSize = 20,
+  generationType?: string,
+) {
   await ensureDatabaseSchema()
 
   const pagination = normalizePagination({ page, pageSize })
+  const generationTypeFilter = normalizeGenerationType(generationType)
+  const shouldFilterType = generationType === "image" || generationType === "vocab_card"
   const where = and(
     eq(generationRecords.userId, userId),
     isNull(generationRecords.batchId),
+    ...(shouldFilterType
+      ? [eq(generationRecords.generationType, generationTypeFilter)]
+      : []),
   )
   const [items, [totalRow]] = await Promise.all([
     db
@@ -1479,6 +1669,7 @@ export async function listGenerationsByUser(userId: number, page = 1, pageSize =
         regenerationIndex: generationRecords.regenerationIndex,
         billingMode: generationRecords.billingMode,
         qualityStatus: generationRecords.qualityStatus,
+        generationType: generationRecords.generationType,
         topic: generationRecords.topic,
         style: generationRecords.style,
         provider: generationRecords.provider,
@@ -1515,9 +1706,12 @@ export async function listGenerationVariantGroupsByUser(
   userId: number,
   page = 1,
   pageSize = 20,
+  generationType?: string,
 ) {
   await ensureDatabaseSchema()
   const pagination = normalizePagination({ page, pageSize })
+  const generationTypeFilter = normalizeGenerationType(generationType)
+  const shouldFilterType = generationType === "image" || generationType === "vocab_card"
 
   const rows = await db
     .select({
@@ -1535,6 +1729,7 @@ export async function listGenerationVariantGroupsByUser(
       regenerationIndex: generationRecords.regenerationIndex,
       billingMode: generationRecords.billingMode,
       qualityStatus: generationRecords.qualityStatus,
+      generationType: generationRecords.generationType,
       topic: generationRecords.topic,
       style: generationRecords.style,
       provider: generationRecords.provider,
@@ -1554,6 +1749,9 @@ export async function listGenerationVariantGroupsByUser(
       and(
         eq(generationRecords.userId, userId),
         isNull(generationRecords.batchId),
+        ...(shouldFilterType
+          ? [eq(generationRecords.generationType, generationTypeFilter)]
+          : []),
       ),
     )
     .orderBy(desc(generationRecords.createdAt))
@@ -1609,6 +1807,7 @@ export async function listAdminGenerations(filters?: {
   status?: string
   generationNo?: string
   groupNo?: string
+  generationType?: string
   page?: number
   pageSize?: number
 }) {
@@ -1638,6 +1837,11 @@ export async function listAdminGenerations(filters?: {
       eq(generationRecords.variantGroupNo, filters.groupNo.trim()),
     )
   }
+  if (filters?.generationType === "image" || filters?.generationType === "vocab_card") {
+    conditions.push(
+      eq(generationRecords.generationType, normalizeGenerationType(filters.generationType)),
+    )
+  }
 
   const where = conditions.length ? and(...conditions) : undefined
   const [rows, [totalRow]] = await Promise.all([
@@ -1652,6 +1856,7 @@ export async function listAdminGenerations(filters?: {
         variantIndex: generationRecords.variantIndex,
         variantCount: generationRecords.variantCount,
         variantTotalCostCredits: generationRecords.variantTotalCostCredits,
+        generationType: generationRecords.generationType,
         topic: generationRecords.topic,
         style: generationRecords.style,
         provider: generationRecords.provider,
@@ -1659,6 +1864,7 @@ export async function listAdminGenerations(filters?: {
         status: generationRecords.status,
         imageUrl: generationRecords.imageUrl,
         interactiveMap: generationRecords.interactiveMap,
+        inputPayload: generationRecords.inputPayload,
         generateResult: generationRecords.generateResult,
         errorMessage: generationRecords.errorMessage,
         createdAt: generationRecords.createdAt,
@@ -1679,6 +1885,7 @@ export async function listAdminGenerations(filters?: {
   return {
     items: rows.map((record) => ({
       ...record,
+      promptSnapshot: asString(record.inputPayload?.prompt) ?? null,
       ...getGenerationResultSummary(record.generateResult),
       errorMessage: sanitizePublicGenerationErrorMessage(record.errorMessage),
     })),

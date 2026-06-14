@@ -1,5 +1,6 @@
 import type {
   GenerationBillingMode,
+  GenerationType,
   GenerationQualityStatus,
   GenerationStatus,
   GenerationVariantGroupPayload,
@@ -43,6 +44,16 @@ export type User = {
   featureUsage?: {
     qrDownload?: QrDownloadUsage | null
   }
+  localMode?: boolean
+}
+
+export type WalletSummary = {
+  availableCredits: number
+  dailyGiftCredits: number
+  longTermCredits: number
+  dailyGiftDate?: string | null
+  totalRechargedCredits?: number
+  totalConsumedCredits?: number
 }
 
 export type GenerationRecord = {
@@ -50,6 +61,7 @@ export type GenerationRecord = {
   generationNo?: string
   userId: string
   title: string
+  generationType?: GenerationType | string
   topic: string
   style: string
   provider?: StoredImageProvider

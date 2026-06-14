@@ -5,8 +5,12 @@ import { getRequestIp } from "@/src/server/auth/request"
 import { createUser, getSafeUserProfile } from "@/src/server/services/user-service"
 import { verifyRegisterSmsCode } from "@/src/server/services/verification-code-service"
 import { errorToResponse } from "@/src/server/utils/error-response"
-import { ok } from "@/src/server/utils/http"
+import { fail, ok } from "@/src/server/utils/http"
 import { SESSION_TTL_DAYS } from "@/src/server/config/business"
+import {
+  isLocalAppConfigured,
+  isOpenSourceSingleUserMode,
+} from "@/src/server/config/local-app-settings"
 
 const schema = z.object({
   email: z.string().email(),
@@ -19,6 +23,15 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   try {
+    if (isOpenSourceSingleUserMode()) {
+      return fail(
+        isLocalAppConfigured()
+          ? "本地开源模式不开放注册，请直接使用"
+          : "请先完成首次配置",
+        403,
+      )
+    }
+
     const body = schema.parse(await request.json())
     const ip = getRequestIp(request)
     const verified = await verifyRegisterSmsCode({

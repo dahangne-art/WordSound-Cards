@@ -1,9 +1,10 @@
 import Image from "next/image"
 import type { ReactNode } from "react"
 
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import { cn } from "@/lib/utils"
 
-const DEFAULT_MASCOT_EMPTY_IMAGE = "/ip-concepts/ip-empty-state-card.jpg"
+const DEFAULT_MASCOT_EMPTY_IMAGE = GARDENER_BIRD_ASSETS.empty
 
 type MascotEmptyStateProps = {
   image?: string

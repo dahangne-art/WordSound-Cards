@@ -36,7 +36,7 @@ type AdminOrder = {
 
 function formatOrderType(type?: string) {
   if (type === "vip_upgrade") return "VIP 开通/续费"
-  if (type === "credit_recharge") return "积分充值"
+  if (type === "credit_recharge") return "AI 点充值"
   return type || "-"
 }
 
@@ -104,7 +104,7 @@ export default function AdminOrdersPage() {
           订单管理
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          查看积分充值与 VIP 订单状态，并支持人工补单。
+          查看 AI 点充值与 VIP 订单状态，并支持人工补单。
         </p>
       </div>
 
@@ -159,7 +159,7 @@ export default function AdminOrdersPage() {
               <TableHead>类型</TableHead>
               <TableHead>状态</TableHead>
               <TableHead>渠道</TableHead>
-              <TableHead>到账积分</TableHead>
+              <TableHead>到账 AI 点</TableHead>
               <TableHead>金额</TableHead>
               <TableHead>创建时间</TableHead>
               <TableHead>支付时间</TableHead>

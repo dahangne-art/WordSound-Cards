@@ -36,6 +36,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/lib/auth-context"
+import { GARDENER_BIRD_ASSETS } from "@/lib/brand-assets"
 import {
   DEFAULT_LAYER_DEMO_GENERATION_SETTINGS,
   getLayerDemoKnownInitialBudgetCredits,
@@ -74,7 +75,7 @@ type Stage =
 const DEFAULT_PROMPT = "机场值机英语场景"
 const PROMPT_MAX_LENGTH = 120
 const IP_ASSETS = {
-  homeHero: "/ip-concepts/ip-home-hero-assistant.jpg",
+  homeHero: GARDENER_BIRD_ASSETS.hero,
 }
 const JOB_POLL_INTERVAL_MS = 8000
 const ROOT_JOB_POLL_INTERVAL_MS = 2000

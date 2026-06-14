@@ -13,6 +13,7 @@ import {
   getGenerationAssetUrl,
 } from "@/lib/generation-assets"
 import { cn } from "@/lib/utils"
+import { normalizeGenerationType, type GenerationType } from "@/types/generator"
 import type { QrDownloadUsage } from "@/types/user"
 
 function isSuccessfulVariant(item: GenerationVariantPanelItem) {
@@ -58,6 +59,8 @@ function getPanelSummary(input: {
 
 export function GenerationVariantPanel({
   items,
+  generationType,
+  resultMode,
   selectedGenerationNo,
   watermarkVersion,
   styleLabel,
@@ -77,6 +80,8 @@ export function GenerationVariantPanel({
   onQualityFeedback,
 }: {
   items: GenerationVariantPanelItem[]
+  generationType?: GenerationType | string | null
+  resultMode?: "image" | "vocab_card"
   selectedGenerationNo?: string | null
   watermarkVersion?: number | null
   styleLabel?: string
@@ -139,6 +144,12 @@ export function GenerationVariantPanel({
   const selectedTitle = selectedItem
     ? selectedItem.title ?? selectedItem.topic
     : sortedItems[0]?.title ?? sortedItems[0]?.topic ?? "候选图生成"
+  const effectiveResultMode =
+    generationType ??
+    resultMode ??
+    selectedItem?.generationType ??
+    sortedItems[0]?.generationType
+  const showAudioActions = normalizeGenerationType(effectiveResultMode) === "vocab_card"
 
   return (
     <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
@@ -149,7 +160,7 @@ export function GenerationVariantPanel({
               assetUrl={selectedPreviewUrl}
               fallbackSrc={selectedItem.imageUrl}
               alt={`${selectedTitle} 第 ${selectedIndex || 1} 张`}
-              interactiveMap={selectedItem.interactiveMap}
+              interactiveMap={showAudioActions ? selectedItem.interactiveMap : null}
               className="object-contain"
               enablePreview
               hotspotVariant={hotspotVariant}
@@ -205,14 +216,14 @@ export function GenerationVariantPanel({
             {styleLabel ? <span>· {styleLabel}</span> : null}
             <span>· 共 {totalCost} credits</span>
             {refundedCredits > 0 ? <span>· 已退回 {refundedCredits} credits</span> : null}
-            {selectedItem && onDownloadCurrentWithQr ? (
+            {selectedItem && onDownloadCurrentWithQr && showAudioActions ? (
               <span>· {getQrDownloadUsageLabel(qrDownloadUsage)}</span>
             ) : null}
           </div>
         </div>
 
         <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-none sm:flex sm:flex-wrap sm:items-center">
-          {selectedItem && hasReadyAudioCard(selectedItem) ? (
+          {selectedItem && showAudioActions && hasReadyAudioCard(selectedItem) ? (
             <Button variant="outline" size="sm" className="rounded-full sm:rounded-md" asChild>
               <a
                 href={getAudioCardPageUrl(selectedItem.generationNo, inviteCode)}
@@ -223,7 +234,7 @@ export function GenerationVariantPanel({
                 打开音频网站
               </a>
             </Button>
-          ) : selectedItem ? (
+          ) : selectedItem && showAudioActions ? (
             <Button
               variant="outline"
               size="sm"
@@ -237,18 +248,24 @@ export function GenerationVariantPanel({
           {selectedItem && (onDownloadCurrent || onDownloadCurrentWithQr) ? (
             <GenerationDownloadMenu
               mode="single"
+              imageLabel={showAudioActions ? undefined : "下载图片"}
               onDownloadImage={onDownloadCurrent}
-              onDownloadAudioImage={onDownloadCurrentWithQr}
+              onDownloadAudioImage={
+                showAudioActions ? onDownloadCurrentWithQr : undefined
+              }
+              showAudioImage={showAudioActions}
               audioImageLoading={downloadingCurrentWithQr}
             />
           ) : null}
           {onDownloadAll ? (
             <GenerationDownloadMenu
               mode="all"
+              imageLabel={showAudioActions ? undefined : "下载全部"}
               disabled={successfulItems.length <= 0}
               loading={downloadingAll}
               onDownloadImage={onDownloadAll}
-              onDownloadAudioImage={onDownloadAllWithQr}
+              onDownloadAudioImage={showAudioActions ? onDownloadAllWithQr : undefined}
+              showAudioImage={showAudioActions}
             />
           ) : null}
           {onRegenerate ? (

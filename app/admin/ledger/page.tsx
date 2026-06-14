@@ -26,6 +26,9 @@ type LedgerItem = {
   changeType: string
   direction: string
   credits: number
+  dailyGiftCredits?: number
+  permanentCredits?: number
+  dailyGiftDate?: string | null
   balanceBefore: number
   balanceAfter: number
   remark?: string | null
@@ -95,8 +98,17 @@ export default function AdminLedgerPage() {
         <Input
           value={changeType}
           onChange={(e) => setChangeType(e.target.value)}
+          list="ledger-change-type-options"
           placeholder="变动类型，如 recharge"
         />
+        <datalist id="ledger-change-type-options">
+          <option value="daily_login_gift" />
+          <option value="daily_login_gift_expire" />
+          <option value="register_gift_backfill" />
+          <option value="recharge" />
+          <option value="generation_consume" />
+          <option value="generation_refund" />
+        </datalist>
         <Button
           onClick={() => {
             setPage(1)
@@ -119,6 +131,7 @@ export default function AdminLedgerPage() {
               <TableHead>类型</TableHead>
               <TableHead>方向</TableHead>
               <TableHead>积分</TableHead>
+              <TableHead>每日/长期</TableHead>
               <TableHead>变动前</TableHead>
               <TableHead>变动后</TableHead>
               <TableHead>备注</TableHead>
@@ -133,6 +146,13 @@ export default function AdminLedgerPage() {
                 <TableCell>{item.changeType}</TableCell>
                 <TableCell>{item.direction}</TableCell>
                 <TableCell className="tabular-nums">{item.credits}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  每日 {item.dailyGiftCredits ?? 0} / 长期{" "}
+                  {item.permanentCredits ?? item.credits}
+                  {item.dailyGiftDate ? (
+                    <span className="block font-mono">{item.dailyGiftDate}</span>
+                  ) : null}
+                </TableCell>
                 <TableCell className="tabular-nums">{item.balanceBefore}</TableCell>
                 <TableCell className="tabular-nums">{item.balanceAfter}</TableCell>
                 <TableCell>{item.remark || "-"}</TableCell>

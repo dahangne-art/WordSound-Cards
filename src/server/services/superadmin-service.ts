@@ -173,6 +173,8 @@ async function getSuperadminMetrics() {
       db
         .select({
           giftCreditsIssued: sql<number>`coalesce(sum(case when ${creditLedger.changeType} in ('register_gift', 'membership_gift') then ${creditLedger.credits} else 0 end), 0)`,
+          dailyLoginGiftIssuedCredits: sql<number>`coalesce(sum(case when ${creditLedger.changeType} = 'daily_login_gift' then ${creditLedger.credits} else 0 end), 0)`,
+          dailyLoginGiftExpiredCredits: sql<number>`coalesce(sum(case when ${creditLedger.changeType} = 'daily_login_gift_expire' then ${creditLedger.credits} else 0 end), 0)`,
         })
         .from(creditLedger),
       db
@@ -198,6 +200,9 @@ async function getSuperadminMetrics() {
     ])
 
     const giftCreditsIssued = toNumber(giftStats?.giftCreditsIssued)
+    const dailyLoginGiftIssuedCredits = toNumber(
+      giftStats?.dailyLoginGiftIssuedCredits,
+    )
 
     return {
       totalCustomers: toNumber(userStats?.totalCustomers),
@@ -221,6 +226,10 @@ async function getSuperadminMetrics() {
       giftCreditsIssued,
       giftGenerationCapacity: Math.floor(
         giftCreditsIssued / GENERATION_COST_CREDITS,
+      ),
+      dailyLoginGiftIssuedCredits,
+      dailyLoginGiftExpiredCredits: toNumber(
+        giftStats?.dailyLoginGiftExpiredCredits,
       ),
       todayActiveUsers,
       activeVipUsers: toNumber(userStats?.activeVipUsers),
@@ -338,6 +347,8 @@ async function listSuperadminUserUsage(input?: {
           .select({
             userId: wallets.userId,
             availableCredits: wallets.availableCredits,
+            dailyGiftCredits: wallets.dailyGiftCredits,
+            dailyGiftDate: wallets.dailyGiftDate,
             totalRechargedCredits: wallets.totalRechargedCredits,
             totalConsumedCredits: wallets.totalConsumedCredits,
           })
@@ -398,6 +409,11 @@ async function listSuperadminUserUsage(input?: {
       const lastSeenAt = session?.lastSeenAt ?? null
       const lastPaidAt = order?.lastPaidAt ?? null
       const lastGeneratedAt = generation?.lastGeneratedAt ?? null
+      const availableCredits = toNumber(wallet?.availableCredits)
+      const dailyGiftCredits = Math.min(
+        toNumber(wallet?.dailyGiftCredits),
+        availableCredits,
+      )
       const recentActivityAt = latestDate(
         lastSeenAt,
         lastGeneratedAt,
@@ -420,7 +436,10 @@ async function listSuperadminUserUsage(input?: {
         lastSeenAt,
         recentActivityAt,
         wallet: {
-          availableCredits: toNumber(wallet?.availableCredits),
+          availableCredits,
+          dailyGiftCredits,
+          longTermCredits: Math.max(0, availableCredits - dailyGiftCredits),
+          dailyGiftDate: wallet?.dailyGiftDate ?? null,
           totalRechargedCredits: toNumber(wallet?.totalRechargedCredits),
           totalConsumedCredits: toNumber(wallet?.totalConsumedCredits),
         },

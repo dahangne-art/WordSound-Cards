@@ -35,12 +35,12 @@ const featureItems = [
   },
   {
     icon: BadgeCheck,
-    title: "机构水印",
-    description: "导出图可自动叠加机构标识，减少二次处理成本。",
+    title: "品牌标识",
+    description: "导出图可保留机构识别，减少二次处理成本。",
   },
 ]
 
-const deliveryItems = ["独立机构入口", "统一模板风格", "批量生图工作流", "Logo 水印配置"]
+const deliveryItems = ["独立机构入口", "统一模板风格", "批量生图工作流", "品牌标识配置"]
 
 function EnterprisePortalArtwork({ className }: { className?: string }) {
   return (
@@ -141,7 +141,7 @@ function TriggerCard() {
           给机构做一个专属首页
         </span>
         <span className="mt-1.5 block text-[11px] leading-4 text-[#74675a]">
-          Logo、水印、批量词卡，打包成学校自己的素材入口。
+          Logo、品牌规范、批量词卡，打包成学校自己的素材入口。
         </span>
         <span className="mt-3 block rounded-2xl border border-[#eadcc7] bg-white/72 p-2.5">
           <span className="flex items-center justify-between text-[10px] text-[#8a7b6b]">
@@ -192,7 +192,7 @@ export function EnterpriseCustomizationFloat() {
             {[
               ["2天", "定制交付"],
               ["20+", "批量主题"],
-              ["VIP", "机构水印"],
+              ["VIP", "品牌标识"],
             ].map(([value, label]) => (
               <div
                 key={label}
@@ -248,7 +248,7 @@ export function EnterpriseCustomizationFloat() {
               className="h-11 rounded-full border-[#d9c9af] bg-white/70"
             >
               <Link href="/dashboard/settings">
-                先配置机构水印
+                先配置机构标识
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
