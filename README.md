@@ -103,6 +103,17 @@ LOCAL_APP_SETTINGS_PATH=data/app-settings.json
 - 初始化命令：`pnpm db:init`
 - 初始化脚本会按文件名顺序执行 `drizzle/*.sql`
 
+## License
+
+本项目采用 Apache License 2.0 开源协议。
+
+你可以免费使用、修改、分发和商用本项目，但必须保留原作者署名、许可证声明和项目来源说明。基于本项目进行二次开发、分发或商用时，请在项目文档、关于页面、README 或软件说明中注明：
+
+```text
+基于 WordSound Cards / Dancikapian 构建，原项目作者：dahangne-art
+原项目地址：https://github.com/dahangne-art/WordSound-Cards
+```
+
 ## 本地启动
 
 普通开发模式仍保留账号、会员、充值等商业功能：
